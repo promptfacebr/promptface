@@ -44,6 +44,7 @@ interface StoredWaitlistState {
 interface PriorityWaitlistCardProps {
   idPrefix: string;
   source: 'payments' | 'generation';
+  variant?: 'default' | 'hero';
   headingId?: string;
   title?: string;
   description?: string;
@@ -116,6 +117,7 @@ function captureAttributionFromLocation(): WaitlistAttribution {
 export function PriorityWaitlistCard({
   idPrefix,
   source,
+  variant = 'default',
   headingId,
   title,
   description,
@@ -125,6 +127,7 @@ export function PriorityWaitlistCard({
   className = '',
   footerSlot,
 }: PriorityWaitlistCardProps) {
+  const isHero = variant === 'hero';
   const { user } = useAuth();
   const [storedState, setStoredState] = useState<StoredWaitlistState | null>(() =>
     readStoredWaitlist()
@@ -314,7 +317,9 @@ export function PriorityWaitlistCard({
     return (
       <div
         data-testid={`${idPrefix}-confirmed`}
-        className={`rounded-2xl border border-violet-600/45 bg-white dark:border-[#7C3AED]/45 dark:bg-[#17171F] p-6 sm:p-8 space-y-6 shadow-sm dark:shadow-none ${className}`}
+        className={`rounded-2xl border border-violet-600/45 bg-white dark:border-[#7C3AED]/45 dark:bg-[#17171F] ${
+          isHero ? 'p-5 sm:p-6 space-y-5' : 'p-6 sm:p-8 space-y-6'
+        } shadow-sm dark:shadow-none ${className}`}
       >
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-5">
           <div className="space-y-1.5">
@@ -355,9 +360,13 @@ export function PriorityWaitlistCard({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className={`grid grid-cols-1 ${isHero ? 'gap-4' : 'lg:grid-cols-12 gap-6'}`}>
           {/* Viral Referral + Reward Ladder */}
-          <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-slate-50/80 dark:border-white/10 dark:bg-[#101018] p-4 sm:p-5 space-y-4">
+          <div
+            className={`${
+              isHero ? '' : 'lg:col-span-7'
+            } rounded-xl border border-slate-200 bg-slate-50/80 dark:border-white/10 dark:bg-[#101018] p-4 sm:p-5 space-y-4`}
+          >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Gift className="w-4 h-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
@@ -444,7 +453,9 @@ export function PriorityWaitlistCard({
           {/* Step 2 Progressive Profiling + Pre-activation */}
           <form
             onSubmit={handleSavePreferences}
-            className="lg:col-span-5 rounded-xl border border-slate-200 bg-slate-50/80 dark:border-white/10 dark:bg-[#101018] p-4 sm:p-5 space-y-4 flex flex-col justify-between"
+            className={`${
+              isHero ? '' : 'lg:col-span-5'
+            } rounded-xl border border-slate-200 bg-slate-50/80 dark:border-white/10 dark:bg-[#101018] p-4 sm:p-5 space-y-4 flex flex-col justify-between`}
           >
             <div className="space-y-3">
               <div className="flex items-center gap-2">
@@ -551,10 +562,16 @@ export function PriorityWaitlistCard({
 
   return (
     <div
-      className={`rounded-2xl border border-violet-600/35 bg-white dark:border-[#7C3AED]/40 dark:bg-[#17171F] p-6 sm:p-8 space-y-5 shadow-sm dark:shadow-none ${className}`}
+      className={`rounded-2xl border border-violet-600/35 bg-white dark:border-[#7C3AED]/40 dark:bg-[#17171F] ${
+        isHero ? 'p-5 sm:p-6 space-y-4 shadow-xl shadow-[#7C3AED]/10' : 'p-6 sm:p-8 space-y-5 shadow-sm dark:shadow-none'
+      } ${className}`}
     >
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="max-w-xl space-y-2">
+      <div
+        className={`flex flex-col ${
+          isHero ? 'gap-4' : 'lg:flex-row lg:items-center justify-between gap-6'
+        }`}
+      >
+        <div className={`${isHero ? '' : 'max-w-xl'} space-y-1.5`}>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
@@ -566,21 +583,25 @@ export function PriorityWaitlistCard({
               </span>
             )}
           </div>
-          <h3
-            id={headingId}
-            className="font-display text-lg sm:text-xl font-bold text-slate-950 dark:text-white"
-          >
-            {resolvedTitle}
-          </h3>
-          <p className="text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
-            {resolvedDescription}
-          </p>
+          {resolvedTitle && (
+            <h3
+              id={headingId}
+              className="font-display text-lg sm:text-xl font-bold text-slate-950 dark:text-white"
+            >
+              {resolvedTitle}
+            </h3>
+          )}
+          {resolvedDescription && (
+            <p className="text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
+              {resolvedDescription}
+            </p>
+          )}
         </div>
 
         <form
           onSubmit={(e) => void handleJoin(e)}
           noValidate
-          className="w-full lg:w-auto lg:min-w-[400px] space-y-2.5"
+          className={`w-full ${isHero ? '' : 'lg:w-auto lg:min-w-[400px]'} space-y-2.5`}
         >
           <div className="flex flex-col sm:flex-row gap-2.5">
             <label htmlFor={`${idPrefix}-email`} className="sr-only">
@@ -593,13 +614,13 @@ export function PriorityWaitlistCard({
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="seu@email.com"
-              className="flex-1 min-w-0 px-4 py-3 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 placeholder:text-slate-500 dark:bg-[#08080C] dark:border-white/15 dark:text-white dark:placeholder:text-[#71717A] focus:outline-none focus:border-[#8B5CF6]"
+              placeholder="Digite seu melhor e-mail..."
+              className="flex-1 min-w-0 px-4 py-3.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 placeholder:text-slate-500 dark:bg-[#08080C] dark:border-white/15 dark:text-white dark:placeholder:text-[#71717A] focus:outline-none focus:border-[#8B5CF6]"
             />
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-md shadow-[#7C3AED]/20 hover:brightness-110 disabled:opacity-60 transition-all whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-md shadow-[#7C3AED]/25 hover:brightness-110 disabled:opacity-60 transition-all whitespace-nowrap shrink-0"
             >
               {submitting && <ButtonSpinner size="sm" />}
               <span>{submitting ? 'Reservando...' : resolvedCta}</span>

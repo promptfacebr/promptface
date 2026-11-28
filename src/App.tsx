@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -11,6 +11,17 @@ import { AdminMaintenanceBanner, MaintenanceView } from './components/Maintenanc
 import { HomePage } from './pages/HomePage';
 import { normalizeInviteCode } from './shared/invites';
 
+/**
+ * Chave de pré-lançamento: quando true, visitantes deslogados que acessam
+ * a raiz `/` veem a Leadpage de Lista de Espera sem apagar a `HomePage`
+ * completa (que continua visível para usuários logados ou via `?preview=site`).
+ */
+const WAITLIST_LEADPAGE_MODE = true;
+const SITE_PREVIEW_STORAGE_KEY = 'pf_preview_full_site';
+
+const WaitlistLeadPage = lazy(() =>
+  import('./pages/WaitlistLeadPage').then((m) => ({ default: m.WaitlistLeadPage }))
+);
 const ScenariosPage = lazy(() =>
   import('./pages/ScenariosPage').then((m) => ({ default: m.ScenariosPage }))
 );
@@ -75,14 +86,55 @@ function InviteRedirect() {
   );
 }
 
+function readSitePreviewFlag(search: string): boolean {
+  try {
+    const param = new URLSearchParams(search).get('preview');
+    if (param === 'site') {
+      window.sessionStorage.setItem(SITE_PREVIEW_STORAGE_KEY, '1');
+      return true;
+    }
+    if (param === 'waitlist') {
+      window.sessionStorage.removeItem(SITE_PREVIEW_STORAGE_KEY);
+      return false;
+    }
+    return window.sessionStorage.getItem(SITE_PREVIEW_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 function AppShell() {
   const { user, loading, config, refreshConfig } = useAuth();
   const location = useLocation();
+  const [previewSite, setPreviewSite] = useState(() =>
+    readSitePreviewFlag(location.search)
+  );
+
+  useEffect(() => {
+    setPreviewSite(readSitePreviewFlag(location.search));
+  }, [location.search]);
 
   const maintenanceActive = Boolean(config.maintenance?.enabled);
   const isAdmin = user?.role === 'admin';
   const showMaintenancePage =
     !loading && maintenanceActive && !isAdmin && location.pathname !== '/login';
+
+  const isDedicatedWaitlistRoute = location.pathname === '/lista-de-espera';
+  const showWaitlistLeadPage =
+    !showMaintenancePage &&
+    (isDedicatedWaitlistRoute ||
+      (WAITLIST_LEADPAGE_MODE &&
+        location.pathname === '/' &&
+        !loading &&
+        !user &&
+        !previewSite));
+
+  const waitingHomeAuthGate =
+    !showMaintenancePage &&
+    WAITLIST_LEADPAGE_MODE &&
+    location.pathname === '/' &&
+    loading &&
+    !previewSite;
 
   return (
     <div className="relative min-h-screen flex flex-col bg-slate-50 text-slate-950 dark:bg-[#08080C] dark:text-white overflow-x-hidden transition-colors duration-200">
@@ -99,6 +151,20 @@ function AppShell() {
               />
             </main>
           </>
+        ) : showWaitlistLeadPage ? (
+          <>
+            <Toaster />
+            <Suspense fallback={<RouteLoadingFallback />}>
+              <WaitlistLeadPage />
+            </Suspense>
+          </>
+        ) : waitingHomeAuthGate ? (
+          <>
+            <Toaster />
+            <main className="flex-1 flex items-center justify-center">
+              <RouteLoadingFallback />
+            </main>
+          </>
         ) : (
           <>
             {maintenanceActive && isAdmin && <AdminMaintenanceBanner />}
@@ -108,6 +174,7 @@ function AppShell() {
               <Suspense fallback={<RouteLoadingFallback />}>
                 <Routes>
                   <Route path="/" element={<HomePage />} />
+                  <Route path="/lista-de-espera" element={<WaitlistLeadPage />} />
                   <Route path="/cenarios" element={<ScenariosPage />} />
                   <Route path="/planos" element={<PlansPage />} />
                   <Route path="/convites" element={<InvitePage />} />
