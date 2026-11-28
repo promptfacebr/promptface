@@ -35,18 +35,3 @@ export function buildWhatsAppShareUrl(params: SocialShareParams): string {
   const text = buildShareCaption(params);
   return `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
 }
-
-export function buildTwitterShareUrl(params: SocialShareParams): string {
-  const captionWithoutUrl = buildShareCaption({
-    scenarioTitle: params.scenarioTitle,
-    categoryName: params.categoryName,
-  });
-  const search = new URLSearchParams({
-    text: captionWithoutUrl,
-  });
-  const safeUrl = normalizeHttpUrl(params.appUrl);
-  if (safeUrl) {
-    search.set('url', safeUrl);
-  }
-  return `https://twitter.com/intent/tweet?${search.toString()}`;
-}

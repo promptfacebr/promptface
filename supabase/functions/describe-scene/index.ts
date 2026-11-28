@@ -67,8 +67,28 @@ serve(async (req) => {
 
     const body = await req.json().catch(() => ({} as Record<string, unknown>));
     const imageUrl = body.imageUrl;
-    if (typeof imageUrl !== 'string' || !imageUrl.startsWith('http')) {
+    if (typeof imageUrl !== 'string') {
       return jsonResponse({ error: 'imageUrl inválida.' }, 400);
+    }
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(imageUrl);
+    } catch {
+      return jsonResponse({ error: 'URL da imagem inválida.' }, 400);
+    }
+    // Anti-SSRF: só aceita imagens do Storage público do próprio projeto.
+    // A origem tem que ser a do SUPABASE_URL (https) e o caminho, o do
+    // bucket público site-images — o fluxo real sempre sobe a foto para lá
+    // antes de descrever (uploadSiteImage), então nada muda para o painel.
+    const supabaseOrigin = new URL(Deno.env.get('SUPABASE_URL')!).origin;
+    const isProjectStorage =
+      parsedUrl.origin === supabaseOrigin &&
+      parsedUrl.pathname.startsWith('/storage/v1/object/public/site-images/');
+    if (!isProjectStorage) {
+      return jsonResponse(
+        { error: 'A imagem precisa estar no Storage do site (site-images). Envie a foto pelo painel primeiro.' },
+        400,
+      );
     }
     const imageRes = await fetch(imageUrl);
     if (!imageRes.ok) return jsonResponse({ error: 'Não foi possível baixar a imagem.' }, 400);

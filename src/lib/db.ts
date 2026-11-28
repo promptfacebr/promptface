@@ -1280,13 +1280,20 @@ export function loadCatalog(): Promise<LoadedCatalog | null> {
         supabase.from('categories').select('*').order('sort_order', { ascending: true }),
         supabase.from('scenarios').select('*').order('sort_order', { ascending: true }),
       ]);
-      if (categoriesRes.error || scenariosRes.error) return null;
+      if (categoriesRes.error || scenariosRes.error) {
+        catalogPromise = null;
+        return null;
+      }
       const categories = ((categoriesRes.data ?? []) as Row[]).map(categoryFromRow);
       const scenarios = ((scenariosRes.data ?? []) as Row[]).map(scenarioFromRow);
-      if (categories.length === 0 || scenarios.length === 0) return null;
+      if (categories.length === 0 || scenarios.length === 0) {
+        catalogPromise = null;
+        return null;
+      }
       catalogCache = { categories, scenarios };
       return catalogCache;
     } catch {
+      catalogPromise = null;
       return null;
     }
   })();
@@ -1451,6 +1458,19 @@ export async function adminUpdateCategory(
   }
   if (patch.image !== undefined) update.image = requireText(patch.image, 'A imagem de capa da categoria');
   if (Object.keys(update).length === 0) throw new Error('Nada para atualizar.');
+  let oldImage: string | null = null;
+  if (update.image !== undefined) {
+    try {
+      const { data: old } = await supabase
+        .from('categories')
+        .select('image')
+        .eq('id', id)
+        .maybeSingle();
+      oldImage = old ? asString((old as Row).image) : null;
+    } catch {
+      // melhor esforço: segue sem remover a capa antiga
+    }
+  }
   const { data, error } = await supabase
     .from('categories')
     .update(update)
@@ -1458,12 +1478,36 @@ export async function adminUpdateCategory(
     .select('*')
     .single();
   if (error) throw toError(error, 'Não foi possível atualizar a categoria.');
+  if (update.name !== undefined) {
+    // O nome da categoria é copiado em scenarios.category_name (sem FK
+    // por decisão de projeto): sem isto os cards passariam a exibir o
+    // nome antigo depois de um rename.
+    const { error: renameError } = await supabase
+      .from('scenarios')
+      .update({ category_name: update.name })
+      .eq('category_id', id);
+    if (renameError) {
+      throw toError(renameError, 'Não foi possível atualizar o nome da categoria nos cenários.');
+    }
+  }
+  if (oldImage && oldImage !== update.image) await deleteSiteCover(oldImage);
   invalidateCatalogCache();
   return categoryFromRow(data as Row);
 }
 
 export async function adminDeleteCategory(id: string): Promise<void> {
   const supabase = getSupabase();
+  let oldImage: string | null = null;
+  try {
+    const { data: old } = await supabase
+      .from('categories')
+      .select('image')
+      .eq('id', id)
+      .maybeSingle();
+    oldImage = old ? asString((old as Row).image) : null;
+  } catch {
+    // melhor esforço: segue sem remover a capa
+  }
   const { count, error: countError } = await supabase
     .from('scenarios')
     .select('id', { count: 'exact', head: true })
@@ -1476,6 +1520,7 @@ export async function adminDeleteCategory(id: string): Promise<void> {
   }
   const { error } = await supabase.from('categories').delete().eq('id', id);
   if (error) throw toError(error, 'Não foi possível excluir a categoria.');
+  await deleteSiteCover(oldImage);
   invalidateCatalogCache();
 }
 
@@ -1563,6 +1608,19 @@ export async function adminUpdateScenario(
   if (patch.popular !== undefined) update.popular = patch.popular === true;
   if (patch.active !== undefined) update.active = patch.active !== false;
   if (Object.keys(update).length === 0) throw new Error('Nada para atualizar.');
+  let oldImage: string | null = null;
+  if (update.image !== undefined) {
+    try {
+      const { data: old } = await supabase
+        .from('scenarios')
+        .select('image')
+        .eq('id', id)
+        .maybeSingle();
+      oldImage = old ? asString((old as Row).image) : null;
+    } catch {
+      // melhor esforço: segue sem remover a capa antiga
+    }
+  }
   const { data, error } = await supabase
     .from('scenarios')
     .update(update)
@@ -1570,15 +1628,66 @@ export async function adminUpdateScenario(
     .select('*')
     .single();
   if (error) throw toError(error, 'Não foi possível atualizar o cenário.');
+  if (oldImage && oldImage !== update.image) await deleteSiteCover(oldImage);
   invalidateCatalogCache();
   return scenarioFromRow(data as Row);
 }
 
 export async function adminDeleteScenario(id: string): Promise<void> {
   const supabase = getSupabase();
+  let oldImage: string | null = null;
+  try {
+    const { data: old } = await supabase
+      .from('scenarios')
+      .select('image')
+      .eq('id', id)
+      .maybeSingle();
+    oldImage = old ? asString((old as Row).image) : null;
+  } catch {
+    // melhor esforço: segue sem remover a capa
+  }
   const { error } = await supabase.from('scenarios').delete().eq('id', id);
   if (error) throw toError(error, 'Não foi possível excluir o cenário.');
+  await deleteSiteCover(oldImage);
   invalidateCatalogCache();
+}
+
+/**
+ * Caminho dentro do bucket site-images a partir de uma URL pública.
+ * Só aceita arquivos do prefixo covers/ — nunca o hero nem nada fora
+ * dele. Devolve null para URL externa, vazia ou fora do prefixo.
+ */
+function siteImageStoragePath(publicUrl: string | null | undefined): string | null {
+  if (!publicUrl) return null;
+  const prefix = `/storage/v1/object/public/${SITE_IMAGES_BUCKET}/`;
+  try {
+    const parsed = new URL(publicUrl);
+    const at = parsed.pathname.indexOf(prefix);
+    if (at === -1) return null;
+    const path = parsed.pathname.slice(at + prefix.length);
+    if (!path.startsWith('covers/') || path.includes('..')) return null;
+    return path;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Remove uma capa antiga do bucket site-images. Melhor esforço: nunca
+ * trava a exclusão/edição — se a remoção falhar, a capa fica órfã no
+ * bucket sem quebrar o fluxo. Precisa da política
+ * site_images_delete_admin (migração 13).
+ */
+export async function deleteSiteCover(publicUrl: string | null | undefined): Promise<void> {
+  const path = siteImageStoragePath(publicUrl);
+  if (!path) return;
+  try {
+    const supabase = getSupabase();
+    const { error } = await supabase.storage.from(SITE_IMAGES_BUCKET).remove([path]);
+    if (error) console.warn('Não foi possível remover a capa antiga:', error.message);
+  } catch {
+    // melhor esforço: ignora e segue
+  }
 }
 
 /**

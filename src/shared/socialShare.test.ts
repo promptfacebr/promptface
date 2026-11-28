@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildShareCaption,
-  buildTwitterShareUrl,
   buildWhatsAppShareUrl,
 } from './socialShare';
 
@@ -35,16 +34,4 @@ test('buildWhatsAppShareUrl encodes text query parameter cleanly', () => {
   assert.ok(url.startsWith('https://api.whatsapp.com/send?text='));
   const parsed = new URL(url);
   assert.match(parsed.searchParams.get('text') || '', /CEO em Escritório/);
-});
-
-test('buildTwitterShareUrl separates text and url parameters', () => {
-  const url = buildTwitterShareUrl({
-    scenarioTitle: 'Praia Paradisíaca',
-    categoryName: 'Viagens',
-    appUrl: 'https://promptface.com.br/cenarios',
-  });
-  assert.ok(url.startsWith('https://twitter.com/intent/tweet?'));
-  const parsed = new URL(url);
-  assert.match(parsed.searchParams.get('text') || '', /Praia Paradisíaca/);
-  assert.equal(parsed.searchParams.get('url'), 'https://promptface.com.br');
 });
