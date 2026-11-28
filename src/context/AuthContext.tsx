@@ -53,6 +53,8 @@ export interface PublicConfig {
   resendConfigured: boolean;
   maintenance: MaintenanceConfig;
   falQuota?: FalQuotaSummary;
+  /** Leadpage de pré-lançamento na raiz (/) para visitantes deslogados. */
+  waitlistLeadpageEnabled: boolean;
 }
 
 interface AuthContextValue {
@@ -90,6 +92,7 @@ const DEFAULT_CONFIG: PublicConfig = {
   needsAdminClaim: false,
   resendConfigured: false,
   maintenance: DEFAULT_MAINTENANCE_CONFIG,
+  waitlistLeadpageEnabled: true,
   falQuota: {
     active: false,
     used: 0,
@@ -136,6 +139,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         maintenance: settings.maintenance,
         falQuota: settings.falQuota,
+        waitlistLeadpageEnabled: settings.waitlistLeadpageEnabled,
       }));
     } catch {
       // Mantém os padrões: o site continua navegável sem a manutenção.

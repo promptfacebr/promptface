@@ -11,6 +11,7 @@ import {
   adminDeleteNotice,
   adminDeleteScenario,
   adminReleaseWaitlistBatch,
+  adminSetWaitlistLeadpageEnabled,
   adminSetFalQuota,
   adminSetMaintenance,
   adminUpdateCategory,
@@ -42,7 +43,7 @@ type AdminTab =
   | 'manutencao';
 
 export function AdminPage() {
-  const { refreshConfig } = useAuth();
+  const { refreshConfig, config } = useAuth();
   const { addToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTabParam = searchParams.get('tab');
@@ -109,8 +110,15 @@ export function AdminPage() {
 
   // Lista de espera — liberação por lotes
   const [releaseLimit, setReleaseLimit] = useState('50');
+  const [releaseFeatureFilter, setReleaseFeatureFilter] = useState<'all' | 'generation' | 'payments'>('all');
   const [releasingBatch, setReleasingBatch] = useState(false);
   const [lastReleased, setLastReleased] = useState<ReleasedWaitlistInvite[]>([]);
+  const [leadpageEnabled, setLeadpageEnabled] = useState(config.waitlistLeadpageEnabled);
+  const [savingLeadpage, setSavingLeadpage] = useState(false);
+
+  useEffect(() => {
+    setLeadpageEnabled(config.waitlistLeadpageEnabled);
+  }, [config.waitlistLeadpageEnabled]);
   const [pendingDeleteTarget, setPendingDeleteTarget] = useState<
     | { type: 'scenario'; item: ScenarioItem }
     | { type: 'category'; item: CategoryItem }
@@ -389,7 +397,11 @@ export function AdminPage() {
     const limit = Math.max(1, Math.min(500, Number(releaseLimit) || 50));
     setReleasingBatch(true);
     try {
-      const released = await adminReleaseWaitlistBatch(limit);
+      const released = await adminReleaseWaitlistBatch(
+        limit,
+        null,
+        releaseFeatureFilter === 'all' ? null : releaseFeatureFilter
+      );
       setLastReleased(released);
       setFeedback(
         released.length > 0
@@ -409,14 +421,39 @@ export function AdminPage() {
     }
   };
 
+  const handleToggleLeadpage = async (next: boolean) => {
+    setLeadpageEnabled(next);
+    setSavingLeadpage(true);
+    try {
+      await adminSetWaitlistLeadpageEnabled(next);
+      await refreshConfig();
+      setFeedback(
+        next
+          ? 'Leadpage ativada na raiz (/) para visitantes deslogados.'
+          : 'Leadpage desligada — visitantes deslogados voltam a ver a Home completa.'
+      );
+    } catch (err) {
+      setLeadpageEnabled(!next);
+      addToast({
+        title: 'Erro ao salvar a Leadpage',
+        description:
+          err instanceof Error ? err.message : 'Não foi possível salvar a Leadpage.',
+        variant: 'error',
+      });
+    } finally {
+      setSavingLeadpage(false);
+    }
+  };
+
   const exportReleasedCsv = () => {
     if (lastReleased.length === 0) return;
     const esc = (v: string | number | null) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const header =
-      'email,referral_code,referrals_count,goal,whatsapp,priority_score,invited_at,invite_expires_at';
+      'email,feature,referral_code,referrals_count,goal,whatsapp,priority_score,invited_at,invite_expires_at';
     const lines = lastReleased.map((r) =>
       [
         r.email,
+        r.feature,
         r.referralCode,
         r.referralsCount,
         r.goal,
@@ -1281,6 +1318,22 @@ export function AdminPage() {
             ))}
           </div>
 
+          {data.waitlistSummary.byFeature.length > 0 && (
+            <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-4 shadow-sm dark:shadow-none">
+              <ul className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                {data.waitlistSummary.byFeature.map((f) => (
+                  <li key={f.feature}>
+                    <strong className="text-slate-950 dark:text-white">
+                      {f.feature === 'generation' ? 'Geração' : f.feature === 'payments' ? 'Pagamentos' : f.feature}
+                    </strong>
+                    {': '}
+                    {f.waiting} aguardando · {f.invited} convidados · {f.activated} ativados
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none">
             <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
               Liberar próximo lote
@@ -1291,6 +1344,22 @@ export function AdminPage() {
               (+10 créditos com 3 amigos, +20 com 5).
             </p>
             <div className="flex flex-wrap items-end gap-3">
+              <div>
+                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">
+                  Fila
+                </label>
+                <select
+                  value={releaseFeatureFilter}
+                  onChange={(e) =>
+                    setReleaseFeatureFilter(e.target.value as 'all' | 'generation' | 'payments')
+                  }
+                  className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                >
+                  <option value="all">Todas as filas</option>
+                  <option value="generation">Geração (Leadpage / Criar)</option>
+                  <option value="payments">Pagamentos (Home / Planos)</option>
+                </select>
+              </div>
               <div>
                 <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">
                   Quantidade
@@ -1350,12 +1419,38 @@ export function AdminPage() {
             )}
           </div>
 
+          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-3 shadow-sm dark:shadow-none">
+            <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+              Leadpage na raiz (/)
+            </h2>
+            <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+              Quando ligada, visitantes deslogados veem a Leadpage de pré-lançamento na raiz
+              em vez da Home completa. Desligue no dia do lançamento oficial — sem mexer no código.
+            </p>
+            <label className="flex items-center gap-3 text-sm text-slate-950 dark:text-white cursor-pointer">
+              <input
+                type="checkbox"
+                checked={leadpageEnabled}
+                disabled={savingLeadpage}
+                onChange={(e) => void handleToggleLeadpage(e.target.checked)}
+                className="w-5 h-5 accent-[#7C3AED]"
+              />
+              <span>{leadpageEnabled ? 'Leadpage ativa' : 'Leadpage desligada'}</span>
+              {savingLeadpage && <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">Salvando...</span>}
+            </label>
+            <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+              A chave já está salva no banco; ela passa a valer quando o modo Leadpage estiver
+              no código do site (ainda não chegou no GitHub).
+            </p>
+          </div>
+
           {lastReleased.length > 0 && (
             <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] overflow-x-auto shadow-sm dark:shadow-none">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-[#A1A1AA]">
                   <tr>
                     <th className="py-3 px-4">E-mail</th>
+                    <th className="py-3 px-4">Fila</th>
                     <th className="py-3 px-4">Código</th>
                     <th className="py-3 px-4">Indicações</th>
                     <th className="py-3 px-4">Objetivo</th>
@@ -1366,6 +1461,9 @@ export function AdminPage() {
                   {lastReleased.map((r) => (
                     <tr key={r.email}>
                       <td className="py-2.5 px-4 text-slate-950 dark:text-white">{r.email}</td>
+                      <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                        {r.feature === 'generation' ? 'Geração' : r.feature === 'payments' ? 'Pagamentos' : r.feature}
+                      </td>
                       <td className="py-2.5 px-4 text-xs font-mono-num text-slate-700 dark:text-[#A1A1AA]">
                         {r.referralCode}
                       </td>

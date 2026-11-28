@@ -184,12 +184,20 @@ export interface WaitlistTopSource {
   count: number;
 }
 
+export interface WaitlistFeatureSummary {
+  feature: string;
+  waiting: number;
+  invited: number;
+  activated: number;
+}
+
 export interface WaitlistSummary {
   waiting: number;
   invited: number;
   activated: number;
   expired: number;
   topSources: WaitlistTopSource[];
+  byFeature: WaitlistFeatureSummary[];
 }
 
 export interface PriorityWaitlistResult {
@@ -204,6 +212,7 @@ export interface PriorityWaitlistResult {
 
 export interface ReleasedWaitlistInvite {
   email: string;
+  feature: string;
   referralCode: string;
   referralsCount: number;
   goal: string | null;
@@ -1265,16 +1274,19 @@ export async function updateWaitlistPreferences(
  */
 export async function adminReleaseWaitlistBatch(
   limit: number,
-  goalFilter?: string | null
+  goalFilter?: string | null,
+  featureFilter?: string | null
 ): Promise<ReleasedWaitlistInvite[]> {
   const supabase = getSupabase();
   const { data, error } = await supabase.rpc('admin_release_waitlist_batch', {
     p_limit: limit,
     p_goal_filter: goalFilter ?? null,
+    p_feature_filter: featureFilter ?? null,
   });
   if (error) throw toError(error, 'Não foi possível liberar o lote.');
   return ((data ?? []) as Row[]).map((row) => ({
     email: asString(row.email),
+    feature: asString(row.feature, 'general'),
     referralCode: asString(row.referral_code),
     referralsCount: asNumber(row.referrals_count),
     goal: asString(row.goal) || null,
@@ -1290,6 +1302,8 @@ export async function adminReleaseWaitlistBatch(
 export interface PublicSettings {
   maintenance: MaintenanceConfig;
   falQuota: FalQuotaSummary;
+  /** Leadpage na raiz (/) para visitantes deslogados; ligada por padrão. */
+  waitlistLeadpageEnabled: boolean;
 }
 
 /** Manutenção e cota Fal lidas da tabela settings (leitura pública liberada). */
@@ -1298,7 +1312,7 @@ export async function fetchPublicSettings(): Promise<PublicSettings> {
   const { data, error } = await supabase
     .from('settings')
     .select('key, value')
-    .in('key', ['maintenance', 'fal_quota']);
+    .in('key', ['maintenance', 'fal_quota', 'waitlist_leadpage']);
   if (error) {
     return {
       maintenance: DEFAULT_MAINTENANCE_CONFIG,
@@ -1306,16 +1320,21 @@ export async function fetchPublicSettings(): Promise<PublicSettings> {
         { falImagesUsed: 0, falFreeLimit: DEFAULT_FAL_FREE_LIMIT },
         { active: false, inFlight: 0 }
       ),
+      waitlistLeadpageEnabled: true,
     };
   }
   const byKey = new Map(
     ((data ?? []) as Row[]).map((row) => [String(row.key), row.value as never])
   );
+  const leadpageRaw = byKey.get('waitlist_leadpage') as
+    | { enabled?: unknown }
+    | undefined;
   return {
     maintenance: normalizeMaintenanceConfig(
       (byKey.get('maintenance') as Partial<MaintenanceConfig> | undefined) ??
         DEFAULT_MAINTENANCE_CONFIG
     ),
+    waitlistLeadpageEnabled: leadpageRaw?.enabled !== false,
     falQuota: getFalQuotaSummary(
       normalizeFalQuotaState(
         (byKey.get('fal_quota') as Partial<{ falImagesUsed: number; falFreeLimit: number }> | undefined) ?? {
@@ -1489,6 +1508,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
     activated: 0,
     expired: 0,
     topSources: [],
+    byFeature: [],
   };
   try {
     const { data: summaryData } = await supabase.rpc('admin_waitlist_summary');
@@ -1499,6 +1519,12 @@ export async function getAdminOverview(): Promise<AdminOverview> {
         activated?: number;
         expired?: number;
         topSources?: { source?: string; count?: number }[];
+        byFeature?: {
+          feature?: string;
+          waiting?: number;
+          invited?: number;
+          activated?: number;
+        }[];
       };
       waitlistSummary = {
         waiting: asNumber(s.waiting),
@@ -1508,6 +1534,12 @@ export async function getAdminOverview(): Promise<AdminOverview> {
         topSources: (s.topSources ?? []).map((t) => ({
           source: String(t.source ?? 'direto'),
           count: asNumber(t.count),
+        })),
+        byFeature: (s.byFeature ?? []).map((t) => ({
+          feature: String(t.feature ?? 'general'),
+          waiting: asNumber(t.waiting),
+          invited: asNumber(t.invited),
+          activated: asNumber(t.activated),
         })),
       };
     }
@@ -1964,6 +1996,21 @@ export async function adminSetMaintenance(
     .upsert({ key: 'maintenance', value: next }, { onConflict: 'key' });
   if (error) throw toError(error, 'Não foi possível salvar a manutenção.');
   return next;
+}
+
+/**
+ * Liga/desliga a Leadpage de pré-lançamento na raiz (/) — chave
+ * 'waitlist_leadpage' em settings, lida em useAuth().config.
+ * O App.tsx passa a respeitar config.waitlistLeadpageEnabled quando o
+ * modo Leadpage chegar no código.
+ */
+export async function adminSetWaitlistLeadpageEnabled(enabled: boolean): Promise<boolean> {
+  const supabase = getSupabase();
+  const { error } = await supabase
+    .from('settings')
+    .upsert({ key: 'waitlist_leadpage', value: { enabled } }, { onConflict: 'key' });
+  if (error) throw toError(error, 'Não foi possível salvar a Leadpage.');
+  return enabled;
 }
 
 /** Ajuste de créditos por um admin (atômico via RPC no banco). */
