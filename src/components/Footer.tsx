@@ -1,7 +1,11 @@
 import { Link } from 'react-router-dom';
 import { BrandLogo } from './BrandLogo';
+import { useCatalog } from '../shared/useCatalog';
 
 export function Footer() {
+  const { scenarios } = useCatalog();
+  const activeScenarioCount = scenarios.filter((s) => s.active !== false).length;
+
   return (
     <footer className="border-t border-slate-300 bg-white dark:border-white/10 dark:bg-[#08080C] mt-20 transition-colors duration-200">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 py-12">
@@ -25,7 +29,7 @@ export function Footer() {
             <ul className="space-y-2 text-sm text-slate-700 dark:text-[#A1A1AA]">
               <li>
                 <Link to="/cenarios" className="hover:text-slate-950 dark:hover:text-white transition-colors">
-                  Biblioteca de 84 cenários
+                  Biblioteca de {activeScenarioCount} cenários
                 </Link>
               </li>
               <li>

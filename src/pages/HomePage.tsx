@@ -39,7 +39,12 @@ export function HomePage() {
   const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
   const [waitlistStatus, setWaitlistStatus] = useState<string | null>(null);
 
-  const popularScenarios = scenarios.filter((s) => s.popular).slice(0, 6);
+  const activeScenarios = scenarios.filter((s) => s.active !== false);
+  const popularScenarios = activeScenarios.filter((s) => s.popular).slice(0, 6);
+  const categoryScenarioCounts = activeScenarios.reduce<Record<string, number>>((acc, s) => {
+    acc[s.categoryId] = (acc[s.categoryId] || 0) + 1;
+    return acc;
+  }, {});
 
   const handleWaitlist = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -125,6 +130,7 @@ export function HomePage() {
                   <ImageWithFallback
                     src={item.image}
                     alt={`${item.caption} — Demonstração com o mesmo modelo`}
+                    decoding="async"
                     className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
                   />
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08080C]/90 via-[#08080C]/20 to-transparent" />
@@ -165,7 +171,7 @@ export function HomePage() {
             },
             {
               step: '02. Escolha ou descreva',
-              desc: 'Selecione um dos 84 cenários prontos ou escreva livremente onde quer estar, ajustando roupa, pose e iluminação.',
+              desc: `Selecione um dos ${activeScenarios.length} cenários prontos ou escreva livremente onde quer estar, ajustando roupa, pose e iluminação.`,
             },
             {
               step: '03. Receba sua foto',
@@ -183,7 +189,7 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* EXPLORE 14 CATEGORIES */}
+      {/* EXPLORE CATEGORIES */}
       <section className="mx-auto max-w-6xl px-4 sm:px-6 py-16 border-t border-slate-300 dark:border-white/10">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
@@ -191,7 +197,7 @@ export function HomePage() {
               Explore possibilidades
             </p>
             <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold text-slate-950 dark:text-white">
-              14 categorias com 84 cenários prontos
+              {categories.length} {categories.length === 1 ? 'categoria' : 'categorias'} com {activeScenarios.length} cenários prontos
             </h2>
           </div>
           <Link
@@ -204,27 +210,34 @@ export function HomePage() {
         </div>
 
         <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {categories.map((cat) => (
-            <Link
-              key={cat.id}
-              to={`/cenarios?categoria=${cat.id}`}
-              className="group relative aspect-[4/3] rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-900 dark:bg-[#17171F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
-            >
-              <ImageWithFallback
-                src={cat.image}
-                alt={cat.name}
-                className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#08080C]/95 via-[#08080C]/55 to-[#08080C]/15" />
-              <div className="absolute inset-x-0 bottom-0 p-4">
-                <p className="text-xs text-[#D4D4D8]">6 cenários prontos</p>
-                <h3 className="mt-0.5 font-display text-base font-semibold text-white">
-                  {cat.name}
-                </h3>
-                <p className="mt-1 text-xs text-[#D4D4D8] line-clamp-2">{cat.description}</p>
-              </div>
-            </Link>
-          ))}
+          {categories.map((cat) => {
+            const catCount = categoryScenarioCounts[cat.id] || 0;
+            return (
+              <Link
+                key={cat.id}
+                to={`/cenarios?categoria=${cat.id}`}
+                className="group relative aspect-[4/3] rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-900 dark:bg-[#17171F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+              >
+                <ImageWithFallback
+                  src={cat.image}
+                  alt={cat.name}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#08080C]/95 via-[#08080C]/55 to-[#08080C]/15" />
+                <div className="absolute inset-x-0 bottom-0 p-4">
+                  <p className="text-xs text-[#D4D4D8]">
+                    {catCount} {catCount === 1 ? 'cenário pronto' : 'cenários prontos'}
+                  </p>
+                  <h3 className="mt-0.5 font-display text-base font-semibold text-white">
+                    {cat.name}
+                  </h3>
+                  <p className="mt-1 text-xs text-[#D4D4D8] line-clamp-2">{cat.description}</p>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
@@ -243,7 +256,7 @@ export function HomePage() {
             to="/cenarios"
             className="text-sm font-medium text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white transition-colors"
           >
-            Explorar todos os 84 cenários
+            Explorar todos os {activeScenarios.length} cenários
           </Link>
         </div>
 
@@ -257,6 +270,8 @@ export function HomePage() {
                 <ImageWithFallback
                   src={scenario.image}
                   alt={scenario.title}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#08080C]/80 via-transparent to-transparent" />

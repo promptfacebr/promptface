@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -146,21 +146,26 @@ export function CreatePage() {
   void updateCredits;
   void refreshConfig;
 
+  const activeScenarios = useMemo(
+    () => scenarios.filter((s) => s.active !== false),
+    [scenarios]
+  );
+
   const filteredScenarios = useMemo(() => {
-    if (selectedCategoryFilter === 'all') return scenarios;
-    return scenarios.filter((s) => s.categoryId === selectedCategoryFilter);
-  }, [scenarios, selectedCategoryFilter]);
+    if (selectedCategoryFilter === 'all') return activeScenarios;
+    return activeScenarios.filter((s) => s.categoryId === selectedCategoryFilter);
+  }, [activeScenarios, selectedCategoryFilter]);
 
   const selectedScenario = useMemo(
-    () => scenarios.find((s) => s.id === selectedScenarioId) || scenarios[0],
-    [scenarios, selectedScenarioId]
+    () => activeScenarios.find((s) => s.id === selectedScenarioId) || activeScenarios[0],
+    [activeScenarios, selectedScenarioId]
   );
 
   const pickerScenarios = useMemo(() => {
     const q = scenarioPickerQuery.trim().toLowerCase();
-    if (!q) return scenarios;
-    return scenarios.filter((s) => s.title.toLowerCase().includes(q));
-  }, [scenarios, scenarioPickerQuery]);
+    if (!q) return activeScenarios;
+    return activeScenarios.filter((s) => s.title.toLowerCase().includes(q));
+  }, [activeScenarios, scenarioPickerQuery]);
 
   useEffect(() => {
     if (!scenarioPickerOpen) return;
@@ -198,14 +203,20 @@ export function CreatePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const lastScenarioIdRef = useRef<string | null>(null);
+  const hasEditedScenarioFieldsRef = useRef(false);
+
   useEffect(() => {
-    if (selectedScenario) {
-      setOutfit(selectedScenario.defaultOutfit);
-      setEnvironment(selectedScenario.defaultEnvironment);
-      setPose(selectedScenario.defaultPose);
-      setLighting(selectedScenario.defaultLighting);
-      setStyle(selectedScenario.defaultStyle);
-    }
+    if (!selectedScenario) return;
+    const isSameScenario = lastScenarioIdRef.current === selectedScenario.id;
+    if (isSameScenario && hasEditedScenarioFieldsRef.current) return;
+    lastScenarioIdRef.current = selectedScenario.id;
+    hasEditedScenarioFieldsRef.current = false;
+    setOutfit(selectedScenario.defaultOutfit);
+    setEnvironment(selectedScenario.defaultEnvironment);
+    setPose(selectedScenario.defaultPose);
+    setLighting(selectedScenario.defaultLighting);
+    setStyle(selectedScenario.defaultStyle);
   }, [selectedScenario]);
 
   useEffect(() => {
@@ -219,7 +230,7 @@ export function CreatePage() {
   const handleCategoryChange = (categoryId: string) => {
     setSelectedCategoryFilter(categoryId);
     if (categoryId === 'all') return;
-    const matches = scenarios.filter((s) => s.categoryId === categoryId);
+    const matches = activeScenarios.filter((s) => s.categoryId === categoryId);
     if (matches.length > 0 && !matches.some((s) => s.id === selectedScenarioId)) {
       setSelectedScenarioId(matches[0].id);
     }
@@ -227,6 +238,7 @@ export function CreatePage() {
 
   const handleRestoreDefaults = () => {
     if (!selectedScenario) return;
+    hasEditedScenarioFieldsRef.current = false;
     setOutfit(selectedScenario.defaultOutfit);
     setEnvironment(selectedScenario.defaultEnvironment);
     setPose(selectedScenario.defaultPose);
@@ -735,7 +747,7 @@ export function CreatePage() {
               Criação Pronta
             </span>
             <span className="block text-xs text-slate-600 dark:text-[#A1A1AA] mt-0.5">
-              Escolha entre 84 cenários prontos e ajuste roupa, ambiente e pose.
+              Escolha entre {activeScenarios.length} cenários prontos e ajuste roupa, ambiente e pose.
             </span>
           </span>
         </button>
@@ -1083,7 +1095,10 @@ export function CreatePage() {
                   label="Roupa e acessórios"
                   hint="Descreva peças, cores, tecidos e estilo (ex.: terno grafite sob medida, jaqueta de couro ou vestido leve)."
                   value={outfit}
-                  onChange={setOutfit}
+                  onChange={(value) => {
+                    hasEditedScenarioFieldsRef.current = true;
+                    setOutfit(value);
+                  }}
                   defaultRows={2}
                   expandedRows={5}
                   isCustomized={isOutfitEdited}
@@ -1095,7 +1110,10 @@ export function CreatePage() {
                   label="Ambiente e fundo"
                   hint="Defina o local, arquitetura, paisagem e elementos visíveis ao redor."
                   value={environment}
-                  onChange={setEnvironment}
+                  onChange={(value) => {
+                    hasEditedScenarioFieldsRef.current = true;
+                    setEnvironment(value);
+                  }}
                   defaultRows={2}
                   expandedRows={5}
                   isCustomized={isEnvEdited}
@@ -1107,7 +1125,10 @@ export function CreatePage() {
                   label="Pose e expressão"
                   hint="Como você quer aparecer na foto (postura, direção do olhar, mãos e expressão facial)."
                   value={pose}
-                  onChange={setPose}
+                  onChange={(value) => {
+                    hasEditedScenarioFieldsRef.current = true;
+                    setPose(value);
+                  }}
                   defaultRows={2}
                   expandedRows={5}
                   isCustomized={isPoseEdited}
@@ -1149,7 +1170,10 @@ export function CreatePage() {
                   <select
                     id="custom-lighting"
                     value={lighting}
-                    onChange={(e) => setLighting(e.target.value)}
+                    onChange={(e) => {
+                      hasEditedScenarioFieldsRef.current = true;
+                      setLighting(e.target.value);
+                    }}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 focus:outline-none focus:border-violet-700 dark:bg-[#0D0D14] dark:border-white/15 dark:text-white dark:focus:border-[#8B5CF6]"
                   >
                     {CUSTOMIZATION_OPTIONS.lighting.map((opt) => (
@@ -1170,7 +1194,10 @@ export function CreatePage() {
                   <select
                     id="custom-style"
                     value={style}
-                    onChange={(e) => setStyle(e.target.value)}
+                    onChange={(e) => {
+                      hasEditedScenarioFieldsRef.current = true;
+                      setStyle(e.target.value);
+                    }}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 focus:outline-none focus:border-violet-700 dark:bg-[#0D0D14] dark:border-white/15 dark:text-white dark:focus:border-[#8B5CF6]"
                   >
                     {CUSTOMIZATION_OPTIONS.styles.map((opt) => (

@@ -30,23 +30,28 @@ export function ScenariosPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileFilterOpen]);
 
+  const activeScenarios = useMemo(
+    () => scenarios.filter((s) => s.active !== false),
+    [scenarios]
+  );
+
   const filtered = useMemo(
-    () => filterScenarios(scenarios, selectedCategory, query),
-    [scenarios, selectedCategory, query]
+    () => filterScenarios(activeScenarios, selectedCategory, query),
+    [activeScenarios, selectedCategory, query]
   );
 
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {};
-    for (const s of scenarios) {
+    for (const s of activeScenarios) {
       counts[s.categoryId] = (counts[s.categoryId] || 0) + 1;
     }
     return counts;
-  }, [scenarios]);
+  }, [activeScenarios]);
 
   const activeCategoryName = useMemo(() => {
-    if (selectedCategory === 'all') return `Todas (${scenarios.length})`;
+    if (selectedCategory === 'all') return `Todas (${activeScenarios.length})`;
     return categories.find((c) => c.id === selectedCategory)?.name || 'Todas';
-  }, [categories, scenarios.length, selectedCategory]);
+  }, [categories, activeScenarios.length, selectedCategory]);
 
   const handleCategorySelect = (catId: string) => {
     setSelectedCategory(catId);
@@ -69,13 +74,13 @@ export function ScenariosPage() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 sm:gap-6">
         <div className="space-y-1.5 sm:space-y-2 max-w-2xl">
           <p className="text-xs font-medium uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
-            Biblioteca completa · {scenarios.length} cenários
+            Biblioteca completa · {activeScenarios.length} cenários
           </p>
           <h1 className="font-display text-2xl sm:text-4xl font-bold leading-tight text-slate-950 dark:text-white text-balance">
             Escolha um cenário pronto para personalizar
           </h1>
           <p className="text-sm sm:text-base text-slate-700 dark:text-[#A1A1AA]">
-            Explore 14 categorias com imagens de demonstração e personalize roupa, ambiente, pose, iluminação e formato antes de gerar.
+            Explore {categories.length} {categories.length === 1 ? 'categoria' : 'categorias'} com imagens de demonstração e personalize roupa, ambiente, pose, iluminação e formato antes de gerar.
           </p>
         </div>
 
@@ -167,7 +172,7 @@ export function ScenariosPage() {
               : 'bg-white text-slate-800 border border-slate-300 hover:text-slate-950 hover:border-slate-500 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:border-white/10 dark:hover:text-white'
           }`}
         >
-          Todas ({scenarios.length})
+          Todas ({activeScenarios.length})
         </button>
 
         {categories.map((cat) => {
@@ -239,6 +244,8 @@ export function ScenariosPage() {
                 <ImageWithFallback
                   src={scenario.image}
                   alt={scenario.title}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#08080C]/85 via-transparent to-transparent" />
@@ -323,7 +330,7 @@ export function ScenariosPage() {
                       selectedCategory === 'all' ? 'text-white/90' : 'text-slate-500 dark:text-[#A1A1AA]'
                     }`}
                   >
-                    {scenarios.length}
+                    {activeScenarios.length}
                   </span>
                   {selectedCategory === 'all' && <Check className="w-4 h-4" aria-hidden="true" />}
                 </span>

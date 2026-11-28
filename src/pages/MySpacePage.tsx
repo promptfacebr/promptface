@@ -772,8 +772,12 @@ export function MySpacePage() {
       if (lightboxItem?.id === id) {
         setLightboxItem((prev) => (prev ? { ...prev, favorite } : null));
       }
-    } catch {
-      // Falha silenciosa, como antes: o coração só não muda de estado.
+    } catch (err) {
+      addToast({
+        variant: 'error',
+        title: 'Não foi possível favoritar',
+        description: err instanceof Error ? err.message : 'Tente novamente em instantes.',
+      });
     } finally {
       setTogglingFavoriteId(null);
     }
@@ -815,8 +819,12 @@ export function MySpacePage() {
       setGenerations((prev) => prev.filter((g) => g.id !== id));
       setSelectedIds((prev) => prev.filter((item) => item !== id));
       if (lightboxItem?.id === id) setLightboxItem(null);
-    } catch {
-      // Falha silenciosa, como antes: a foto permanece na lista.
+    } catch (err) {
+      addToast({
+        variant: 'error',
+        title: 'Não foi possível excluir a foto',
+        description: err instanceof Error ? err.message : 'Tente novamente em instantes.',
+      });
     } finally {
       setDeletingPhotoId(null);
     }

@@ -15,6 +15,7 @@ import {
   type BillingInterval,
   type PlanDefinition,
 } from '../shared/catalog';
+import { useCatalog } from '../shared/useCatalog';
 import { CREDIT_COSTS, INITIAL_SIGNUP_CREDITS } from '../shared/rules';
 import {
   calculateMonthlyCreditNeeds,
@@ -55,6 +56,8 @@ function parseInitialInterval(param: string | null): BillingInterval {
 export function PlansPage() {
   const { user, config } = useAuth();
   const [searchParams] = useSearchParams();
+  const { scenarios } = useCatalog();
+  const activeScenarioCount = scenarios.filter((s) => s.active !== false).length;
   // Fase 1: o catálogo (planos) vem do código do site (src/shared/catalog.ts),
   // não mais do servidor — não há fetch de catálogo.
   const plans: PlanDefinition[] = INITIAL_PLANS;
@@ -133,7 +136,7 @@ export function PlansPage() {
           : 'Disponível no Trimestral/Anual',
     },
     {
-      label: 'Biblioteca com 84 cenários',
+      label: `Biblioteca com ${activeScenarioCount} cenários`,
       freeTrial: 'Incluído',
       essencial: 'Incluído',
       pro: 'Incluído',
@@ -533,7 +536,7 @@ export function PlansPage() {
               </span>
             </div>
             <p className="text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
-              Envie suas fotos de referência com proteção LGPD, monte seu Perfil Visual e teste qualquer um dos 84 cenários antes de escolher um plano mensal, trimestral ou anual.
+              Envie suas fotos de referência com proteção LGPD, monte seu Perfil Visual e teste qualquer um dos {activeScenarioCount} cenários antes de escolher um plano mensal, trimestral ou anual.
             </p>
           </div>
 
@@ -753,7 +756,7 @@ export function PlansPage() {
               {
                 label: 'Gerar foto',
                 cost: `${CREDIT_COSTS.generate} créditos`,
-                detail: '84 cenários ou criação livre',
+                detail: `${activeScenarioCount} cenários ou criação livre`,
               },
               {
                 label: 'Gerar foto com Nano Banana Pro',

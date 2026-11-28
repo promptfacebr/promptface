@@ -103,6 +103,22 @@ export function AdminPage() {
   const [savingCategory, setSavingCategory] = useState(false);
   const [uploadingCategoryCover, setUploadingCategoryCover] = useState(false);
   const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null);
+  const [pendingDeleteTarget, setPendingDeleteTarget] = useState<
+    | { type: 'scenario'; item: ScenarioItem }
+    | { type: 'category'; item: CategoryItem }
+    | null
+  >(null);
+
+  useEffect(() => {
+    if (!pendingDeleteTarget) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !deletingScenarioId && !deletingCategoryId) {
+        setPendingDeleteTarget(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pendingDeleteTarget, deletingScenarioId, deletingCategoryId]);
 
   const filteredScenarios = useMemo(() => {
     const q = scenarioSearch.trim().toLowerCase();
@@ -811,7 +827,7 @@ export function AdminPage() {
                             <button
                               type="button"
                               disabled={deletingScenarioId === s.id}
-                              onClick={() => void deleteScenario(s)}
+                              onClick={() => setPendingDeleteTarget({ type: 'scenario', item: s })}
                               className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-red-600/50 text-xs text-red-800 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-950/30 disabled:opacity-60"
                             >
                               {deletingScenarioId === s.id && <ButtonSpinner size="xs" />}
@@ -939,7 +955,7 @@ export function AdminPage() {
                             <button
                               type="button"
                               disabled={deletingCategoryId === c.id}
-                              onClick={() => void deleteCategory(c)}
+                              onClick={() => setPendingDeleteTarget({ type: 'category', item: c })}
                               className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-red-600/50 text-xs text-red-800 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-950/30 disabled:opacity-60"
                             >
                               {deletingCategoryId === c.id && <ButtonSpinner size="xs" />}
@@ -1531,6 +1547,85 @@ export function AdminPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {pendingDeleteTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-confirm-delete-title"
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => {
+            if (!deletingScenarioId && !deletingCategoryId) setPendingDeleteTarget(null);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-slate-300 bg-white dark:border-white/15 dark:bg-[#17171F] p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h3
+                  id="admin-confirm-delete-title"
+                  className="font-display text-lg font-bold text-slate-950 dark:text-white"
+                >
+                  {pendingDeleteTarget.type === 'scenario'
+                    ? 'Excluir cenário?'
+                    : 'Excluir categoria?'}
+                </h3>
+                <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">
+                  {pendingDeleteTarget.type === 'scenario' ? (
+                    <>
+                      O cenário <strong className="text-slate-950 dark:text-white">&ldquo;{pendingDeleteTarget.item.title}&rdquo;</strong> será removido do catálogo. Esta ação não pode ser desfeita.
+                    </>
+                  ) : (
+                    <>
+                      A categoria <strong className="text-slate-950 dark:text-white">&ldquo;{pendingDeleteTarget.item.name}&rdquo;</strong> será removida do catálogo. Esta ação não pode ser desfeita.
+                    </>
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Fechar confirmação"
+                disabled={Boolean(deletingScenarioId || deletingCategoryId)}
+                onClick={() => setPendingDeleteTarget(null)}
+                className="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:bg-white/10 disabled:opacity-50"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={Boolean(deletingScenarioId || deletingCategoryId)}
+                onClick={() => setPendingDeleteTarget(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/5 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(deletingScenarioId || deletingCategoryId)}
+                onClick={async () => {
+                  const target = pendingDeleteTarget;
+                  if (!target) return;
+                  if (target.type === 'scenario') {
+                    await deleteScenario(target.item);
+                  } else {
+                    await deleteCategory(target.item);
+                  }
+                  setPendingDeleteTarget(null);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+              >
+                {(deletingScenarioId || deletingCategoryId) && <ButtonSpinner size="xs" />}
+                <span>Confirmar exclusão</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
