@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Wrench, Power } from 'lucide-react';
+import { Wrench, Power, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   adminAdjustCredits,
@@ -94,6 +94,8 @@ export function AdminPage() {
   const [deletingScenarioId, setDeletingScenarioId] = useState<string | null>(null);
   const [scenarioFilterCategory, setScenarioFilterCategory] = useState('all');
   const [scenarioSearch, setScenarioSearch] = useState('');
+  const [catalogSubTab, setCatalogSubTab] = useState<'cenarios' | 'categorias'>('cenarios');
+  const [scenarioModalOpen, setScenarioModalOpen] = useState(false);
 
   // Categorias — formulário criar/editar
   const [categoryForm, setCategoryForm] = useState({ name: '', description: '', image: '' });
@@ -193,6 +195,16 @@ export function AdminPage() {
     setEditingScenarioId(null);
   };
 
+  const closeScenarioModal = () => {
+    resetScenarioForm();
+    setScenarioModalOpen(false);
+  };
+
+  const openNewScenario = () => {
+    resetScenarioForm();
+    setScenarioModalOpen(true);
+  };
+
   const startEditScenario = (scenario: ScenarioItem) => {
     setScenarioForm({
       title: scenario.title,
@@ -208,7 +220,7 @@ export function AdminPage() {
       active: scenario.active !== false,
     });
     setEditingScenarioId(scenario.id);
-    document.getElementById('scenario-form')?.scrollIntoView({ behavior: 'smooth' });
+    setScenarioModalOpen(true);
   };
 
   const handleSaveScenario = async (e: React.FormEvent) => {
@@ -236,6 +248,7 @@ export function AdminPage() {
         setFeedback('Cenário criado.');
       }
       resetScenarioForm();
+      setScenarioModalOpen(false);
       await loadAdmin();
     } catch (err) {
       addToast({
@@ -248,6 +261,18 @@ export function AdminPage() {
       setSavingScenario(false);
     }
   };
+
+  useEffect(() => {
+    if (!scenarioModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeScenarioModal();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [scenarioModalOpen]);
 
   const handleDescribeFromPhoto = async (file: File) => {
     setDescribingScene(true);
@@ -319,7 +344,10 @@ export function AdminPage() {
     try {
       await adminDeleteScenario(scenario.id);
       setFeedback(`Cenário "${scenario.title}" excluído.`);
-      if (editingScenarioId === scenario.id) resetScenarioForm();
+      if (editingScenarioId === scenario.id) {
+        resetScenarioForm();
+        setScenarioModalOpen(false);
+      }
       await loadAdmin();
     } catch (err) {
       addToast({
@@ -672,430 +700,486 @@ export function AdminPage() {
 
       {tab === 'cenarios' && (
         <div className="space-y-6">
-          <form
-            id="scenario-form"
-            onSubmit={handleSaveScenario}
-            className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none"
-          >
-            <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
-              {editingScenarioId ? 'Editar cenário' : 'Novo cenário'}
-            </h2>
-            <div className="rounded-xl border border-dashed border-violet-400/60 bg-violet-50/50 dark:bg-[#7C3AED]/5 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="flex-1 space-y-1">
-                <p className="text-sm font-medium text-slate-950 dark:text-white">
-                  Criar a partir de foto
-                </p>
-                <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-                  Envie a foto da cena e a IA preenche título, descrição, roupa, ambiente,
-                  pose, luz e estilo. Você revisa tudo antes de salvar — o rosto da foto
-                  nunca é descrito.
-                </p>
-              </div>
-              <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#7C3AED] text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#6D28D9] cursor-pointer whitespace-nowrap">
-                {describingScene && <ButtonSpinner size="xs" />}
-                <span>{describingScene ? 'Descrevendo...' : 'Enviar foto e descrever'}</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  disabled={describingScene}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = '';
-                    if (file) void handleDescribeFromPhoto(file);
-                  }}
-                />
-              </label>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Título</label>
-                <input
-                  type="text"
-                  required
-                  value={scenarioForm.title}
-                  onChange={(e) => setScenarioForm((f) => ({ ...f, title: e.target.value }))}
-                  placeholder="Ex.: Pôr do sol em Tóquio"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Categoria</label>
-                <select
-                  value={scenarioForm.categoryId}
-                  onChange={(e) => setScenarioForm((f) => ({ ...f, categoryId: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ['cenarios', `Cenários (${data.scenarios.length})`],
+                ['categorias', `Categorias (${data.categories.length})`],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setCatalogSubTab(id)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  catalogSubTab === id
+                    ? 'bg-[#7C3AED] text-white'
+                    : 'bg-white text-slate-700 border border-slate-300 hover:text-slate-950 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:border-white/10 dark:hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {catalogSubTab === 'cenarios' && (
+            <div className="space-y-6">
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={openNewScenario}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white"
                 >
+                  Novo cenário
+                </button>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+                <select
+                  value={scenarioFilterCategory}
+                  onChange={(e) => setScenarioFilterCategory(e.target.value)}
+                  aria-label="Filtrar cenários por categoria"
+                  className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                >
+                  <option value="all">Todas as categorias ({data.scenarios.length})</option>
                   {data.categories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>
                   ))}
                 </select>
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Descrição</label>
                 <input
-                  type="text"
-                  required
-                  value={scenarioForm.description}
-                  onChange={(e) => setScenarioForm((f) => ({ ...f, description: e.target.value }))}
-                  placeholder="Breve descrição do cenário"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                  type="search"
+                  value={scenarioSearch}
+                  onChange={(e) => setScenarioSearch(e.target.value)}
+                  placeholder="Buscar cenário..."
+                  aria-label="Buscar cenário"
+                  className="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
                 />
+                <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+                  {filteredScenarios.length} {filteredScenarios.length === 1 ? 'cenário' : 'cenários'}
+                </span>
               </div>
-              <div className="md:col-span-2">
-                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">
-                  Imagem de capa (URL ou envio)
-                </label>
-                <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+
+              <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] overflow-x-auto shadow-sm dark:shadow-none">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                    <tr>
+                      <th className="py-3 px-4">Capa</th>
+                      <th className="py-3 px-4">Título</th>
+                      <th className="py-3 px-4">Categoria</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4">Popular</th>
+                      <th className="py-3 px-4 text-right">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-white/5">
+                    {filteredScenarios.map((s) => (
+                      <tr key={s.id}>
+                        <td className="py-2.5 px-4">
+                          <img
+                            src={s.image}
+                            alt=""
+                            className="w-10 h-12 object-cover rounded-lg border border-slate-300 dark:border-white/15"
+                          />
+                        </td>
+                        <td className="py-2.5 px-4 text-slate-950 dark:text-white">{s.title}</td>
+                        <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">{s.categoryName}</td>
+                        <td className="py-2.5 px-4 text-xs text-slate-950 dark:text-white">
+                          {s.active ? 'Ativo' : 'Desativado'}
+                        </td>
+                        <td className="py-2.5 px-4 text-xs text-slate-950 dark:text-white">
+                          {s.popular ? 'Sim' : 'Não'}
+                        </td>
+                        <td className="py-2.5 px-4 text-right">
+                          <div className="inline-flex flex-wrap justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => startEditScenario(s)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-violet-700 text-xs text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15"
+                            >
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              disabled={togglingScenarioId === s.id}
+                              onClick={() => void toggleScenarioActive(s)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-slate-300 text-xs text-slate-900 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/5 disabled:opacity-60"
+                            >
+                              {togglingScenarioId === s.id && <ButtonSpinner size="xs" />}
+                              <span>{s.active ? 'Desativar' : 'Ativar'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deletingScenarioId === s.id}
+                              onClick={() => void deleteScenario(s)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-red-600/50 text-xs text-red-800 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-950/30 disabled:opacity-60"
+                            >
+                              {deletingScenarioId === s.id && <ButtonSpinner size="xs" />}
+                              <span>Excluir</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {filteredScenarios.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="py-6 px-4 text-center text-xs text-slate-700 dark:text-[#A1A1AA]">
+                          Nenhum cenário encontrado para esse filtro.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {catalogSubTab === 'categorias' && (
+            <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none">
+              <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">Categorias</h2>
+              <form onSubmit={handleSaveCategory} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                <div>
+                  <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Nome</label>
                   <input
                     type="text"
                     required
-                    value={scenarioForm.image}
-                    onChange={(e) => setScenarioForm((f) => ({ ...f, image: e.target.value }))}
-                    placeholder="https://... ou envie um arquivo"
-                    className="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                    value={categoryForm.name}
+                    onChange={(e) => setCategoryForm((f) => ({ ...f, name: e.target.value }))}
+                    placeholder="Ex.: Viagens pelo mundo"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
                   />
-                  <label className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-violet-700 text-xs font-medium text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 cursor-pointer whitespace-nowrap">
-                    {uploadingCover ? <ButtonSpinner size="xs" /> : null}
-                    <span>{uploadingCover ? 'Enviando...' : 'Enviar imagem'}</span>
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Descrição</label>
+                  <input
+                    type="text"
+                    required
+                    value={categoryForm.description}
+                    onChange={(e) => setCategoryForm((f) => ({ ...f, description: e.target.value }))}
+                    placeholder="Breve descrição da categoria"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    required
+                    value={categoryForm.image}
+                    onChange={(e) => setCategoryForm((f) => ({ ...f, image: e.target.value }))}
+                    placeholder="URL da imagem de capa"
+                    aria-label="URL da imagem de capa da categoria"
+                    className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                  />
+                  <label className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-violet-700 text-xs font-medium text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 cursor-pointer whitespace-nowrap">
+                    {uploadingCategoryCover ? <ButtonSpinner size="xs" /> : null}
+                    <span>{uploadingCategoryCover ? 'Enviando...' : 'Enviar'}</span>
                     <input
                       type="file"
                       accept="image/*"
                       className="hidden"
-                      disabled={uploadingCover}
+                      disabled={uploadingCategoryCover}
                       onChange={(e) => {
                         const file = e.target.files?.[0];
                         e.target.value = '';
-                        if (file) void handleScenarioCoverUpload(file);
+                        if (file) void handleCategoryCoverUpload(file);
                       }}
                     />
                   </label>
-                  {scenarioForm.image && (
-                    <img
-                      src={scenarioForm.image}
-                      alt="Prévia da capa do cenário"
-                      className="w-16 h-20 object-cover rounded-xl border border-slate-300 dark:border-white/15"
-                    />
+                </div>
+                <div className="md:col-span-3 flex flex-wrap gap-2">
+                  <button
+                    type="submit"
+                    disabled={savingCategory}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white disabled:opacity-60"
+                  >
+                    {savingCategory && <ButtonSpinner size="sm" />}
+                    <span>
+                      {savingCategory ? 'Salvando...' : editingCategoryId ? 'Salvar alterações' : 'Adicionar categoria'}
+                    </span>
+                  </button>
+                  {editingCategoryId && (
+                    <button
+                      type="button"
+                      onClick={resetCategoryForm}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white"
+                    >
+                      Cancelar edição
+                    </button>
                   )}
                 </div>
-                <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                  A imagem enviada é comprimida e vai para o Storage do site. Use o botão
-                  "Enviar foto e descrever" acima para a IA preencher os campos da foto.
-                </p>
-              </div>
-              <div>
-                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Roupa padrão</label>
-                <input
-                  type="text"
-                  value={scenarioForm.outfit}
-                  onChange={(e) => setScenarioForm((f) => ({ ...f, outfit: e.target.value }))}
-                  placeholder="Ex.: Terno grafite sob medida"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Ambiente padrão</label>
-                <input
-                  type="text"
-                  value={scenarioForm.environment}
-                  onChange={(e) => setScenarioForm((f) => ({ ...f, environment: e.target.value }))}
-                  placeholder="Ex.: Terraço panorâmico em Dubai"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Pose padrão</label>
-                <input
-                  type="text"
-                  value={scenarioForm.pose}
-                  onChange={(e) => setScenarioForm((f) => ({ ...f, pose: e.target.value }))}
-                  placeholder="Ex.: Apoiado no carro olhando para a câmera"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Iluminação padrão</label>
-                <input
-                  type="text"
-                  value={scenarioForm.lighting}
-                  onChange={(e) => setScenarioForm((f) => ({ ...f, lighting: e.target.value }))}
-                  placeholder="Ex.: Golden hour quente com contraluz"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Estilo fotográfico padrão</label>
-                <input
-                  type="text"
-                  value={scenarioForm.style}
-                  onChange={(e) => setScenarioForm((f) => ({ ...f, style: e.target.value }))}
-                  placeholder="Ex.: Editorial Leica 50mm f/1.4"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
-                />
-              </div>
-              <div className="flex items-center gap-6">
-                <label className="inline-flex items-center gap-2 text-xs text-slate-900 dark:text-white cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={scenarioForm.popular}
-                    onChange={(e) => setScenarioForm((f) => ({ ...f, popular: e.target.checked }))}
-                    className="h-4 w-4 accent-[#7C3AED]"
-                  />
-                  Popular
-                </label>
-                <label className="inline-flex items-center gap-2 text-xs text-slate-900 dark:text-white cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={scenarioForm.active}
-                    onChange={(e) => setScenarioForm((f) => ({ ...f, active: e.target.checked }))}
-                    className="h-4 w-4 accent-[#7C3AED]"
-                  />
-                  Ativo no site
-                </label>
+              </form>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                    <tr>
+                      <th className="py-3 px-4">Nome</th>
+                      <th className="py-3 px-4">Cenários</th>
+                      <th className="py-3 px-4 text-right">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-white/5">
+                    {data.categories.map((c) => (
+                      <tr key={c.id}>
+                        <td className="py-2.5 px-4 text-slate-950 dark:text-white">
+                          {c.name}
+                          <span className="block text-xs text-slate-700 dark:text-[#A1A1AA]">{c.slug}</span>
+                        </td>
+                        <td className="py-2.5 px-4 text-xs text-slate-950 dark:text-white font-mono-num">
+                          {data.scenarios.filter((s) => s.categoryId === c.id).length}
+                        </td>
+                        <td className="py-2.5 px-4 text-right">
+                          <div className="inline-flex flex-wrap justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => startEditCategory(c)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-violet-700 text-xs text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15"
+                            >
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              disabled={deletingCategoryId === c.id}
+                              onClick={() => void deleteCategory(c)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-red-600/50 text-xs text-red-800 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-950/30 disabled:opacity-60"
+                            >
+                              {deletingCategoryId === c.id && <ButtonSpinner size="xs" />}
+                              <span>Excluir</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="submit"
-                disabled={savingScenario}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white disabled:opacity-60"
-              >
-                {savingScenario && <ButtonSpinner size="sm" />}
-                <span>
-                  {savingScenario ? 'Salvando...' : editingScenarioId ? 'Salvar alterações' : 'Adicionar cenário'}
-                </span>
-              </button>
-              {editingScenarioId && (
-                <button
-                  type="button"
-                  onClick={resetScenarioForm}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white"
-                >
-                  Cancelar edição
-                </button>
-              )}
-            </div>
-          </form>
+          )}
 
-          <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
-            <select
-              value={scenarioFilterCategory}
-              onChange={(e) => setScenarioFilterCategory(e.target.value)}
-              aria-label="Filtrar cenários por categoria"
-              className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+          {scenarioModalOpen && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={editingScenarioId ? 'Editar cenário' : 'Novo cenário'}
+              className="fixed inset-0 z-50 bg-slate-950/80 dark:bg-[#08080C]/95 backdrop-blur-md flex items-center justify-center p-3 sm:p-6"
             >
-              <option value="all">Todas as categorias ({data.scenarios.length})</option>
-              {data.categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <input
-              type="search"
-              value={scenarioSearch}
-              onChange={(e) => setScenarioSearch(e.target.value)}
-              placeholder="Buscar cenário..."
-              aria-label="Buscar cenário"
-              className="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
-            />
-            <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-              {filteredScenarios.length} {filteredScenarios.length === 1 ? 'cenário' : 'cenários'}
-            </span>
-          </div>
-
-          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] overflow-x-auto shadow-sm dark:shadow-none">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                <tr>
-                  <th className="py-3 px-4">Capa</th>
-                  <th className="py-3 px-4">Título</th>
-                  <th className="py-3 px-4">Categoria</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Popular</th>
-                  <th className="py-3 px-4 text-right">Ações</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-white/5">
-                {filteredScenarios.map((s) => (
-                  <tr key={s.id}>
-                    <td className="py-2.5 px-4">
-                      <img
-                        src={s.image}
-                        alt=""
-                        className="w-10 h-12 object-cover rounded-lg border border-slate-300 dark:border-white/15"
-                      />
-                    </td>
-                    <td className="py-2.5 px-4 text-slate-950 dark:text-white">{s.title}</td>
-                    <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">{s.categoryName}</td>
-                    <td className="py-2.5 px-4 text-xs text-slate-950 dark:text-white">
-                      {s.active ? 'Ativo' : 'Desativado'}
-                    </td>
-                    <td className="py-2.5 px-4 text-xs text-slate-950 dark:text-white">
-                      {s.popular ? 'Sim' : 'Não'}
-                    </td>
-                    <td className="py-2.5 px-4 text-right">
-                      <div className="inline-flex flex-wrap justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => startEditScenario(s)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-violet-700 text-xs text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15"
-                        >
-                          Editar
-                        </button>
-                        <button
-                          type="button"
-                          disabled={togglingScenarioId === s.id}
-                          onClick={() => void toggleScenarioActive(s)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-slate-300 text-xs text-slate-900 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/5 disabled:opacity-60"
-                        >
-                          {togglingScenarioId === s.id && <ButtonSpinner size="xs" />}
-                          <span>{s.active ? 'Desativar' : 'Ativar'}</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={deletingScenarioId === s.id}
-                          onClick={() => void deleteScenario(s)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-red-600/50 text-xs text-red-800 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-950/30 disabled:opacity-60"
-                        >
-                          {deletingScenarioId === s.id && <ButtonSpinner size="xs" />}
-                          <span>Excluir</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {filteredScenarios.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="py-6 px-4 text-center text-xs text-slate-700 dark:text-[#A1A1AA]">
-                      Nenhum cenário encontrado para esse filtro.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none">
-            <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">Categorias</h2>
-            <form onSubmit={handleSaveCategory} className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-              <div>
-                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Nome</label>
-                <input
-                  type="text"
-                  required
-                  value={categoryForm.name}
-                  onChange={(e) => setCategoryForm((f) => ({ ...f, name: e.target.value }))}
-                  placeholder="Ex.: Viagens pelo mundo"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Descrição</label>
-                <input
-                  type="text"
-                  required
-                  value={categoryForm.description}
-                  onChange={(e) => setCategoryForm((f) => ({ ...f, description: e.target.value }))}
-                  placeholder="Breve descrição da categoria"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
-                />
-              </div>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  required
-                  value={categoryForm.image}
-                  onChange={(e) => setCategoryForm((f) => ({ ...f, image: e.target.value }))}
-                  placeholder="URL da imagem de capa"
-                  aria-label="URL da imagem de capa da categoria"
-                  className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
-                />
-                <label className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-violet-700 text-xs font-medium text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 cursor-pointer whitespace-nowrap">
-                  {uploadingCategoryCover ? <ButtonSpinner size="xs" /> : null}
-                  <span>{uploadingCategoryCover ? 'Enviando...' : 'Enviar'}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    disabled={uploadingCategoryCover}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = '';
-                      if (file) void handleCategoryCoverUpload(file);
-                    }}
-                  />
-                </label>
-              </div>
-              <div className="md:col-span-3 flex flex-wrap gap-2">
-                <button
-                  type="submit"
-                  disabled={savingCategory}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white disabled:opacity-60"
-                >
-                  {savingCategory && <ButtonSpinner size="sm" />}
-                  <span>
-                    {savingCategory ? 'Salvando...' : editingCategoryId ? 'Salvar alterações' : 'Adicionar categoria'}
-                  </span>
-                </button>
-                {editingCategoryId && (
+              <div className="relative w-full max-w-2xl max-h-[94vh] overflow-y-auto rounded-2xl border border-slate-300 bg-white shadow-2xl dark:border-white/15 dark:bg-[#17171F]">
+                <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-200 bg-white dark:border-white/10 dark:bg-[#17171F]">
+                  <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+                    {editingScenarioId ? 'Editar cenário' : 'Novo cenário'}
+                  </h2>
                   <button
                     type="button"
-                    onClick={resetCategoryForm}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white"
+                    onClick={closeScenarioModal}
+                    aria-label="Fechar"
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-300 text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white"
                   >
-                    Cancelar edição
+                    <X className="h-4 w-4" />
                   </button>
-                )}
+                </div>
+                <form
+                  id="scenario-form"
+                  onSubmit={handleSaveScenario}
+                  className="p-6 space-y-4"
+                >
+                  <div className="rounded-xl border border-dashed border-violet-400/60 bg-violet-50/50 dark:bg-[#7C3AED]/5 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div className="flex-1 space-y-1">
+                      <p className="text-sm font-medium text-slate-950 dark:text-white">
+                        Criar a partir de foto
+                      </p>
+                      <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+                        Envie a foto da cena e a IA preenche título, descrição, roupa, ambiente,
+                        pose, luz e estilo. Você revisa tudo antes de salvar — o rosto da foto
+                        nunca é descrito.
+                      </p>
+                    </div>
+                    <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#7C3AED] text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#6D28D9] cursor-pointer whitespace-nowrap">
+                      {describingScene && <ButtonSpinner size="xs" />}
+                      <span>{describingScene ? 'Descrevendo...' : 'Enviar foto e descrever'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        disabled={describingScene}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (file) void handleDescribeFromPhoto(file);
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Título</label>
+                      <input
+                        type="text"
+                        required
+                        value={scenarioForm.title}
+                        onChange={(e) => setScenarioForm((f) => ({ ...f, title: e.target.value }))}
+                        placeholder="Ex.: Pôr do sol em Tóquio"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Categoria</label>
+                      <select
+                        value={scenarioForm.categoryId}
+                        onChange={(e) => setScenarioForm((f) => ({ ...f, categoryId: e.target.value }))}
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                      >
+                        {data.categories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Descrição</label>
+                      <input
+                        type="text"
+                        required
+                        value={scenarioForm.description}
+                        onChange={(e) => setScenarioForm((f) => ({ ...f, description: e.target.value }))}
+                        placeholder="Breve descrição do cenário"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">
+                        Imagem de capa (URL ou envio)
+                      </label>
+                      <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+                        <input
+                          type="text"
+                          required
+                          value={scenarioForm.image}
+                          onChange={(e) => setScenarioForm((f) => ({ ...f, image: e.target.value }))}
+                          placeholder="https://... ou envie um arquivo"
+                          className="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                        />
+                        <label className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-violet-700 text-xs font-medium text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 cursor-pointer whitespace-nowrap">
+                          {uploadingCover ? <ButtonSpinner size="xs" /> : null}
+                          <span>{uploadingCover ? 'Enviando...' : 'Enviar imagem'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            disabled={uploadingCover}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (file) void handleScenarioCoverUpload(file);
+                            }}
+                          />
+                        </label>
+                        {scenarioForm.image && (
+                          <img
+                            src={scenarioForm.image}
+                            alt="Prévia da capa do cenário"
+                            className="w-16 h-20 object-cover rounded-xl border border-slate-300 dark:border-white/15"
+                          />
+                        )}
+                      </div>
+                      <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                        A imagem enviada é comprimida e vai para o Storage do site. Use o botão
+                        "Enviar foto e descrever" acima para a IA preencher os campos da foto.
+                      </p>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Roupa padrão</label>
+                      <input
+                        type="text"
+                        value={scenarioForm.outfit}
+                        onChange={(e) => setScenarioForm((f) => ({ ...f, outfit: e.target.value }))}
+                        placeholder="Ex.: Terno grafite sob medida"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Ambiente padrão</label>
+                      <input
+                        type="text"
+                        value={scenarioForm.environment}
+                        onChange={(e) => setScenarioForm((f) => ({ ...f, environment: e.target.value }))}
+                        placeholder="Ex.: Terraço panorâmico em Dubai"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Pose padrão</label>
+                      <input
+                        type="text"
+                        value={scenarioForm.pose}
+                        onChange={(e) => setScenarioForm((f) => ({ ...f, pose: e.target.value }))}
+                        placeholder="Ex.: Apoiado no carro olhando para a câmera"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Iluminação padrão</label>
+                      <input
+                        type="text"
+                        value={scenarioForm.lighting}
+                        onChange={(e) => setScenarioForm((f) => ({ ...f, lighting: e.target.value }))}
+                        placeholder="Ex.: Golden hour quente com contraluz"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Estilo fotográfico padrão</label>
+                      <input
+                        type="text"
+                        value={scenarioForm.style}
+                        onChange={(e) => setScenarioForm((f) => ({ ...f, style: e.target.value }))}
+                        placeholder="Ex.: Editorial Leica 50mm f/1.4"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                      />
+                    </div>
+                    <div className="flex items-center gap-6">
+                      <label className="inline-flex items-center gap-2 text-xs text-slate-900 dark:text-white cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={scenarioForm.popular}
+                          onChange={(e) => setScenarioForm((f) => ({ ...f, popular: e.target.checked }))}
+                          className="h-4 w-4 accent-[#7C3AED]"
+                        />
+                        Popular
+                      </label>
+                      <label className="inline-flex items-center gap-2 text-xs text-slate-900 dark:text-white cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={scenarioForm.active}
+                          onChange={(e) => setScenarioForm((f) => ({ ...f, active: e.target.checked }))}
+                          className="h-4 w-4 accent-[#7C3AED]"
+                        />
+                        Ativo no site
+                      </label>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="submit"
+                      disabled={savingScenario}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white disabled:opacity-60"
+                    >
+                      {savingScenario && <ButtonSpinner size="sm" />}
+                      <span>
+                        {savingScenario ? 'Salvando...' : editingScenarioId ? 'Salvar alterações' : 'Adicionar cenário'}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={closeScenarioModal}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
               </div>
-            </form>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                  <tr>
-                    <th className="py-3 px-4">Nome</th>
-                    <th className="py-3 px-4">Cenários</th>
-                    <th className="py-3 px-4 text-right">Ações</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-white/5">
-                  {data.categories.map((c) => (
-                    <tr key={c.id}>
-                      <td className="py-2.5 px-4 text-slate-950 dark:text-white">
-                        {c.name}
-                        <span className="block text-xs text-slate-700 dark:text-[#A1A1AA]">{c.slug}</span>
-                      </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-950 dark:text-white font-mono-num">
-                        {data.scenarios.filter((s) => s.categoryId === c.id).length}
-                      </td>
-                      <td className="py-2.5 px-4 text-right">
-                        <div className="inline-flex flex-wrap justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => startEditCategory(c)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-violet-700 text-xs text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15"
-                          >
-                            Editar
-                          </button>
-                          <button
-                            type="button"
-                            disabled={deletingCategoryId === c.id}
-                            onClick={() => void deleteCategory(c)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-red-600/50 text-xs text-red-800 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-950/30 disabled:opacity-60"
-                          >
-                            {deletingCategoryId === c.id && <ButtonSpinner size="xs" />}
-                            <span>Excluir</span>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
-          </div>
+          )}
         </div>
       )}
 
