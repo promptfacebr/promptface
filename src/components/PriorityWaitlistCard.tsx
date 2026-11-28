@@ -11,7 +11,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { joinWaitlist } from '../lib/db';
+import { joinPriorityWaitlist, updateWaitlistPreferences } from '../lib/db';
 import { ButtonSpinner } from './ButtonSpinner';
 import {
   WAITLIST_ATTRIBUTION_KEY,
@@ -19,7 +19,6 @@ import {
   WAITLIST_STORAGE_KEY,
   buildWaitlistReferralLink,
   buildWaitlistWhatsAppUrl,
-  deriveFallbackWaitlistCode,
   formatBrazilPhoneInput,
   getWaitlistRewardTiers,
   isValidBrazilPhoneOptional,
@@ -147,6 +146,42 @@ export function PriorityWaitlistCard({
     setAttribution(captureAttributionFromLocation());
   }, []);
 
+  // Quem já entrou na fila vê os dados reais do banco (código, posição e
+  // indicações atualizados). A RPC é idempotente: reentrar com o mesmo
+  // e-mail não cria outra linha nem credita a indicação de novo.
+  useEffect(() => {
+    if (!storedState) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const attr = captureAttributionFromLocation();
+        const result = await joinPriorityWaitlist(storedState.email, storedState.source, attr.referredByCode, {
+          source: attr.utmSource,
+          medium: attr.utmMedium,
+          campaign: attr.utmCampaign,
+        });
+        if (cancelled) return;
+        const refreshed: StoredWaitlistState = {
+          ...storedState,
+          referralCode: result.referralCode,
+          referralsCount: result.referralsCount,
+          queuePosition: result.queuePosition ?? storedState.queuePosition,
+          goal: (result.goal as WaitlistGoalId | null) ?? storedState.goal,
+          whatsapp: result.whatsapp ?? storedState.whatsapp,
+          preferencesSaved: Boolean(result.goal || result.whatsapp),
+        };
+        saveStoredWaitlist(refreshed);
+        setStoredState(refreshed);
+      } catch {
+        // Sem o banco, o card segue com o estado local.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     if (user?.email && !email && !storedState) {
       setEmail(user.email);
@@ -184,15 +219,20 @@ export function PriorityWaitlistCard({
 
     setSubmitting(true);
     try {
-      await joinWaitlist(normalized, source);
+      const result = await joinPriorityWaitlist(normalized, source, attribution.referredByCode, {
+        source: attribution.utmSource,
+        medium: attribution.utmMedium,
+        campaign: attribution.utmCampaign,
+      });
       const nextState: StoredWaitlistState = {
-        email: normalized,
+        email: result.email,
         source,
-        referralCode: deriveFallbackWaitlistCode(normalized),
-        goal: selectedGoal,
-        whatsapp: whatsapp.trim() || undefined,
-        referralsCount: 0,
-        preferencesSaved: Boolean(selectedGoal || whatsapp.trim()),
+        referralCode: result.referralCode,
+        goal: (result.goal as WaitlistGoalId | null) ?? undefined,
+        whatsapp: result.whatsapp ?? undefined,
+        referralsCount: result.referralsCount,
+        queuePosition: result.queuePosition ?? undefined,
+        preferencesSaved: Boolean(result.goal || result.whatsapp),
         joinedAt: new Date().toISOString(),
       };
       saveStoredWaitlist(nextState);
@@ -209,7 +249,7 @@ export function PriorityWaitlistCard({
     }
   };
 
-  const handleSavePreferences = (e: React.FormEvent) => {
+  const handleSavePreferences = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!storedState) return;
     setPreferencesFeedback(null);
@@ -218,18 +258,31 @@ export function PriorityWaitlistCard({
       return;
     }
     setSavingPreferences(true);
-    const updated: StoredWaitlistState = {
-      ...storedState,
-      goal: selectedGoal,
-      whatsapp: whatsapp.trim() || undefined,
-      preferencesSaved: true,
-    };
-    saveStoredWaitlist(updated);
-    setStoredState(updated);
-    setSavingPreferences(false);
-    setPreferencesFeedback(
-      'Preferências salvas! Assim que sua onda abrir, priorizaremos os cenários do seu perfil.'
-    );
+    try {
+      const result = await updateWaitlistPreferences(storedState.email, storedState.referralCode, {
+        goal: selectedGoal ?? null,
+        whatsapp: whatsapp.trim() || null,
+      });
+      const updated: StoredWaitlistState = {
+        ...storedState,
+        goal: (result.goal as WaitlistGoalId | null) ?? undefined,
+        whatsapp: result.whatsapp ?? undefined,
+        referralsCount: result.referralsCount,
+        queuePosition: result.queuePosition ?? storedState.queuePosition,
+        preferencesSaved: true,
+      };
+      saveStoredWaitlist(updated);
+      setStoredState(updated);
+      setPreferencesFeedback(
+        'Preferências salvas! Assim que sua onda abrir, priorizaremos os cenários do seu perfil.'
+      );
+    } catch (err) {
+      setPreferencesFeedback(
+        err instanceof Error ? err.message : 'Não foi possível salvar suas preferências.'
+      );
+    } finally {
+      setSavingPreferences(false);
+    }
   };
 
   const handleChangeEmail = () => {
