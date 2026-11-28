@@ -24,9 +24,9 @@ import {
   getPlanUnitMetrics,
 } from '../shared/plansCalculator';
 import { useAuth } from '../context/AuthContext';
-import { joinWaitlist } from '../lib/db';
 import { ButtonSpinner } from '../components/ButtonSpinner';
 import { PlanSavingsBadge } from '../components/PlanSavingsBadge';
+import { PriorityWaitlistCard } from '../components/PriorityWaitlistCard';
 
 interface ComparisonRow {
   label: string;
@@ -67,13 +67,6 @@ export function PlansPage() {
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  const [waitlistEmail, setWaitlistEmail] = useState(user?.email || '');
-  const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
-  const [waitlistFeedback, setWaitlistFeedback] = useState<{
-    type: 'success' | 'error';
-    text: string;
-  } | null>(null);
-
   const [photosPerMonth, setPhotosPerMonth] = useState(18);
   const [studioActionsPerMonth, setStudioActionsPerMonth] = useState(6);
   const [promptEnhancementsPerMonth, setPromptEnhancementsPerMonth] = useState(10);
@@ -81,12 +74,6 @@ export function PlansPage() {
 
   const waitlistInputRef = useRef<HTMLInputElement>(null);
   const waitlistSectionRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    if (user?.email && !waitlistEmail) {
-      setWaitlistEmail(user.email);
-    }
-  }, [user?.email, waitlistEmail]);
 
   const baselinePlan = plans.find((p) => p.id === 'essencial') ?? plans[0];
   const essencialPlan = plans.find((p) => p.id === 'essencial') ?? INITIAL_PLANS[0];
@@ -214,38 +201,6 @@ export function PlansPage() {
     // Fase 1: checkout Stripe desativado — precisa de servidor e chega na
     // Fase 2 via Edge Function. Mesma mensagem que o servidor devolvia.
     setStatusMsg('Pagamentos em breve — estamos finalizando a ativação das assinaturas.');
-  };
-
-  const handleWaitlist = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const email = waitlistEmail.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setWaitlistFeedback({
-        type: 'error',
-        text: 'Informe um e-mail válido para entrar na lista de espera.',
-      });
-      return;
-    }
-
-    setWaitlistSubmitting(true);
-    setWaitlistFeedback(null);
-    try {
-      await joinWaitlist(email, 'payments');
-      setWaitlistFeedback({
-        type: 'success',
-        text: 'Você entrou na lista de espera prioritária.',
-      });
-    } catch (err) {
-      setWaitlistFeedback({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : 'Não foi possível registrar este e-mail agora.',
-      });
-    } finally {
-      setWaitlistSubmitting(false);
-    }
   };
 
   const recommendedLabel =
@@ -844,60 +799,16 @@ export function PlansPage() {
           <section
             ref={waitlistSectionRef}
             aria-labelledby="lista-espera-pagamentos"
-            className="rounded-2xl border border-violet-600/45 dark:border-[#7C3AED]/45 pf-card-surface p-6 sm:p-8 space-y-4"
           >
-            <div className="max-w-2xl space-y-1.5">
-              <h2
-                id="lista-espera-pagamentos"
-                className="font-display text-xl font-bold text-slate-950 dark:text-white"
-              >
-                Pagamentos recorrentes em breve (Cartão e Pix Automático)
-              </h2>
-              <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">
-                Entre na lista de espera prioritária para receber o aviso assim que as assinaturas em reais (BRL) forem liberadas.
-              </p>
-            </div>
-
-            <form
-              onSubmit={(e) => void handleWaitlist(e)}
-              noValidate
-              className="flex flex-col sm:flex-row gap-3 max-w-lg"
-            >
-              <label htmlFor="plans-waitlist-email" className="sr-only">
-                Seu e-mail para lista de espera
-              </label>
-              <input
-                ref={waitlistInputRef}
-                id="plans-waitlist-email"
-                type="email"
-                required
-                value={waitlistEmail}
-                onChange={(e) => setWaitlistEmail(e.target.value)}
-                placeholder="seu@email.com"
-                className="flex-1 px-4 py-3 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 placeholder:text-slate-500 dark:bg-[#08080C] dark:border-white/15 dark:text-white dark:placeholder:text-[#71717A] focus:outline-none focus:border-[#8B5CF6]"
-              />
-              <button
-                type="submit"
-                disabled={waitlistSubmitting}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-50 transition-all whitespace-nowrap shrink-0"
-              >
-                {waitlistSubmitting && <ButtonSpinner size="sm" />}
-                <span>{waitlistSubmitting ? 'Enviando...' : 'Entrar na lista'}</span>
-              </button>
-            </form>
-
-            {waitlistFeedback && (
-              <p
-                role="status"
-                className={`text-xs font-medium ${
-                  waitlistFeedback.type === 'success'
-                    ? 'text-emerald-800 dark:text-emerald-300'
-                    : 'text-rose-800 dark:text-rose-300'
-                }`}
-              >
-                {waitlistFeedback.text}
-              </p>
-            )}
+            <PriorityWaitlistCard
+              idPrefix="plans-waitlist"
+              source="payments"
+              headingId="lista-espera-pagamentos"
+              inputRef={waitlistInputRef}
+              title="Pagamentos recorrentes em breve (Cartão e Pix Automático)"
+              description="Entre na lista de espera prioritária para ser avisado assim que as assinaturas em reais (BRL) forem liberadas — e convide amigos para ganhar créditos bônus."
+              ctaLabel="Entrar na lista"
+            />
           </section>
         )}
       </div>

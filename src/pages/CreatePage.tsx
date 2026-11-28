@@ -36,13 +36,14 @@ import {
   type PreferredAiModelId,
 } from '../shared/aiModels';
 import { useAuth } from '../context/AuthContext';
-import { getVisualProfile, joinWaitlist, listFaces, toggleFavorite } from '../lib/db';
+import { getVisualProfile, listFaces, toggleFavorite } from '../lib/db';
 import { getMyInviteCode } from '../lib/db';
 import { buildScenarioInviteLink, saveInviteCode } from '../shared/invites';
 import { useToast } from '../context/ToastContext';
 import { resolveProfileAvatarDisplay } from '../shared/defaultAvatars';
 import { ButtonSpinner } from '../components/ButtonSpinner';
 import { CREATE_TOUR_SEEN_KEY, CreateTour } from '../components/CreateTour';
+import { PriorityWaitlistCard } from '../components/PriorityWaitlistCard';
 import { ExpandableTextField } from '../components/ExpandableTextField';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { ProfileAvatar } from '../components/ProfileAvatar';
@@ -133,12 +134,9 @@ export function CreatePage() {
   // Generation flow
   const [generating] = useState(false);
   const [togglingFavorite, setTogglingFavorite] = useState(false);
-  const [submittingWaitlist, setSubmittingWaitlist] = useState(false);
   const [loadingMsgIdx, setLoadingMsgIdx] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [betaWaitlistMode, setBetaWaitlistMode] = useState(false);
-  const [waitlistEmail, setWaitlistEmail] = useState(user?.email || '');
-  const [waitlistFeedback, setWaitlistFeedback] = useState<string | null>(null);
   const [result, setResult] = useState<GeneratedResult | null>(null);
   const [copiedNotice, setCopiedNotice] = useState(false);
   const [copiedInviteNotice, setCopiedInviteNotice] = useState(false);
@@ -342,21 +340,6 @@ export function CreatePage() {
         title: 'Não foi possível gerar o link de convite',
         description: 'Tente novamente em instantes.',
       });
-    }
-  };
-
-  const handleBetaWaitlist = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmittingWaitlist(true);
-    try {
-      await joinWaitlist(waitlistEmail, 'generation');
-      setWaitlistFeedback('Você entrou na lista de espera prioritária.');
-    } catch (err) {
-      setWaitlistFeedback(
-        err instanceof Error ? err.message : 'Não foi possível entrar na lista de espera.'
-      );
-    } finally {
-      setSubmittingWaitlist(false);
     }
   };
 
@@ -801,45 +784,25 @@ export function CreatePage() {
         </div>
       ) : betaWaitlistMode ? (
         // Activates cleanly when generation service is unconfigured or awaiting paid activation (no technical error leaked)
-        <div className="rounded-2xl border border-violet-500/45 bg-white dark:border-[#7C3AED]/40 dark:bg-[#17171F] p-8 space-y-5 shadow-sm dark:shadow-none">
-          <p className="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
-            Beta fechado
-          </p>
-          <h2 className="font-display text-2xl font-bold text-slate-950 dark:text-white">
-            Geração em breve — estamos ativando
-          </h2>
-          <p className="text-sm text-slate-700 dark:text-[#A1A1AA] max-w-xl">
-            Nenhum crédito foi descontado da sua conta. Nossa infraestrutura de geração está em fase final de ativação — entre na lista de espera prioritária para receber acesso imediato na liberação.
-          </p>
-          <form onSubmit={handleBetaWaitlist} className="flex flex-col sm:flex-row gap-3 max-w-md">
-            <input
-              type="email"
-              required
-              value={waitlistEmail}
-              onChange={(e) => setWaitlistEmail(e.target.value)}
-              placeholder="seu@email.com"
-              className="flex-1 px-4 py-3 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
-            />
-            <button
-              type="submit"
-              disabled={submittingWaitlist}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white disabled:opacity-60"
-            >
-              {submittingWaitlist && <ButtonSpinner size="sm" />}
-              <span>{submittingWaitlist ? 'Enviando...' : 'Entrar na lista'}</span>
-            </button>
-          </form>
-          {waitlistFeedback && (
-            <p className="text-xs text-violet-700 dark:text-[#8B5CF6]">{waitlistFeedback}</p>
-          )}
-          <button
-            type="button"
-            onClick={() => setBetaWaitlistMode(false)}
-            className="text-xs text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white underline"
-          >
-            Voltar para configuração do cenário
-          </button>
-        </div>
+        <PriorityWaitlistCard
+          idPrefix="create-waitlist"
+          source="generation"
+          badgeText="Beta fechado · Acesso por ondas"
+          title="Geração em breve — garanta sua vaga na 1ª onda"
+          description="Nenhum crédito foi descontado da sua conta. Nossa infraestrutura de geração está em fase final de ativação — entre na lista prioritária para receber acesso imediato e desbloquear créditos extras convidando amigos."
+          ctaLabel="Entrar na lista"
+          footerSlot={
+            <div className="pt-2 border-t border-slate-200 dark:border-white/10">
+              <button
+                type="button"
+                onClick={() => setBetaWaitlistMode(false)}
+                className="text-xs font-medium text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white underline"
+              >
+                Voltar para configuração do cenário
+              </button>
+            </div>
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
           {/* Left Studio Workspace */}

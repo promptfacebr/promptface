@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildWaitlistReferralLink,
+  buildWaitlistWhatsAppUrl,
+  deriveFallbackWaitlistCode,
+  formatBrazilPhoneInput,
+  getWaitlistRewardTiers,
+  isValidBrazilPhoneOptional,
+  isValidWaitlistEmail,
+  normalizeWaitlistEmail,
+  parseWaitlistAttribution,
+} from './waitlistUtils';
+
+test('normalizeWaitlistEmail and isValidWaitlistEmail validate cleanly', () => {
+  assert.equal(normalizeWaitlistEmail('  Maria@PromptFace.com.br '), 'maria@promptface.com.br');
+  assert.equal(isValidWaitlistEmail('maria@promptface.com.br'), true);
+  assert.equal(isValidWaitlistEmail('invalido@'), false);
+  assert.equal(isValidWaitlistEmail('sem-arroba.com'), false);
+});
+
+test('parseWaitlistAttribution extracts utm tags and sanitized referral code', () => {
+  const parsed = parseWaitlistAttribution(
+    '?utm_source=instagram&utm_medium=reels&utm_campaign=lancamento&fila=pf_ab12!'
+  );
+  assert.deepEqual(parsed, {
+    utmSource: 'instagram',
+    utmMedium: 'reels',
+    utmCampaign: 'lancamento',
+    referredByCode: 'PF_AB12',
+  });
+});
+
+test('formatBrazilPhoneInput and isValidBrazilPhoneOptional handle 10/11 digits and empty', () => {
+  assert.equal(formatBrazilPhoneInput('11987654321'), '(11) 98765-4321');
+  assert.equal(formatBrazilPhoneInput('1133334444'), '(11) 3333-4444');
+  assert.equal(isValidBrazilPhoneOptional(''), true);
+  assert.equal(isValidBrazilPhoneOptional('(11) 98765-4321'), true);
+  assert.equal(isValidBrazilPhoneOptional('11987'), false);
+});
+
+test('deriveFallbackWaitlistCode, referral link, and WhatsApp share URL work deterministically', () => {
+  const code = deriveFallbackWaitlistCode('Cliente@Exemplo.com');
+  assert.match(code, /^PF[A-Z0-9]{6}$/);
+  assert.equal(code, deriveFallbackWaitlistCode('cliente@exemplo.com'));
+
+  const link = buildWaitlistReferralLink('https://www.promptface.com.br/', code);
+  assert.equal(link, `https://www.promptface.com.br/?fila=${code}`);
+
+  const waUrl = buildWaitlistWhatsAppUrl(link);
+  assert.ok(waUrl.startsWith('https://api.whatsapp.com/send?text='));
+  assert.ok(decodeURIComponent(waUrl).includes(link));
+});
+
+test('getWaitlistRewardTiers unlocks milestones progressively', () => {
+  const zero = getWaitlistRewardTiers(0);
+  assert.equal(zero.every((t) => !t.unlocked), true);
+
+  const three = getWaitlistRewardTiers(3);
+  assert.equal(three[0].unlocked, true);
+  assert.equal(three[1].unlocked, true);
+  assert.equal(three[2].unlocked, false);
+
+  const five = getWaitlistRewardTiers(5);
+  assert.equal(five.every((t) => t.unlocked), true);
+});

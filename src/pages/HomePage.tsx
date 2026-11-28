@@ -14,12 +14,11 @@ import { getPlanCyclePricing } from '../shared/plansCalculator';
 import { saveInviteCode } from '../shared/invites';
 import { BeforeAfterShowcase } from '../components/BeforeAfterSlider';
 import { ImageWithFallback } from '../components/ImageWithFallback';
-import { ButtonSpinner } from '../components/ButtonSpinner';
 import { PlanSavingsBadge } from '../components/PlanSavingsBadge';
 import { HomeInvitePromoBanner } from '../components/HomeInvitePromoBanner';
 import { InviteFaqAccordion } from '../components/InviteFaqAccordion';
+import { PriorityWaitlistCard } from '../components/PriorityWaitlistCard';
 import { useAuth } from '../context/AuthContext';
-import { joinWaitlist } from '../lib/db';
 
 export function HomePage() {
   const { user, config } = useAuth();
@@ -35,9 +34,6 @@ export function HomePage() {
   const [plans] = useState<PlanDefinition[]>(INITIAL_PLANS);
   const [billingInterval, setBillingInterval] = useState<BillingInterval>('quarterly');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [waitlistEmail, setWaitlistEmail] = useState('');
-  const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
-  const [waitlistStatus, setWaitlistStatus] = useState<string | null>(null);
 
   const activeScenarios = scenarios.filter((s) => s.active !== false);
   const popularScenarios = activeScenarios.filter((s) => s.popular).slice(0, 6);
@@ -45,23 +41,6 @@ export function HomePage() {
     acc[s.categoryId] = (acc[s.categoryId] || 0) + 1;
     return acc;
   }, {});
-
-  const handleWaitlist = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setWaitlistSubmitting(true);
-    setWaitlistStatus(null);
-    try {
-      await joinWaitlist(waitlistEmail, 'payments');
-      setWaitlistStatus('Você entrou na lista de espera prioritária.');
-      setWaitlistEmail('');
-    } catch (err) {
-      setWaitlistStatus(
-        err instanceof Error ? err.message : 'Verifique o e-mail informado.'
-      );
-    } finally {
-      setWaitlistSubmitting(false);
-    }
-  };
 
   return (
     <div className="relative overflow-x-hidden">
@@ -465,39 +444,14 @@ export function HomePage() {
         </div>
 
         {!config.stripeConfigured && (
-          <div className="mt-8 rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <h3 className="font-display text-base font-semibold text-slate-950 dark:text-white">
-                Assinaturas em breve · Lista de espera prioritária
-              </h3>
-              <p className="mt-1 text-sm text-slate-700 dark:text-[#A1A1AA]">
-                Deixe seu e-mail para ser avisado assim que os pagamentos recorrentes via cartão e Pix Automático estiverem liberados.
-              </p>
-            </div>
-            <form onSubmit={handleWaitlist} className="flex flex-col sm:flex-row gap-2.5 w-full md:w-auto">
-              <label htmlFor="home-waitlist-email" className="sr-only">
-                Seu e-mail para lista de espera
-              </label>
-              <input
-                id="home-waitlist-email"
-                type="email"
-                required
-                value={waitlistEmail}
-                onChange={(e) => setWaitlistEmail(e.target.value)}
-                placeholder="voce@exemplo.com"
-                className="px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 placeholder:text-slate-500 dark:bg-[#08080C] dark:border-white/15 dark:text-white dark:placeholder:text-[#A1A1AA]/60 focus:outline-none focus:border-[#8B5CF6]"
-              />
-              <button
-                type="submit"
-                disabled={waitlistSubmitting}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-violet-700 text-xs font-semibold uppercase tracking-wider text-violet-950 hover:bg-violet-100 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 disabled:opacity-60 transition-colors whitespace-nowrap"
-              >
-                {waitlistSubmitting && <ButtonSpinner size="sm" />}
-                <span>{waitlistSubmitting ? 'Enviando...' : 'Avisar-me'}</span>
-              </button>
-            </form>
-            {waitlistStatus && <p className="text-xs text-violet-700 dark:text-[#8B5CF6]">{waitlistStatus}</p>}
-          </div>
+          <PriorityWaitlistCard
+            idPrefix="home-waitlist"
+            source="payments"
+            className="mt-8"
+            title="Assinaturas em breve · Lista de espera prioritária"
+            description="Entre na fila para ser avisado assim que cartão e Pix Automático forem liberados — e convide amigos para subir na fila e ganhar até +20 créditos no lançamento."
+            ctaLabel="Avisar-me"
+          />
         )}
       </section>
 

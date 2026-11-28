@@ -1,0 +1,571 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Copy,
+  Gift,
+  MessageCircle,
+  Sparkles,
+  UserCheck,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { joinWaitlist } from '../lib/db';
+import { ButtonSpinner } from './ButtonSpinner';
+import {
+  WAITLIST_ATTRIBUTION_KEY,
+  WAITLIST_GOAL_OPTIONS,
+  WAITLIST_STORAGE_KEY,
+  buildWaitlistReferralLink,
+  buildWaitlistWhatsAppUrl,
+  deriveFallbackWaitlistCode,
+  formatBrazilPhoneInput,
+  getWaitlistRewardTiers,
+  isValidBrazilPhoneOptional,
+  isValidWaitlistEmail,
+  normalizeWaitlistEmail,
+  parseWaitlistAttribution,
+  type WaitlistAttribution,
+  type WaitlistGoalId,
+} from './waitlistUtils';
+
+interface StoredWaitlistState {
+  email: string;
+  source: 'payments' | 'generation';
+  referralCode: string;
+  goal?: WaitlistGoalId;
+  whatsapp?: string;
+  referralsCount: number;
+  queuePosition?: number;
+  preferencesSaved?: boolean;
+  joinedAt: string;
+}
+
+interface PriorityWaitlistCardProps {
+  idPrefix: string;
+  source: 'payments' | 'generation';
+  headingId?: string;
+  title?: string;
+  description?: string;
+  badgeText?: string;
+  ctaLabel?: string;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
+  className?: string;
+  footerSlot?: React.ReactNode;
+}
+
+function readStoredWaitlist(): StoredWaitlistState | null {
+  try {
+    const raw = window.localStorage.getItem(WAITLIST_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredWaitlistState>;
+    if (!parsed || typeof parsed.email !== 'string' || !parsed.referralCode) return null;
+    return {
+      email: parsed.email,
+      source: parsed.source === 'generation' ? 'generation' : 'payments',
+      referralCode: parsed.referralCode,
+      goal: parsed.goal,
+      whatsapp: parsed.whatsapp,
+      referralsCount: typeof parsed.referralsCount === 'number' ? parsed.referralsCount : 0,
+      queuePosition: typeof parsed.queuePosition === 'number' ? parsed.queuePosition : undefined,
+      preferencesSaved: Boolean(parsed.preferencesSaved),
+      joinedAt: parsed.joinedAt || new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredWaitlist(state: StoredWaitlistState | null): void {
+  try {
+    if (!state) {
+      window.localStorage.removeItem(WAITLIST_STORAGE_KEY);
+      return;
+    }
+    window.localStorage.setItem(WAITLIST_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignora bloqueio de storage no navegador.
+  }
+}
+
+function captureAttributionFromLocation(): WaitlistAttribution {
+  try {
+    const incoming = parseWaitlistAttribution(window.location.search);
+    const existingRaw = window.localStorage.getItem(WAITLIST_ATTRIBUTION_KEY);
+    const existing = existingRaw ? (JSON.parse(existingRaw) as WaitlistAttribution) : {};
+    const merged: WaitlistAttribution = {
+      utmSource: incoming.utmSource || existing.utmSource,
+      utmMedium: incoming.utmMedium || existing.utmMedium,
+      utmCampaign: incoming.utmCampaign || existing.utmCampaign,
+      referredByCode: incoming.referredByCode || existing.referredByCode,
+    };
+    if (
+      merged.utmSource ||
+      merged.utmMedium ||
+      merged.utmCampaign ||
+      merged.referredByCode
+    ) {
+      window.localStorage.setItem(WAITLIST_ATTRIBUTION_KEY, JSON.stringify(merged));
+    }
+    return merged;
+  } catch {
+    return {};
+  }
+}
+
+export function PriorityWaitlistCard({
+  idPrefix,
+  source,
+  headingId,
+  title,
+  description,
+  badgeText,
+  ctaLabel,
+  inputRef,
+  className = '',
+  footerSlot,
+}: PriorityWaitlistCardProps) {
+  const { user } = useAuth();
+  const [storedState, setStoredState] = useState<StoredWaitlistState | null>(() =>
+    readStoredWaitlist()
+  );
+  const [email, setEmail] = useState(() => storedState?.email || user?.email || '');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [selectedGoal, setSelectedGoal] = useState<WaitlistGoalId | undefined>(
+    storedState?.goal
+  );
+  const [whatsapp, setWhatsapp] = useState(storedState?.whatsapp || '');
+  const [savingPreferences, setSavingPreferences] = useState(false);
+  const [preferencesFeedback, setPreferencesFeedback] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [attribution, setAttribution] = useState<WaitlistAttribution>({});
+
+  useEffect(() => {
+    setAttribution(captureAttributionFromLocation());
+  }, []);
+
+  useEffect(() => {
+    if (user?.email && !email && !storedState) {
+      setEmail(user.email);
+    }
+  }, [user?.email, email, storedState]);
+
+  const resolvedBadge =
+    badgeText ||
+    (source === 'generation'
+      ? 'Acesso antecipado por ondas'
+      : 'Lista de espera prioritária');
+
+  const resolvedTitle =
+    title ||
+    (source === 'generation'
+      ? 'Geração em breve — garanta sua vaga na 1ª onda'
+      : 'Assinaturas em breve · Lista de espera prioritária');
+
+  const resolvedDescription =
+    description ||
+    (source === 'generation'
+      ? 'Nenhum crédito foi descontado. Entre na fila prioritária para receber acesso assim que sua onda abrir e desbloquear créditos extras convidando amigos.'
+      : 'Entre na fila para ser avisado assim que cartão e Pix Automático estiverem liberados — e suba posições convidando amigos para ganhar créditos bônus.');
+
+  const resolvedCta = ctaLabel || 'Entrar na lista prioritária';
+
+  const handleJoin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    const normalized = normalizeWaitlistEmail(email);
+    if (!isValidWaitlistEmail(normalized)) {
+      setErrorMsg('Informe um e-mail válido para garantir seu lugar na fila.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await joinWaitlist(normalized, source);
+      const nextState: StoredWaitlistState = {
+        email: normalized,
+        source,
+        referralCode: deriveFallbackWaitlistCode(normalized),
+        goal: selectedGoal,
+        whatsapp: whatsapp.trim() || undefined,
+        referralsCount: 0,
+        preferencesSaved: Boolean(selectedGoal || whatsapp.trim()),
+        joinedAt: new Date().toISOString(),
+      };
+      saveStoredWaitlist(nextState);
+      setStoredState(nextState);
+      setPreferencesFeedback(null);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Não foi possível registrar este e-mail agora.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSavePreferences = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!storedState) return;
+    setPreferencesFeedback(null);
+    if (!isValidBrazilPhoneOptional(whatsapp)) {
+      setPreferencesFeedback('Informe um WhatsApp válido com DDD ou deixe em branco.');
+      return;
+    }
+    setSavingPreferences(true);
+    const updated: StoredWaitlistState = {
+      ...storedState,
+      goal: selectedGoal,
+      whatsapp: whatsapp.trim() || undefined,
+      preferencesSaved: true,
+    };
+    saveStoredWaitlist(updated);
+    setStoredState(updated);
+    setSavingPreferences(false);
+    setPreferencesFeedback(
+      'Preferências salvas! Assim que sua onda abrir, priorizaremos os cenários do seu perfil.'
+    );
+  };
+
+  const handleChangeEmail = () => {
+    saveStoredWaitlist(null);
+    setStoredState(null);
+    setPreferencesFeedback(null);
+    setErrorMsg(null);
+  };
+
+  const origin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://www.promptface.com.br';
+  const referralLink = storedState
+    ? buildWaitlistReferralLink(origin, storedState.referralCode)
+    : '';
+  const rewardTiers = getWaitlistRewardTiers(storedState?.referralsCount ?? 0);
+
+  const handleCopyReferralLink = async () => {
+    if (!referralLink) return;
+    try {
+      await navigator.clipboard.writeText(referralLink);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      // Ignora caso clipboard não esteja disponível.
+    }
+  };
+
+  if (storedState) {
+    return (
+      <div
+        data-testid={`${idPrefix}-confirmed`}
+        className={`rounded-2xl border border-violet-600/45 bg-white dark:border-[#7C3AED]/45 dark:bg-[#17171F] p-6 sm:p-8 space-y-6 shadow-sm dark:shadow-none ${className}`}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-5">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-300 text-xs font-semibold">
+                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Na fila prioritária</span>
+              </span>
+              {storedState.queuePosition && (
+                <span className="px-2.5 py-1 rounded-md bg-violet-100 text-violet-900 dark:bg-[#7C3AED]/20 dark:text-[#C4B5FD] text-xs font-mono-num font-bold">
+                  Posição #{storedState.queuePosition}
+                </span>
+              )}
+              {attribution.referredByCode && (
+                <span className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+                  Convite: <strong className="font-mono-num">{attribution.referredByCode}</strong>
+                </span>
+              )}
+            </div>
+
+            <h3
+              id={headingId}
+              className="font-display text-lg sm:text-xl font-bold text-slate-950 dark:text-white"
+            >
+              Vaga reservada para {storedState.email}
+            </h3>
+            <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">
+              Convide amigos pelo seu link exclusivo para subir na fila e liberar créditos bônus quando a sua onda for ativada.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleChangeEmail}
+            className="self-start text-xs font-medium text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white underline whitespace-nowrap"
+          >
+            Trocar e-mail
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Viral Referral + Reward Ladder */}
+          <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-slate-50/80 dark:border-white/10 dark:bg-[#101018] p-4 sm:p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Gift className="w-4 h-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                <h4 className="font-display text-sm font-semibold text-slate-950 dark:text-white">
+                  Fura-fila e recompensas
+                </h4>
+              </div>
+              <span className="text-xs font-mono-num text-slate-600 dark:text-[#A1A1AA]">
+                {storedState.referralsCount} {storedState.referralsCount === 1 ? 'indicação' : 'indicações'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {rewardTiers.map((tier) => (
+                <div
+                  key={tier.friendsRequired}
+                  className={`rounded-lg border p-3 space-y-1 transition-colors ${
+                    tier.unlocked
+                      ? 'border-emerald-500/50 bg-emerald-50 dark:border-emerald-500/40 dark:bg-emerald-500/10'
+                      : 'border-slate-200 bg-white dark:border-white/10 dark:bg-[#17171F]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-bold font-mono-num text-slate-950 dark:text-white">
+                      {tier.title}
+                    </span>
+                    {tier.unlocked && (
+                      <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-700 dark:text-[#A1A1AA] leading-snug">
+                    {tier.reward}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-2">
+              <label
+                htmlFor={`${idPrefix}-referral-link`}
+                className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]"
+              >
+                Seu link exclusivo da fila
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  id={`${idPrefix}-referral-link`}
+                  type="text"
+                  readOnly
+                  value={referralLink}
+                  onFocus={(e) => e.currentTarget.select()}
+                  className="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-white border border-slate-300 text-xs font-mono-num text-slate-800 dark:bg-[#08080C] dark:border-white/15 dark:text-[#E4E4E7]"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleCopyReferralLink()}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-violet-700 text-xs font-semibold text-violet-950 hover:bg-violet-100 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 whitespace-nowrap transition-colors"
+                >
+                  {copiedLink ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                      <span>Copiado</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Copiar link</span>
+                    </>
+                  )}
+                </button>
+                <a
+                  href={buildWaitlistWhatsAppUrl(referralLink)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-700 whitespace-nowrap transition-colors"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>WhatsApp</span>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* Step 2 Progressive Profiling + Pre-activation */}
+          <form
+            onSubmit={handleSavePreferences}
+            className="lg:col-span-5 rounded-xl border border-slate-200 bg-slate-50/80 dark:border-white/10 dark:bg-[#101018] p-4 sm:p-5 space-y-4 flex flex-col justify-between"
+          >
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                <h4 className="font-display text-sm font-semibold text-slate-950 dark:text-white">
+                  Personalize seu convite (opcional)
+                </h4>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]">
+                  Qual seu objetivo principal?
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {WAITLIST_GOAL_OPTIONS.map((opt) => {
+                    const active = selectedGoal === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setSelectedGoal(active ? undefined : opt.id)}
+                        className={`px-3 py-2 rounded-lg border text-left text-xs font-medium transition-colors ${
+                          active
+                            ? 'border-violet-600 bg-violet-100 text-violet-950 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/25 dark:text-white'
+                            : 'border-slate-300 bg-white text-slate-800 hover:border-slate-400 dark:border-white/10 dark:bg-[#17171F] dark:text-[#D4D4D8] dark:hover:border-white/25'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor={`${idPrefix}-whatsapp`}
+                  className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]"
+                >
+                  WhatsApp para aviso imediato (opcional)
+                </label>
+                <input
+                  id={`${idPrefix}-whatsapp`}
+                  type="tel"
+                  inputMode="tel"
+                  value={whatsapp}
+                  onChange={(e) => setWhatsapp(formatBrazilPhoneInput(e.target.value))}
+                  placeholder="(11) 99999-9999"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-950 placeholder:text-slate-500 dark:bg-[#08080C] dark:border-white/15 dark:text-white dark:placeholder:text-[#71717A] focus:outline-none focus:border-[#8B5CF6]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingPreferences}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-60 transition-all"
+              >
+                {savingPreferences && <ButtonSpinner size="xs" />}
+                <span>
+                  {storedState.preferencesSaved ? 'Atualizar preferências' : 'Salvar preferências'}
+                </span>
+              </button>
+
+              {preferencesFeedback && (
+                <p
+                  role="status"
+                  className="text-xs font-medium text-violet-800 dark:text-[#C4B5FD]"
+                >
+                  {preferencesFeedback}
+                </p>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-slate-600 dark:text-[#A1A1AA]">
+                Enquanto aguarda:
+              </span>
+              {user ? (
+                <Link
+                  to="/perfil-visual"
+                  className="inline-flex items-center gap-1 font-semibold text-violet-700 dark:text-[#A855F7] hover:underline"
+                >
+                  <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Preparar Perfil Visual</span>
+                </Link>
+              ) : (
+                <Link
+                  to="/login?modo=cadastro"
+                  className="inline-flex items-center gap-1 font-semibold text-violet-700 dark:text-[#A855F7] hover:underline"
+                >
+                  <span>Criar conta grátis (+10 créditos)</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              )}
+            </div>
+          </form>
+        </div>
+
+        {footerSlot}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`rounded-2xl border border-violet-600/35 bg-white dark:border-[#7C3AED]/40 dark:bg-[#17171F] p-6 sm:p-8 space-y-5 shadow-sm dark:shadow-none ${className}`}
+    >
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="max-w-xl space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
+              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+              {resolvedBadge}
+            </span>
+            {attribution.referredByCode && (
+              <span className="px-2 py-0.5 rounded bg-violet-100 text-violet-900 dark:bg-[#7C3AED]/20 dark:text-[#C4B5FD] text-[11px] font-medium">
+                Convite {attribution.referredByCode} aplicado
+              </span>
+            )}
+          </div>
+          <h3
+            id={headingId}
+            className="font-display text-lg sm:text-xl font-bold text-slate-950 dark:text-white"
+          >
+            {resolvedTitle}
+          </h3>
+          <p className="text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
+            {resolvedDescription}
+          </p>
+        </div>
+
+        <form
+          onSubmit={(e) => void handleJoin(e)}
+          noValidate
+          className="w-full lg:w-auto lg:min-w-[400px] space-y-2.5"
+        >
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <label htmlFor={`${idPrefix}-email`} className="sr-only">
+              Seu e-mail para lista de espera
+            </label>
+            <input
+              ref={inputRef}
+              id={`${idPrefix}-email`}
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="seu@email.com"
+              className="flex-1 min-w-0 px-4 py-3 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 placeholder:text-slate-500 dark:bg-[#08080C] dark:border-white/15 dark:text-white dark:placeholder:text-[#71717A] focus:outline-none focus:border-[#8B5CF6]"
+            />
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-md shadow-[#7C3AED]/20 hover:brightness-110 disabled:opacity-60 transition-all whitespace-nowrap shrink-0"
+            >
+              {submitting && <ButtonSpinner size="sm" />}
+              <span>{submitting ? 'Reservando...' : resolvedCta}</span>
+            </button>
+          </div>
+
+          <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+            Sem spam · Convide amigos após entrar para ganhar até +20 créditos no lançamento.
+          </p>
+
+          {errorMsg && (
+            <p role="status" className="text-xs font-medium text-rose-700 dark:text-rose-300">
+              {errorMsg}
+            </p>
+          )}
+        </form>
+      </div>
+
+      {footerSlot}
+    </div>
+  );
+}
