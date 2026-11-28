@@ -55,14 +55,13 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_ANON_KEY')!,
       { global: { headers: { Authorization: authHeader } } }
     );
-    const { data: userData, error: userError } = await supabase.auth.getUser();
-    if (userError || !userData.user) return jsonResponse({ error: 'Não autenticado.' }, 401);
-    const { data: profile, error: profileError } = await supabase
-      .from('users')
-      .select('role')
-      .eq('id', userData.user.id)
-      .single();
-    if (profileError || (profile as { role?: string } | null)?.role !== 'admin') {
+    // is_admin() é o mesmo helper das políticas RLS: ele compara
+    // auth_user_id (o id do login) com auth.uid(). NÃO comparar com a
+    // coluna users.id — esse é o id interno do app, diferente do id do
+    // login, e a comparação errada barraria até a admin (bug corrigido
+    // em 28/11/2026: a conta admin era barrada com 403 mesmo no painel).
+    const { data: isAdmin, error: adminError } = await supabase.rpc('is_admin');
+    if (adminError || isAdmin !== true) {
       return jsonResponse({ error: 'Só admin pode descrever cenas.' }, 403);
     }
 
