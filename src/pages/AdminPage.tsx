@@ -10,6 +10,7 @@ import {
   adminDeleteCategory,
   adminDeleteNotice,
   adminDeleteScenario,
+  adminReleaseWaitlistBatch,
   adminSetFalQuota,
   adminSetMaintenance,
   adminUpdateCategory,
@@ -22,6 +23,7 @@ import {
 import { useToast } from '../context/ToastContext';
 import { notifyCreditsChanged } from '../shared/creditsEvents';
 import type { CategoryItem, PlanDefinition, ScenarioItem } from '../shared/catalog';
+import type { ReleasedWaitlistInvite } from '../lib/db';
 import { DEFAULT_MAINTENANCE_CONFIG } from '../shared/adminStats';
 import { DEFAULT_FAL_FREE_LIMIT } from '../shared/providerQuota';
 import { ButtonSpinner } from '../components/ButtonSpinner';
@@ -32,6 +34,7 @@ type AdminTab =
   | 'metricas'
   | 'usuarios'
   | 'cenarios'
+  | 'lista-espera'
   | 'planos'
   | 'geracoes'
   | 'avisos'
@@ -103,6 +106,11 @@ export function AdminPage() {
   const [savingCategory, setSavingCategory] = useState(false);
   const [uploadingCategoryCover, setUploadingCategoryCover] = useState(false);
   const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null);
+
+  // Lista de espera — liberação por lotes
+  const [releaseLimit, setReleaseLimit] = useState('50');
+  const [releasingBatch, setReleasingBatch] = useState(false);
+  const [lastReleased, setLastReleased] = useState<ReleasedWaitlistInvite[]>([]);
   const [pendingDeleteTarget, setPendingDeleteTarget] = useState<
     | { type: 'scenario'; item: ScenarioItem }
     | { type: 'category'; item: CategoryItem }
@@ -377,6 +385,58 @@ export function AdminPage() {
     }
   };
 
+  const handleReleaseBatch = async () => {
+    const limit = Math.max(1, Math.min(500, Number(releaseLimit) || 50));
+    setReleasingBatch(true);
+    try {
+      const released = await adminReleaseWaitlistBatch(limit);
+      setLastReleased(released);
+      setFeedback(
+        released.length > 0
+          ? `${released.length} ${released.length === 1 ? 'convidado liberado' : 'convidados liberados'} da fila (48h para ativar).`
+          : 'Ninguém na fila para liberar.'
+      );
+      await loadAdmin();
+    } catch (err) {
+      addToast({
+        title: 'Erro ao liberar o lote',
+        description:
+          err instanceof Error ? err.message : 'Não foi possível liberar o lote.',
+        variant: 'error',
+      });
+    } finally {
+      setReleasingBatch(false);
+    }
+  };
+
+  const exportReleasedCsv = () => {
+    if (lastReleased.length === 0) return;
+    const esc = (v: string | number | null) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const header =
+      'email,referral_code,referrals_count,goal,whatsapp,priority_score,invited_at,invite_expires_at';
+    const lines = lastReleased.map((r) =>
+      [
+        r.email,
+        r.referralCode,
+        r.referralsCount,
+        r.goal,
+        r.whatsapp,
+        r.priorityScore,
+        r.invitedAt,
+        r.inviteExpiresAt,
+      ]
+        .map(esc)
+        .join(',')
+    );
+    const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `promptface-convidados-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const resetCategoryForm = () => {
     setCategoryForm({ name: '', description: '', image: '' });
     setEditingCategoryId(null);
@@ -592,6 +652,7 @@ export function AdminPage() {
             ['metricas', 'Estatísticas e Receita'],
             ['usuarios', `Usuários (${data.users.length})`],
             ['cenarios', `Cenários (${data.scenarios.length})`],
+            ['lista-espera', `Lista de espera (${data.waitlistSummary.waiting})`],
             ['planos', 'Planos e Preços'],
             ['geracoes', 'Consumo de API'],
             ['avisos', 'Novidades e Avisos'],
@@ -1194,6 +1255,135 @@ export function AdminPage() {
                   </div>
                 </form>
               </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'lista-espera' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { label: 'Aguardando', val: String(data.waitlistSummary.waiting) },
+              { label: 'Convidados', val: String(data.waitlistSummary.invited) },
+              { label: 'Ativados', val: String(data.waitlistSummary.activated) },
+              { label: 'Expirados', val: String(data.waitlistSummary.expired) },
+            ].map((kpi) => (
+              <div
+                key={kpi.label}
+                className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-4 shadow-sm dark:shadow-none"
+              >
+                <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">{kpi.label}</p>
+                <p className="mt-1 font-display text-2xl font-bold text-slate-950 dark:text-white">
+                  {kpi.val}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none">
+            <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+              Liberar próximo lote
+            </h2>
+            <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+              Libera os próximos da fila por prioridade (maior pontuação, depois os mais antigos).
+              Quem for liberado tem 48h para entrar e ativar — e resgata o bônus das indicações
+              (+10 créditos com 3 amigos, +20 com 5).
+            </p>
+            <div className="flex flex-wrap items-end gap-3">
+              <div>
+                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">
+                  Quantidade
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={releaseLimit}
+                  onChange={(e) => setReleaseLimit(e.target.value)}
+                  className="w-24 px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                />
+              </div>
+              <button
+                type="button"
+                disabled={releasingBatch}
+                onClick={() => void handleReleaseBatch()}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white disabled:opacity-60"
+              >
+                {releasingBatch && <ButtonSpinner size="sm" />}
+                <span>{releasingBatch ? 'Liberando...' : 'Liberar próximo lote'}</span>
+              </button>
+              {lastReleased.length > 0 && (
+                <button
+                  type="button"
+                  onClick={exportReleasedCsv}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white"
+                >
+                  Exportar CSV dos liberados ({lastReleased.length})
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none">
+            <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+              Origens que mais convertem
+            </h2>
+            {data.waitlistSummary.topSources.length === 0 ? (
+              <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+                Nenhuma inscrição com origem registrada ainda.
+              </p>
+            ) : (
+              <ul className="space-y-2 text-sm">
+                {data.waitlistSummary.topSources.map((t) => (
+                  <li
+                    key={t.source}
+                    className="flex items-center justify-between gap-3 text-slate-950 dark:text-white"
+                  >
+                    <span>{t.source}</span>
+                    <span className="font-mono-num text-xs text-slate-700 dark:text-[#A1A1AA]">
+                      {t.count}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {lastReleased.length > 0 && (
+            <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] overflow-x-auto shadow-sm dark:shadow-none">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                  <tr>
+                    <th className="py-3 px-4">E-mail</th>
+                    <th className="py-3 px-4">Código</th>
+                    <th className="py-3 px-4">Indicações</th>
+                    <th className="py-3 px-4">Objetivo</th>
+                    <th className="py-3 px-4">Expira em</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-white/5">
+                  {lastReleased.map((r) => (
+                    <tr key={r.email}>
+                      <td className="py-2.5 px-4 text-slate-950 dark:text-white">{r.email}</td>
+                      <td className="py-2.5 px-4 text-xs font-mono-num text-slate-700 dark:text-[#A1A1AA]">
+                        {r.referralCode}
+                      </td>
+                      <td className="py-2.5 px-4 text-xs text-slate-950 dark:text-white">
+                        {r.referralsCount}
+                      </td>
+                      <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                        {r.goal ?? '—'}
+                      </td>
+                      <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                        {r.inviteExpiresAt
+                          ? new Date(r.inviteExpiresAt).toLocaleString('pt-BR')
+                          : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>

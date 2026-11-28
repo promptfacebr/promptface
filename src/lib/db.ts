@@ -179,6 +179,40 @@ export interface AdminMetrics {
   estimatedMarginPct: number;
 }
 
+export interface WaitlistTopSource {
+  source: string;
+  count: number;
+}
+
+export interface WaitlistSummary {
+  waiting: number;
+  invited: number;
+  activated: number;
+  expired: number;
+  topSources: WaitlistTopSource[];
+}
+
+export interface PriorityWaitlistResult {
+  email: string;
+  referralCode: string;
+  referralsCount: number;
+  queuePosition: number | null;
+  status: string;
+  goal: string | null;
+  whatsapp: string | null;
+}
+
+export interface ReleasedWaitlistInvite {
+  email: string;
+  referralCode: string;
+  referralsCount: number;
+  goal: string | null;
+  whatsapp: string | null;
+  priorityScore: number;
+  invitedAt: string | null;
+  inviteExpiresAt: string | null;
+}
+
 export interface AdminOverview {
   metrics: AdminMetrics;
   users: AuthUser[];
@@ -189,6 +223,7 @@ export interface AdminOverview {
   notices: NoticeItem[];
   moderationLogs: ModerationLogItem[];
   waitlistCount: number;
+  waitlistSummary: WaitlistSummary;
   maintenance: MaintenanceConfig;
   falQuota: FalQuotaSummary;
   dailyStats30d: ReturnType<typeof buildAdminDailyStats>;
@@ -415,6 +450,25 @@ export async function getMyProfile(): Promise<AuthUser | null> {
   if (!data) return null;
   let profile = userFromRow(data as Row);
   cachedProfileId = { authUid: authUser.id, profileId: profile.id };
+
+  // Ativação da Lista de Espera (migração 14): convidado que entra vira
+  // 'activated' e resgata o bônus das indicações (+10 com 3+, +20 com 5+).
+  // Nunca bloqueia o login; a RPC usa o e-mail do próprio login.
+  try {
+    const { data: activated } = await supabase.rpc('activate_waitlist_signup');
+    const bonus = (activated as { bonus_credits?: number } | null)?.bonus_credits ?? 0;
+    if (bonus > 0) {
+      const { data: refreshed } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', profile.id)
+        .maybeSingle();
+      if (refreshed) profile = userFromRow(refreshed as Row);
+      notifyCreditsChanged();
+    }
+  } catch {
+    // Falha na ativação não bloqueia o login.
+  }
 
   const interval = profile.billingInterval ?? 'monthly';
   if (
@@ -1148,6 +1202,89 @@ export async function joinWaitlist(
   return { ok: true };
 }
 
+function priorityWaitlistFromRow(row: Row): PriorityWaitlistResult {
+  return {
+    email: asString(row.email),
+    referralCode: asString(row.referral_code),
+    referralsCount: asNumber(row.referrals_count),
+    queuePosition: row.queue_position == null ? null : asNumber(row.queue_position),
+    status: asString(row.status, 'waiting'),
+    goal: asString(row.goal) || null,
+    whatsapp: asString(row.whatsapp) || null,
+  };
+}
+
+/**
+ * Entrar na Lista de Espera prioritária (migração 14): chama a RPC
+ * join_priority_waitlist, que normaliza o e-mail, gera o referral_code,
+ * credita a indicação (só na 1ª inscrição) e devolve a posição na fila.
+ * `source` vira feature ('generation' | 'payments' | 'general').
+ */
+export async function joinPriorityWaitlist(
+  email: string,
+  source: string,
+  referredByCode?: string | null,
+  utm?: { source?: string | null; medium?: string | null; campaign?: string | null }
+): Promise<PriorityWaitlistResult> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('join_priority_waitlist', {
+    p_email: email,
+    p_source: source,
+    p_referred_by_code: referredByCode ?? null,
+    p_utm_source: utm?.source ?? null,
+    p_utm_medium: utm?.medium ?? null,
+    p_utm_campaign: utm?.campaign ?? null,
+  });
+  if (error) throw toError(error, 'Não foi possível entrar na lista de espera.');
+  return priorityWaitlistFromRow(data as Row);
+}
+
+/**
+ * Salvar objetivo + WhatsApp da fila (migração 14): valida o par
+ * (email, referral_code) no servidor e dá +5 de prioridade na 1ª vez.
+ */
+export async function updateWaitlistPreferences(
+  email: string,
+  referralCode: string,
+  prefs: { goal?: string | null; whatsapp?: string | null }
+): Promise<PriorityWaitlistResult> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('update_waitlist_preferences', {
+    p_email: email,
+    p_referral_code: referralCode,
+    p_goal: prefs.goal ?? null,
+    p_whatsapp: prefs.whatsapp ?? null,
+  });
+  if (error) throw toError(error, 'Não foi possível salvar suas preferências.');
+  return priorityWaitlistFromRow(data as Row);
+}
+
+/**
+ * Liberar o próximo lote da fila (só admin, migração 14): os próximos
+ * `limit` registros 'waiting' por prioridade viram 'invited' (48h).
+ */
+export async function adminReleaseWaitlistBatch(
+  limit: number,
+  goalFilter?: string | null
+): Promise<ReleasedWaitlistInvite[]> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('admin_release_waitlist_batch', {
+    p_limit: limit,
+    p_goal_filter: goalFilter ?? null,
+  });
+  if (error) throw toError(error, 'Não foi possível liberar o lote.');
+  return ((data ?? []) as Row[]).map((row) => ({
+    email: asString(row.email),
+    referralCode: asString(row.referral_code),
+    referralsCount: asNumber(row.referrals_count),
+    goal: asString(row.goal) || null,
+    whatsapp: asString(row.whatsapp) || null,
+    priorityScore: asNumber(row.priority_score),
+    invitedAt: asString(row.invited_at) || null,
+    inviteExpiresAt: asString(row.invite_expires_at) || null,
+  }));
+}
+
 // --------------------- config pública (manutenção) -------------------------
 
 export interface PublicSettings {
@@ -1346,6 +1483,37 @@ export async function getAdminOverview(): Promise<AdminOverview> {
   const settingsByKey = new Map(
     ((settingsRes.data ?? []) as Row[]).map((row) => [String(row.key), row.value as never])
   );
+  let waitlistSummary: WaitlistSummary = {
+    waiting: 0,
+    invited: 0,
+    activated: 0,
+    expired: 0,
+    topSources: [],
+  };
+  try {
+    const { data: summaryData } = await supabase.rpc('admin_waitlist_summary');
+    if (summaryData) {
+      const s = summaryData as {
+        waiting?: number;
+        invited?: number;
+        activated?: number;
+        expired?: number;
+        topSources?: { source?: string; count?: number }[];
+      };
+      waitlistSummary = {
+        waiting: asNumber(s.waiting),
+        invited: asNumber(s.invited),
+        activated: asNumber(s.activated),
+        expired: asNumber(s.expired),
+        topSources: (s.topSources ?? []).map((t) => ({
+          source: String(t.source ?? 'direto'),
+          count: asNumber(t.count),
+        })),
+      };
+    }
+  } catch {
+    // Resumo indisponível (ex.: migração 14 ainda não aplicada): o painel mostra zeros.
+  }
   const maintenance = normalizeMaintenanceConfig(
     (settingsByKey.get('maintenance') as Partial<MaintenanceConfig> | undefined) ??
       DEFAULT_MAINTENANCE_CONFIG
@@ -1369,6 +1537,7 @@ export async function getAdminOverview(): Promise<AdminOverview> {
     notices: ((noticesRes.data ?? []) as Row[]).map(noticeFromRow),
     moderationLogs: ((moderationRes.data ?? []) as Row[]).map(moderationFromRow),
     waitlistCount: waitlistRes.count ?? 0,
+    waitlistSummary,
     maintenance,
     falQuota,
     dailyStats30d: buildAdminDailyStats({ users, generations, days: 30 }),
