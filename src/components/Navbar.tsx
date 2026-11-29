@@ -123,9 +123,13 @@ export function Navbar() {
         </div>
 
         {/* Mobile controls: só saldo + hambúrguer. O botão de tema foi para
-            dentro do menu (não cabia no cabeçalho junto com o resto). */}
+            dentro do menu (não cabia no cabeçalho junto com o resto). Em telas
+            muito estreitas (< 360px) o saldo some do cabeçalho — ele continua
+            no menu, em "Meu Espaço (X créditos)". */}
         <div className="md:hidden flex items-center gap-2 shrink-0">
-          {user && <CreditIndicator compact />}
+          <span className="max-[359px]:hidden inline-flex">
+            {user && <CreditIndicator compact />}
+          </span>
 
           <button
             type="button"
