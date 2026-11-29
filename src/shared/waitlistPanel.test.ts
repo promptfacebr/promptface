@@ -20,10 +20,10 @@ test('buildWaitlistPanelLink monta /minha-fila/<token> sem barra dupla', () => {
   );
 });
 
-test('maskPanelLink esconde o token e mantém a origem', () => {
+test('maskPanelLink esconde o link inteiro atrás de balas', () => {
   assert.equal(
     maskPanelLink('https://www.promptface.com.br/minha-fila/abc123TOKEN'),
-    'https://www.promptface.com.br/minha-fila/••••••••••••••••'
+    '••••••••••••••••'
   );
   assert.equal(maskPanelLink('https://outro.com/qualquer'), '••••••••••••••••');
   assert.equal(maskPanelLink(''), '');

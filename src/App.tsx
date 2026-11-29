@@ -119,6 +119,9 @@ function AppShell() {
     location.pathname !== ADMIN_ACCESS_PATH;
 
   const isDedicatedWaitlistRoute = location.pathname === '/lista-de-espera';
+  // O painel pessoal é uma página focada: sem Navbar (menu do site +
+  // botão Entrar) e sem Footer — só o cabeçalho enxuto da própria página.
+  const isWaitlistPanelRoute = location.pathname.startsWith('/minha-fila/');
   const showWaitlistLeadPage =
     !showMaintenancePage &&
     (isDedicatedWaitlistRoute ||
@@ -195,7 +198,7 @@ function AppShell() {
         ) : (
           <>
             {maintenanceActive && isAdmin && <AdminMaintenanceBanner />}
-            <Navbar />
+            {!isWaitlistPanelRoute && <Navbar />}
             <Toaster />
             <main className="flex-1">
               <Suspense fallback={<RouteLoadingFallback />}>
@@ -259,7 +262,7 @@ function AppShell() {
                 </Routes>
               </Suspense>
             </main>
-            <Footer />
+            {!isWaitlistPanelRoute && <Footer />}
           </>
         )}
       </div>

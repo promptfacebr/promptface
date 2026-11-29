@@ -13,13 +13,18 @@ import {
   Link2,
   LogIn,
   MessageCircle,
+  Moon,
   RefreshCw,
   ShieldCheck,
+  Sun,
   Trophy,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
+import { BrandLogo } from '../components/BrandLogo';
+import { getThemeToggleLabel } from '../shared/theme';
 import {
   getWaitlistPanel,
   joinPriorityWaitlist,
@@ -82,6 +87,8 @@ export function WaitlistPanelPage() {
   const { token } = useParams();
   const navigate = useNavigate();
   const { user, signUp, signIn } = useAuth();
+  const { theme, isDark, toggleTheme } = useTheme();
+  const toggleLabel = getThemeToggleLabel(theme);
   const [data, setData] = useState<WaitlistPanelData | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -160,6 +167,31 @@ export function WaitlistPanelPage() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="mx-auto w-full max-w-xl px-4 py-6 sm:py-10 space-y-4 sm:space-y-5">
+        {/* Cabeçalho enxuto: só logo + tema. O menu do site e o botão
+            Entrar não aparecem aqui — o painel é uma página focada. */}
+        <header className="flex items-center justify-between gap-4">
+          <Link
+            to="/"
+            aria-label="PromptFace — página inicial"
+            className="inline-flex items-center shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6]"
+          >
+            <BrandLogo size="md" />
+          </Link>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-pressed={!isDark}
+            aria-label={toggleLabel}
+            title={toggleLabel}
+            className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-slate-300 bg-white text-slate-950 hover:bg-slate-100 dark:border-white/15 dark:bg-[#17171F] dark:text-white dark:hover:border-[#8B5CF6] transition-colors shrink-0"
+          >
+            {isDark ? (
+              <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" />
+            ) : (
+              <Moon className="w-4 h-4 text-violet-800" aria-hidden="true" />
+            )}
+          </button>
+        </header>
         {loading ? (
           <div className="space-y-4" role="status" aria-live="polite">
             <div className="h-6 w-40 rounded-lg bg-slate-200 dark:bg-white/10 animate-pulse" />

@@ -15,17 +15,15 @@ export function buildWaitlistPanelLink(origin: string, token: string): string {
 }
 
 /**
- * Link do painel mascarado, estilo chave de API: mostra a origem e o
- * caminho, mas esconde o token atrás de balas. Ex.:
- * "https://www.promptface.com.br/minha-fila/••••••••••••••••".
- * O botão de copiar continua copiando o link completo.
+ * Link do painel mascarado, estilo chave de API: só balas, sem mostrar
+ * nem o começo do link. O motivo: o campo do link é estreito e o token
+ * fica no fim — mascarar só o fim não mudava nada do que aparecia na
+ * tela, e parecia que o botão não funcionava. O botão de copiar continua
+ * copiando o link completo.
  */
 export function maskPanelLink(link: string): string {
   if (!link) return '';
-  const marker = `${WAITLIST_PANEL_PATH}/`;
-  const idx = link.indexOf(marker);
-  if (idx === -1) return '••••••••••••••••';
-  return `${link.slice(0, idx + marker.length)}••••••••••••••••`;
+  return '••••••••••••••••';
 }
 
 /** Rótulo e tom do status da fila no painel. */
