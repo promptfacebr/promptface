@@ -4,12 +4,13 @@ import { ArrowRight, ChevronDown, Check } from 'lucide-react';
 import { motion } from 'motion/react';
 import {
   FAQ_ITEMS,
-  HERO_SHOWCASE_IMAGES,
+  HERO_SHOWCASE_POOL,
   INITIAL_PLANS,
   type BillingInterval,
   type PlanDefinition,
 } from '../shared/catalog';
 import { useCatalog } from '../shared/useCatalog';
+import { useRotatingHeroImages } from '../shared/heroRotation';
 import { getPlanCyclePricing } from '../shared/plansCalculator';
 import { saveInviteCode } from '../shared/invites';
 import { BeforeAfterShowcase } from '../components/BeforeAfterSlider';
@@ -21,6 +22,7 @@ import { PriorityWaitlistCard } from '../components/PriorityWaitlistCard';
 import { useAuth } from '../context/AuthContext';
 
 export function HomePage() {
+  const heroImages = useRotatingHeroImages(HERO_SHOWCASE_POOL);
   const { user, config } = useAuth();
   const [searchParams] = useSearchParams();
 
@@ -101,16 +103,17 @@ export function HomePage() {
             className="lg:col-span-6"
           >
             <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
-              {HERO_SHOWCASE_IMAGES.map((item) => (
+              {heroImages.map((item) => (
                 <figure
                   key={item.id}
                   className="group relative aspect-[3/4] rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-900 dark:bg-[#17171F]"
                 >
                   <ImageWithFallback
+                    key={item.image}
                     src={item.image}
                     alt={`${item.caption} — Demonstração com o mesmo modelo`}
                     decoding="async"
-                    className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+                    className="pf-hero-fade w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
                   />
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08080C]/90 via-[#08080C]/20 to-transparent" />
                   <figcaption className="absolute inset-x-0 bottom-0 p-3 sm:p-3.5">

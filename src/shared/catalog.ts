@@ -78,6 +78,69 @@ export const HERO_SHOWCASE_IMAGES = [
   },
 ];
 
+/**
+ * Pool completo da vitrine (13 fotos): as 4 iniciais + 9 enviadas pela JR em
+ * 29/11/2026. A grade mostra 4 por vez e vai trocando (useRotatingHeroImages)
+ * sem nunca repetir uma foto entre as 4 visíveis.
+ */
+export const HERO_SHOWCASE_POOL = [
+  ...HERO_SHOWCASE_IMAGES,
+  {
+    id: 'hero-ferrari-noite',
+    label: 'Rua · Ferrari Vermelha',
+    caption: 'Com a Ferrari vermelha na rua à noite',
+    image: 'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/hero-ferrari-noite.webp',
+  },
+  {
+    id: 'hero-closet-sneakers',
+    label: 'Closet · Sneakers',
+    caption: 'Selfie no closet com coleção de tênis',
+    image: 'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/hero-closet-sneakers.webp',
+  },
+  {
+    id: 'hero-favela-porsche',
+    label: 'Favela · Porsche Dourado',
+    caption: 'Porsche dourado na rua da favela à noite',
+    image: 'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/hero-favela-porsche.webp',
+  },
+  {
+    id: 'hero-sala-leao',
+    label: 'Sala · Quadro de Leão',
+    caption: 'No sofá da sala com quadro de leão',
+    image: 'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/hero-sala-leao.webp',
+  },
+  {
+    id: 'hero-cama-sol',
+    label: 'Cama · Luz do Sol',
+    caption: 'Acordando com a luz do sol no rosto',
+    image: 'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/hero-cama-sol.webp',
+  },
+  {
+    id: 'hero-posto-noite',
+    label: 'Posto · Carro Preto',
+    caption: 'Encostado no carro preto no posto à noite',
+    image: 'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/hero-posto-noite.webp',
+  },
+  {
+    id: 'hero-jetski-lago',
+    label: 'Lago · Jet Ski',
+    caption: 'De jet ski no lago com chapéu de palha',
+    image: 'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/hero-jetski-lago.webp',
+  },
+  {
+    id: 'hero-cafe-flores',
+    label: 'Café · Flores',
+    caption: 'Café da noite entre flores',
+    image: 'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/hero-cafe-flores.webp',
+  },
+  {
+    id: 'hero-terraco-cidade',
+    label: 'Terraço · Cidade',
+    caption: 'No terraço com vista para a cidade e o mar',
+    image: 'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/hero-terraco-cidade.webp',
+  },
+];
+
 export const BEFORE_AFTER_PAIRS: BeforeAfterPair[] = [
   {
     id: 'pair-milan',

@@ -11,7 +11,8 @@ import {
   Sun,
 } from 'lucide-react';
 import { motion } from 'motion/react';
-import { HERO_SHOWCASE_IMAGES } from '../shared/catalog';
+import { HERO_SHOWCASE_POOL } from '../shared/catalog';
+import { useRotatingHeroImages } from '../shared/heroRotation';
 import { useCatalog } from '../shared/useCatalog';
 import { saveInviteCode } from '../shared/invites';
 import { useTheme } from '../context/ThemeContext';
@@ -53,6 +54,7 @@ export function WaitlistLeadPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const heroImages = useRotatingHeroImages(HERO_SHOWCASE_POOL);
   const activeScenarios = scenarios.filter((s) => s.active !== false);
   const popularPreview = activeScenarios.filter((s) => s.popular).slice(0, 6);
 
@@ -174,16 +176,17 @@ export function WaitlistLeadPage() {
               className="lg:col-span-6 lg:sticky lg:top-24"
             >
               <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
-                {HERO_SHOWCASE_IMAGES.map((item) => (
+                {heroImages.map((item) => (
                   <figure
                     key={item.id}
                     className="group relative aspect-[3/4] rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-900 dark:bg-[#17171F]"
                   >
                     <ImageWithFallback
+                      key={item.image}
                       src={item.image}
                       alt={`${item.caption} — Demonstração com o mesmo modelo`}
                       decoding="async"
-                      className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+                      className="pf-hero-fade w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
                     />
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08080C]/90 via-[#08080C]/20 to-transparent" />
                     <figcaption className="absolute inset-x-0 bottom-0 p-3 sm:p-3.5">

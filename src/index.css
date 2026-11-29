@@ -124,6 +124,26 @@
   }
 }
 
+/* Fade de entrada das fotos da vitrine ao trocar (a troca remonta a imagem). */
+@keyframes pf-hero-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.pf-hero-fade {
+  animation: pf-hero-fade-in 0.6s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-hero-fade {
+    animation: none;
+  }
+}
+
 /* Destaque do tour inicial: anel violeta no elemento do passo sem escurecer a tela. */
 .pf-tour-highlight {
   outline: 3px solid #8b5cf6;
