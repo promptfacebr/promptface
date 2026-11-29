@@ -20,6 +20,10 @@
 --   token conhecido: o link delas só volta a existir na fase do e-mail.
 -- - Uma linha 'expired' que reentra volta para 'waiting' (sem apagar
 --   indicações/pontos e sem creditar a indicação de novo).
+-- Aplicada ao vivo em 29/11/2026 com 2 adaptações (o pgcrypto mora no
+-- schema extensions: search_path = public, extensions nas 3 funções; e o
+-- regex de e-mail com 1 barra — com 2 barras o join rejeitava e-mails
+-- válidos). O arquivo já traz as adaptações; o banco e o repo estão iguais.
 -- - A expiração de 48h continua valendo no cadastro (migração 16): o
 --   painel mostra "vaga expirada" e oferece entrar na fila de novo.
 
@@ -42,7 +46,7 @@ create or replace function public.generate_waitlist_panel_token()
 returns text
 language sql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$ select replace(translate(encode(gen_random_bytes(24), 'base64'), '+/', '-_'), '=', ''); $$;
 
 -- ---------------------------------------------------------------------------
@@ -60,7 +64,7 @@ create or replace function public.join_priority_waitlist(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
   v_email text := lower(trim(p_email));
@@ -73,7 +77,7 @@ declare
   v_referred_by text := upper(nullif(trim(p_referred_by_code), ''));
   v_position integer;
 begin
-  if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$' then
+  if v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then
     raise exception 'Informe um e-mail válido.';
   end if;
   if p_source in ('generation', 'payments', 'general') then
@@ -174,7 +178,7 @@ create or replace function public.get_waitlist_panel(p_token text)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 declare
   v_token text := nullif(trim(p_token), '');
