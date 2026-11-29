@@ -563,7 +563,7 @@ export function CreatePage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-12 pb-24 sm:pb-24 lg:pb-12 space-y-6 sm:space-y-8">
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-12 pb-32 sm:pb-32 lg:pb-12 space-y-6 sm:space-y-8">
       {/* Studio Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-2 border-b border-slate-200 dark:border-white/10">
         <div>
@@ -1435,8 +1435,8 @@ export function CreatePage() {
       {/* Mobile: barra inferior fixa com custo e confirmação (só abaixo de lg) */}
       {!generating && !betaWaitlistMode && (
         <div className="fixed bottom-0 inset-x-0 z-40 lg:hidden border-t border-slate-200 bg-white/95 dark:border-white/10 dark:bg-[#12121A]/95 backdrop-blur px-4 py-3">
-          <div className="mx-auto max-w-6xl flex items-center gap-3">
-            <div className="min-w-0 flex-1">
+          <div className="mx-auto max-w-6xl flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+            <div className="min-w-0 w-full sm:flex-1">
               <p className="text-[11px] text-slate-600 dark:text-[#A1A1AA]">Custo da geração</p>
               <p className="text-sm font-semibold text-slate-950 dark:text-white font-mono-num truncate">
                 {generationCost} créditos · Saldo {user?.credits ?? 0}
@@ -1447,7 +1447,7 @@ export function CreatePage() {
               data-tour="generate-mobile"
               disabled={!hasFaces || !hasEnoughCredits || falBlocked || generating}
               onClick={() => runGeneration(false)}
-              className="shrink-0 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-[11px] font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 disabled:opacity-45 disabled:cursor-not-allowed transition-all"
+              className="w-full sm:w-auto sm:shrink-0 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-[11px] font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 disabled:opacity-45 disabled:cursor-not-allowed transition-all"
             >
               {generating && <ButtonSpinner size="sm" />}
               <span>

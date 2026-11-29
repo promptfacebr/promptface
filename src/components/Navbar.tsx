@@ -37,7 +37,7 @@ export function Navbar() {
   return (
     <>
     <header className="sticky top-0 z-40 border-b border-slate-300/90 bg-white/95 dark:border-white/10 dark:bg-[#08080C]/90 backdrop-blur-md transition-colors duration-200">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-3 md:gap-6">
         {/* Zone 1: Brand lockup */}
         <Link
           to="/"
@@ -122,24 +122,10 @@ export function Navbar() {
           )}
         </div>
 
-        {/* Mobile controls: credit indicator + theme toggle + menu trigger */}
+        {/* Mobile controls: só saldo + hambúrguer. O botão de tema foi para
+            dentro do menu (não cabia no cabeçalho junto com o resto). */}
         <div className="md:hidden flex items-center gap-2 shrink-0">
           {user && <CreditIndicator compact />}
-          <button
-            type="button"
-            data-testid="theme-toggle-button-mobile"
-            onClick={toggleTheme}
-            aria-pressed={!isDark}
-            aria-label={toggleLabel}
-            title={toggleLabel}
-            className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-slate-300 bg-slate-100 text-slate-950 hover:bg-slate-200 dark:border-white/15 dark:bg-[#17171F] dark:text-white dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6]"
-          >
-            {isDark ? (
-              <Sun className="w-5 h-5 text-amber-400" aria-hidden="true" />
-            ) : (
-              <Moon className="w-5 h-5 text-violet-800" aria-hidden="true" />
-            )}
-          </button>
 
           <button
             type="button"
@@ -199,6 +185,20 @@ export function Navbar() {
             >
               Galeria da Comunidade
             </Link>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-pressed={!isDark}
+              aria-label={toggleLabel}
+              className="mt-1 flex w-full items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
+            >
+              {isDark ? (
+                <Sun className="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true" />
+              ) : (
+                <Moon className="w-5 h-5 text-violet-800 shrink-0" aria-hidden="true" />
+              )}
+              <span>{toggleLabel}</span>
+            </button>
             {user ? (
               <>
                 <Link
