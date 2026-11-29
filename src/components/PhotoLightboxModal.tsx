@@ -584,7 +584,7 @@ export function PhotoLightboxModal({
 
               <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div>
-                  <dt className="text-[11px] text-slate-600 dark:text-[#A1A1AA]">Modelo de IA</dt>
+                  <dt className="text-[11px] text-slate-600 dark:text-[#A1A1AA]">Qualidade PromptFace</dt>
                   <dd className="mt-0.5 font-medium text-slate-950 dark:text-white break-words">
                     {exif.modelLabel}
                   </dd>

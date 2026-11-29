@@ -8,7 +8,6 @@ import {
   Maximize2,
   MoveHorizontal,
   RotateCcw,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { ImageWithFallback } from './ImageWithFallback';
@@ -224,7 +223,7 @@ export function PhotoComparisonModal({
                   <div className="px-4 py-3 border-b border-slate-200 dark:border-white/10 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
-                        <Sparkles className="w-3 h-3" aria-hidden="true" />
+                        <Columns2 className="w-3 h-3" aria-hidden="true" />
                         <span>{slotLabel}</span>
                       </span>
                       <h3 className="font-display text-sm font-semibold text-slate-950 dark:text-white truncate">
@@ -277,7 +276,7 @@ export function PhotoComparisonModal({
 
                       <dl className="grid grid-cols-2 gap-2.5 text-xs">
                         <div>
-                          <dt className="text-[11px] text-slate-600 dark:text-[#A1A1AA]">Modelo de IA</dt>
+                          <dt className="text-[11px] text-slate-600 dark:text-[#A1A1AA]">Qualidade PromptFace</dt>
                           <dd className="font-medium text-slate-950 dark:text-white truncate">
                             {exif.modelLabel}
                           </dd>

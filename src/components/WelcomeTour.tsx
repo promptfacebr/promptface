@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Camera, Check, HelpCircle, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { Aperture, ArrowLeft, ArrowRight, Camera, Check, HelpCircle, SlidersHorizontal, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export const WELCOME_TOUR_SEEN_KEY = 'promptface_welcome_tour_seen';
@@ -31,7 +31,7 @@ const WELCOME_STEPS: WelcomeStep[] = [
     route: '/criar',
     routeLabel: 'Ir para Geração',
     selector: '[data-welcome-tour="geracao"]',
-    icon: Sparkles,
+    icon: Aperture,
     title: '2. Gere suas fotografias',
     description:
       'Acesse Criar para escolher entre 84 cenários prontos ou descrever sua cena livre em segundos.',

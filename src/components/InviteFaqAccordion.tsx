@@ -21,7 +21,7 @@ const INVITE_FAQ_ITEMS = [
   },
   {
     q: 'Quantas fotos eu consigo gerar com os créditos de convite?',
-    a: `Cada foto gerada no modelo padrão ou edição no Studio custa ${CREDITS_PER_PHOTO} créditos (ou 20 créditos usando o Nano Banana Pro). Ou seja, a cada amigo que entra pelo seu link você já garante créditos suficientes para 1 nova fotografia.`,
+    a: `Cada foto gerada no modo padrão ou edição no Studio custa ${CREDITS_PER_PHOTO} créditos (ou 20 créditos no modo PromptFace Ultra HD). Ou seja, a cada amigo que entra pelo seu link você já garante créditos suficientes para 1 nova fotografia.`,
   },
   {
     q: 'Existe limite mensal de convites ou regras de segurança?',

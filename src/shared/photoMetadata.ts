@@ -66,17 +66,17 @@ export function formatAiModelLabel(model?: string, provider?: string): string {
   const raw = (model || '').trim();
   const normalized = raw.toLowerCase();
   if (!raw) {
-    if (provider?.toLowerCase() === 'fal') return 'FLUX Kontext Pro';
-    return 'Gemini Image IA';
+    if (provider?.toLowerCase() === 'fal') return 'PromptFace Studio Edição';
+    return 'PromptFace Padrão';
   }
-  if (normalized === 'gemini-3.1-flash-lite-image') return 'Gemini 3.1 Flash Lite Image';
-  if (normalized === 'gemini-2.5-flash-image') return 'Gemini 2.5 Flash Image';
-  if (normalized === 'gemini-nano-banana-2.1') return 'Gemini Nano Banana 2.1';
-  if (normalized === 'gemini-nano-banana-pro') return 'Gemini Nano Banana Pro';
-  if (normalized.includes('flux-pro/kontext/max')) return 'FLUX.1 Kontext Max';
-  if (normalized.includes('flux-pro/kontext')) return 'FLUX Pro Kontext';
-  if (normalized.includes('flux')) return 'FLUX Kontext';
-  return raw;
+  if (normalized === 'gemini-3.1-flash-lite-image') return 'PromptFace Express';
+  if (normalized === 'gemini-2.5-flash-image') return 'PromptFace Clássico';
+  if (normalized === 'gemini-nano-banana-2.1') return 'PromptFace Padrão';
+  if (normalized === 'gemini-nano-banana-pro') return 'PromptFace Ultra HD';
+  if (normalized.includes('flux-pro/kontext/max')) return 'PromptFace Studio Max';
+  if (normalized.includes('flux-pro/kontext')) return 'PromptFace Studio Edição';
+  if (normalized.includes('flux')) return 'PromptFace Studio Edição';
+  return 'PromptFace IA';
 }
 
 export function formatDimensionsLabel(
@@ -113,7 +113,7 @@ export function formatPhotoExifMetadata(input: ExifMetadataInput): FormattedExif
     modelLabel: formatAiModelLabel(input.model, input.provider),
     dimensionsLabel: formatDimensionsLabel(input.dimensions, aspectRatio),
     categoryName: input.categoryName || 'Galeria',
-    signatureLabel: input.synthIdMarked ? 'SynthID ativo' : 'PromptFace IA',
+    signatureLabel: input.synthIdMarked ? 'Assinatura digital ativa' : 'PromptFace IA',
     costLabel: `${credits} crédito${credits === 1 ? '' : 's'}`,
   };
 }

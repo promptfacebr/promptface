@@ -185,15 +185,15 @@ export function VisualProfilePage() {
       setFeedback({
         type: 'ok',
         text: proWasCoerced
-          ? `Perfil Visual atualizado com sucesso (${selectedModelOption.label}). O Nano Banana Pro precisa de pelo menos ${CREDIT_COSTS.generate_pro} créditos, então o modelo voltou para Automático até você recarregar.`
+          ? `Perfil Visual atualizado com sucesso (${selectedModelOption.label}). O PromptFace Ultra HD precisa de pelo menos ${CREDIT_COSTS.generate_pro} créditos, então a qualidade voltou para Automático até você recarregar.`
           : `Perfil Visual atualizado com sucesso (${selectedModelOption.label}).`,
       });
       addToast({
         variant: 'success',
         title: 'Preferências salvas',
         description: proWasCoerced
-          ? `Modelo preferido definido para ${selectedModelOption.label}. O Pro volta a ficar disponível quando seu saldo chegar a ${CREDIT_COSTS.generate_pro} créditos.`
-          : `Modelo preferido definido para ${selectedModelOption.label}.`,
+          ? `Qualidade preferida definida para ${selectedModelOption.label}. O PromptFace Ultra HD volta a ficar disponível quando seu saldo chegar a ${CREDIT_COSTS.generate_pro} créditos.`
+          : `Qualidade preferida definida para ${selectedModelOption.label}.`,
       });
     } catch (err) {
       setFeedback({
@@ -510,11 +510,11 @@ export function VisualProfilePage() {
               <div>
                 <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-950 dark:text-white">
                   <Cpu className="w-4 h-4 text-violet-700 dark:text-[#8B5CF6]" aria-hidden="true" />
-                  <span>Modelo de IA preferido para gerações futuras</span>
+                  <span>Qualidade PromptFace preferida para gerações futuras</span>
                 </span>
                 <p className="mt-0.5 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                  Define qual motor de geração será priorizado nas suas próximas fotografias e edições.
-                  Só aparecem os modelos incluídos no seu plano.
+                  Define qual nível de qualidade será priorizado nas suas próximas fotografias e edições.
+                  Só aparecem as opções incluídas no seu plano.
                 </p>
               </div>
               <span className="inline-flex items-center px-2.5 py-1 rounded-lg border border-violet-600/40 bg-violet-50 text-[11px] font-medium text-violet-950 dark:border-[#8B5CF6]/45 dark:bg-[#7C3AED]/15 dark:text-violet-100">
@@ -524,7 +524,7 @@ export function VisualProfilePage() {
 
             <div
               role="radiogroup"
-              aria-label="Modelo de IA preferido para gerações futuras"
+              aria-label="Qualidade PromptFace preferida para gerações futuras"
               className="grid grid-cols-1 sm:grid-cols-2 gap-3"
             >
               {PREFERRED_AI_MODELS.filter((modelOption) =>

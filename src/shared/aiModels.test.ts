@@ -60,7 +60,7 @@ test('getPreferredAiModelOption resolves metadata for all configured models', ()
   assert.equal(PREFERRED_AI_MODELS.length, 3);
   const nano = getPreferredAiModelOption('gemini-nano-banana-2.1');
   assert.equal(nano.highQuality, true);
-  assert.equal(nano.label, 'Gemini Nano Banana 2.1');
+  assert.equal(nano.label, 'PromptFace Padrão');
 
   const fallback = getPreferredAiModelOption('invalid');
   assert.equal(fallback.id, 'auto');

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Camera, Check, HelpCircle, LayoutGrid, Sparkles, X } from 'lucide-react';
+import { Aperture, ArrowLeft, ArrowRight, Camera, Check, HelpCircle, LayoutGrid, X } from 'lucide-react';
 
 export const CREATE_TOUR_SEEN_KEY = 'promptface_create_tour_seen';
 
@@ -19,7 +19,7 @@ const STEPS: TourStep[] = [
     shortLabel: 'Rosto',
     title: '1. Envie seu rosto no Perfil Visual',
     text: 'Tudo começa enviando 1 foto nítida e bem iluminada do seu rosto. É ela que a IA usa como referência para manter sua identidade.',
-    tip: 'Você também pode escolher o modelo de IA preferido clicando em Gerenciar Perfil Visual.',
+    tip: 'Você também pode escolher a qualidade PromptFace preferida clicando em Gerenciar Perfil Visual.',
     target: '[data-tour="upload"]',
     desktopSide: 'right',
   },
@@ -33,11 +33,11 @@ const STEPS: TourStep[] = [
     desktopSide: 'right',
   },
   {
-    icon: Sparkles,
+    icon: Aperture,
     shortLabel: 'Gerar',
     title: '3. Confira o resumo e gere sua foto',
-    text: 'Veja formato, modelo e custo exato em créditos no painel à direita e clique em Confirmar e gerar foto.',
-    tip: 'Cada foto custa 10 créditos (20 no Nano Banana Pro). Se a foto não sair, você não paga nada — a cobrança só acontece depois que a geração dá certo.',
+    text: 'Veja formato, qualidade e custo exato em créditos no painel à direita e clique em Confirmar e gerar foto.',
+    tip: 'Cada foto custa 10 créditos (20 no PromptFace Ultra HD). Se a foto não sair, você não paga nada — a cobrança só acontece depois que a geração dá certo.',
     target: '[data-tour="generate"]',
     desktopSide: 'left',
   },

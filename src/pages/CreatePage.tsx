@@ -11,6 +11,7 @@ import {
   Gift,
   Heart,
   HelpCircle,
+  Layers,
   LayoutGrid,
   PenLine,
   RefreshCw,
@@ -19,7 +20,6 @@ import {
   Share2,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   UserCheck,
   Wand2,
   X,
@@ -418,7 +418,7 @@ export function CreatePage() {
                 className="w-full h-auto object-cover"
               />
               <div className="absolute bottom-3 left-3 text-xs text-white bg-[#08080C]/85 backdrop-blur-sm px-2.5 py-1 rounded-md border border-white/15">
-                Foto gerada por IA {result.synthIdMarked ? '· SynthID' : ''}
+                Foto gerada por IA {result.synthIdMarked ? '· Assinatura digital' : ''}
               </div>
             </div>
           </div>
@@ -471,7 +471,7 @@ export function CreatePage() {
                   {generating ? (
                     <ButtonSpinner size="md" />
                   ) : (
-                    <Sparkles className="w-4 h-4" aria-hidden="true" />
+                    <Layers className="w-4 h-4" aria-hidden="true" />
                   )}
                   <span>{generating ? 'Gerando...' : 'Criar variações'}</span>
                 </button>
@@ -1337,7 +1337,7 @@ export function CreatePage() {
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-slate-600 dark:text-[#A1A1AA]">Modelo de IA</dt>
+                <dt className="text-slate-600 dark:text-[#A1A1AA]">Qualidade PromptFace</dt>
                 <dd className="text-right">
                   <span className="text-slate-950 dark:text-white font-medium">
                     {getPreferredAiModelOption(effectiveGenerationModel.model).shortLabel}
@@ -1364,7 +1364,7 @@ export function CreatePage() {
               </div>
               {falQuota?.active && (
                 <div className="flex items-center justify-between gap-2">
-                  <dt className="text-slate-600 dark:text-[#A1A1AA]">Proteção gratuita fal.ai</dt>
+                  <dt className="text-slate-600 dark:text-[#A1A1AA]">Cota de proteção beta</dt>
                   <dd
                     data-testid="create-fal-quota"
                     className={`font-semibold font-mono-num ${
@@ -1384,7 +1384,7 @@ export function CreatePage() {
                 role="alert"
                 className="rounded-xl bg-amber-50 border border-amber-600/45 text-amber-950 dark:bg-amber-950/35 dark:border-amber-500/40 px-4 py-3 text-xs dark:text-amber-200"
               >
-                Limite de proteção atingido: as {falQuota?.limit ?? 12} imagens gratuitas da fal.ai já foram usadas para evitar qualquer cobrança.
+                Limite de proteção atingido: as {falQuota?.limit ?? 12} gerações gratuitas de proteção do beta já foram usadas para evitar cobranças.
               </div>
             )}
 
@@ -1420,7 +1420,7 @@ export function CreatePage() {
                 aria-hidden="true"
               />
               <p>
-                Toda imagem gerada recebe marcação &quot;Foto gerada por IA&quot; e marca d’água invisível SynthID quando suportado. Uso permitido apenas com seu próprio rosto.
+                Toda imagem gerada recebe marcação &quot;Foto gerada por IA&quot; e marca d’água digital invisível quando suportado. Uso permitido apenas com seu próprio rosto.
               </p>
             </div>
           </aside>

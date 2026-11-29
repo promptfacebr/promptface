@@ -2148,7 +2148,7 @@ export function MySpacePage() {
                               </div>
                               <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200 dark:border-white/10">
                                 <div>
-                                  <dt className="text-[11px] text-slate-700 dark:text-[#A1A1AA]">Modelo de IA</dt>
+                                  <dt className="text-[11px] text-slate-700 dark:text-[#A1A1AA]">Qualidade PromptFace</dt>
                                   <dd className="font-medium text-slate-950 dark:text-white">{exif.modelLabel}</dd>
                                 </div>
                                 <div>
@@ -2502,7 +2502,7 @@ export function MySpacePage() {
                     <dd className="text-slate-950 dark:text-white">{profile.skinTone || 'Não informado'}</dd>
                   </div>
                   <div className="sm:col-span-2">
-                    <dt className="text-xs text-slate-700 dark:text-[#A1A1AA]">Modelo de IA preferido</dt>
+                    <dt className="text-xs text-slate-700 dark:text-[#A1A1AA]">Qualidade preferida</dt>
                     <dd className="font-medium text-violet-700 dark:text-[#A855F7]">
                       {getPreferredAiModelOption(profile.preferredModel ?? user?.preferredModel).label}
                     </dd>

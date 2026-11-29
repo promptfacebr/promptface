@@ -7,7 +7,7 @@ import {
   Copy,
   Gift,
   MessageCircle,
-  Sparkles,
+  SlidersHorizontal,
   UserCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -465,7 +465,7 @@ export function PriorityWaitlistCard({
             ) : (
             <div className="space-y-3">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                <SlidersHorizontal className="w-4 h-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
                 <h4 className="font-display text-sm font-semibold text-slate-950 dark:text-white">
                   Personalize seu convite (opcional)
                 </h4>

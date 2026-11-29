@@ -1284,7 +1284,7 @@ export const FAQ_ITEMS = [
   },
   {
     q: 'Quanto custa cada operação em créditos?',
-    a: 'Cada foto gerada custa 10 créditos (20 créditos com o Nano Banana Pro, a opção de máxima qualidade), cada variação custa 10 créditos, cada edição no PromptFace Studio custa 10 créditos e o botão Melhorar minha descrição custa 1 crédito.',
+    a: 'Cada foto gerada custa 10 créditos (20 créditos no modo PromptFace Ultra HD, nossa opção de máxima qualidade), cada variação custa 10 créditos, cada edição no PromptFace Studio custa 10 créditos e o botão Melhorar minha descrição custa 1 crédito.',
   },
   {
     q: 'Os créditos não utilizados acumulam para o próximo mês?',

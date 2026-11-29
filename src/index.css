@@ -235,8 +235,217 @@
 
 .dark .pf-ambient-grid {
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.028) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+}
+
+/* Fundo neon animado (auroras, feixe diagonal e pulsos na grade) */
+@keyframes pf-aurora-drift-a {
+  0%,
+  100% {
+    transform: translate3d(-10%, -8%, 0) rotate(-12deg) scale(1);
+  }
+  50% {
+    transform: translate3d(14%, 10%, 0) rotate(8deg) scale(1.12);
+  }
+}
+
+@keyframes pf-aurora-drift-b {
+  0%,
+  100% {
+    transform: translate3d(10%, 8%, 0) rotate(10deg) scale(1.06);
+  }
+  50% {
+    transform: translate3d(-14%, -10%, 0) rotate(-10deg) scale(0.96);
+  }
+}
+
+@keyframes pf-neon-sweep-pass {
+  0% {
+    transform: translate3d(-115%, -15%, 0) rotate(-22deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.85;
+  }
+  55% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(145%, 15%, 0) rotate(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes pf-orb-breathe {
+  0%,
+  100% {
+    transform: scale(1) translate3d(0, 0, 0);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scale(1.14) translate3d(18px, -14px, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes pf-orb-roam {
+  0%,
+  100% {
+    transform: translate3d(-22vw, 6vh, 0) scale(0.95);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translate3d(28vw, -8vh, 0) scale(1.15);
+    opacity: 1;
+  }
+}
+
+.pf-neon-aurora {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(92px);
+  will-change: transform;
+}
+
+.pf-neon-aurora-a {
+  top: -14%;
+  left: -12%;
+  width: 64vw;
+  min-width: 420px;
+  height: 54vh;
+  min-height: 320px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(139, 92, 246, 0.14) 0%,
+    rgba(236, 72, 153, 0.08) 48%,
+    transparent 74%
+  );
+  animation: pf-aurora-drift-a 16s ease-in-out infinite;
+}
+
+.dark .pf-neon-aurora-a {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(139, 92, 246, 0.34) 0%,
+    rgba(236, 72, 153, 0.2) 46%,
+    transparent 74%
+  );
+}
+
+.pf-neon-aurora-b {
+  bottom: -16%;
+  right: -10%;
+  width: 60vw;
+  min-width: 380px;
+  height: 52vh;
+  min-height: 300px;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(236, 72, 153, 0.12) 0%,
+    rgba(124, 58, 237, 0.08) 50%,
+    transparent 75%
+  );
+  animation: pf-aurora-drift-b 20s ease-in-out infinite;
+}
+
+.dark .pf-neon-aurora-b {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(236, 72, 153, 0.3) 0%,
+    rgba(124, 58, 237, 0.2) 50%,
+    transparent 75%
+  );
+}
+
+.pf-neon-sweep {
+  position: absolute;
+  top: -20%;
+  left: 0;
+  width: 48vw;
+  min-width: 320px;
+  height: 145vh;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(168, 85, 247, 0.05) 38%,
+    rgba(236, 72, 153, 0.09) 50%,
+    rgba(99, 102, 241, 0.05) 62%,
+    transparent 100%
+  );
+  filter: blur(44px);
+  will-change: transform, opacity;
+  animation: pf-neon-sweep-pass 13s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.dark .pf-neon-sweep {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(168, 85, 247, 0.09) 36%,
+    rgba(236, 72, 153, 0.16) 50%,
+    rgba(99, 102, 241, 0.09) 64%,
+    transparent 100%
+  );
+}
+
+.pf-neon-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(84px);
+  will-change: transform, opacity;
+}
+
+.pf-neon-orb-top {
+  top: 6%;
+  right: 12%;
+  width: 300px;
+  height: 300px;
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.11) 0%, transparent 70%);
+  animation: pf-orb-breathe 10s ease-in-out infinite;
+}
+
+.dark .pf-neon-orb-top {
+  background: radial-gradient(circle, rgba(168, 85, 247, 0.28) 0%, transparent 70%);
+}
+
+.pf-neon-orb-mid {
+  top: 38%;
+  left: 38%;
+  width: 340px;
+  height: 340px;
+  background: radial-gradient(
+    circle,
+    rgba(236, 72, 153, 0.07) 0%,
+    rgba(124, 58, 237, 0.05) 45%,
+    transparent 72%
+  );
+  animation: pf-orb-roam 17s ease-in-out infinite;
+}
+
+.dark .pf-neon-orb-mid {
+  background: radial-gradient(
+    circle,
+    rgba(236, 72, 153, 0.2) 0%,
+    rgba(124, 58, 237, 0.14) 45%,
+    transparent 72%
+  );
+}
+
+.pf-neon-orb-bottom {
+  bottom: 10%;
+  left: 8%;
+  width: 320px;
+  height: 320px;
+  background: radial-gradient(circle, rgba(236, 72, 153, 0.09) 0%, transparent 70%);
+  animation: pf-orb-breathe 13s ease-in-out 2.5s infinite;
+}
+
+.dark .pf-neon-orb-bottom {
+  background: radial-gradient(circle, rgba(236, 72, 153, 0.24) 0%, transparent 70%);
 }
 
 .pf-hero-glow {

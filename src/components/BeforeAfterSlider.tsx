@@ -1,5 +1,5 @@
 import React, { useId, useRef, useState } from 'react';
-import { MoveHorizontal } from 'lucide-react';
+import { MoveHorizontal, RefreshCw } from 'lucide-react';
 import { BEFORE_AFTER_PAIRS } from '../shared/catalog';
 import { ImageWithFallback } from './ImageWithFallback';
 
@@ -157,49 +157,62 @@ export function ImageCompareSlider({
   );
 }
 
-function ComparisonCard({
-  title,
-  scenarioLabel,
-  beforeImage,
-  afterImage,
-}: {
-  title: string;
-  scenarioLabel: string;
-  beforeImage: string;
-  afterImage: string;
-}) {
-  return (
-    <article className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface overflow-hidden transition-colors hover:border-slate-400 dark:hover:border-white/20">
-      <ImageCompareSlider
-        title={title}
-        beforeImage={beforeImage}
-        afterImage={afterImage}
-        beforeLabel="Antes · Selfie"
-        afterLabel="Depois · Foto gerada por IA"
-        aspectClassName="aspect-[4/3] sm:aspect-[3/4]"
-      />
+export function BeforeAfterShowcase() {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const activePair = BEFORE_AFTER_PAIRS[activeIndex] ?? BEFORE_AFTER_PAIRS[0];
 
-      <div className="p-5">
-        <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">Demonstração · Foto gerada por IA</p>
-        <h3 className="mt-1.5 font-display text-base font-semibold text-slate-950 dark:text-white">{title}</h3>
-        <p className="mt-1 text-sm text-slate-700 dark:text-[#A1A1AA]">{scenarioLabel}</p>
+  const handleCycleNext = () => {
+    setActiveIndex((prev) => (prev + 1) % BEFORE_AFTER_PAIRS.length);
+  };
+
+  return (
+    <article
+      data-testid="before-after-showcase"
+      className="mx-auto max-w-4xl rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface overflow-hidden grid grid-cols-1 lg:grid-cols-12"
+    >
+      <div className="lg:col-span-6">
+        <ImageCompareSlider
+          key={activePair.id}
+          title={activePair.title}
+          beforeImage={activePair.beforeImage}
+          afterImage={activePair.afterImage}
+          beforeLabel="Antes · Selfie"
+          afterLabel="Depois · Foto gerada por IA"
+          aspectClassName="aspect-[3/4]"
+        />
+      </div>
+
+      <div className="lg:col-span-6 p-4 sm:p-7 flex flex-col justify-between gap-4 sm:gap-5">
+        <div className="space-y-1.5 sm:space-y-2.5">
+          <p className="text-[11px] sm:text-xs font-medium text-slate-600 dark:text-[#A1A1AA]">
+            Demonstração · Foto gerada por IA
+          </p>
+          <h3 className="font-display text-lg sm:text-2xl font-bold text-slate-950 dark:text-white leading-snug">
+            {activePair.title}
+          </h3>
+          <p className="text-xs sm:text-sm font-medium text-violet-700 dark:text-[#C4B5FD]">
+            {activePair.scenarioLabel}
+          </p>
+          <p className="hidden lg:block text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed pt-1">
+            Arraste o controle na imagem para comparar fidelidade de traços, olhar, sorriso e textura natural de pele entre a selfie original e o resultado.
+          </p>
+        </div>
+
+        <div className="pt-3 sm:pt-4 border-t border-slate-200 dark:border-white/10 flex items-center justify-between gap-3">
+          <span className="font-mono-num text-xs text-slate-600 dark:text-[#A1A1AA]">
+            Modelo {activeIndex + 1} de {BEFORE_AFTER_PAIRS.length}
+          </span>
+          <button
+            type="button"
+            data-testid="before-after-switch-btn"
+            onClick={handleCycleNext}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-violet-600/45 bg-violet-50 text-xs font-semibold text-violet-950 hover:bg-violet-100 dark:border-[#8B5CF6]/55 dark:bg-[#7C3AED]/20 dark:text-white dark:hover:bg-[#7C3AED]/30 transition-colors shrink-0"
+          >
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Mudar modelo</span>
+          </button>
+        </div>
       </div>
     </article>
-  );
-}
-
-export function BeforeAfterShowcase() {
-  return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-      {BEFORE_AFTER_PAIRS.map((pair) => (
-        <ComparisonCard
-          key={pair.id}
-          title={pair.title}
-          scenarioLabel={pair.scenarioLabel}
-          beforeImage={pair.beforeImage}
-          afterImage={pair.afterImage}
-        />
-      ))}
-    </div>
   );
 }

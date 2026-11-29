@@ -714,7 +714,7 @@ export function PlansPage() {
                 detail: `${activeScenarioCount} cenários ou criação livre`,
               },
               {
-                label: 'Gerar foto com Nano Banana Pro',
+                label: 'Gerar foto em PromptFace Ultra HD',
                 cost: `${CREDIT_COSTS.generate_pro} créditos`,
                 detail: 'Máxima qualidade de rosto e detalhes',
               },

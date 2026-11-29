@@ -7,7 +7,6 @@ import {
   Mail,
   ScanFace,
   ShieldCheck,
-  Sparkles,
   User,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -480,7 +479,7 @@ export function LoginPage() {
                         <span>
                           {submitting ? 'Criando conta...' : 'Criar conta e ganhar 10 créditos'}
                         </span>
-                        {!submitting && <Sparkles className="w-4 h-4" aria-hidden="true" />}
+                        {!submitting && <ArrowRight className="w-4 h-4" aria-hidden="true" />}
                       </motion.button>
                     </form>
                   )}

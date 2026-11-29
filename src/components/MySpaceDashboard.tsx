@@ -488,8 +488,8 @@ export function MySpaceDashboard({
               {isFreeTrial
                 ? 'Você está no teste grátis. Assine um plano e gere fotos todos os meses, sem ficar sem créditos.'
                 : isPremium
-                  ? `O Nano Banana Pro já está liberado para você nas opções de modelo — custa 20 créditos por foto. Você tem ${creditsOverview.remainingCredits} créditos neste mês.`
-                  : 'Faça upgrade para gerar mais fotos por mês. O Nano Banana Pro já está liberado para você — custa 20 créditos por foto.'}
+                  ? `O modo PromptFace Ultra HD já está liberado para você nas opções de qualidade — custa 20 créditos por foto. Você tem ${creditsOverview.remainingCredits} créditos neste mês.`
+                  : 'Faça upgrade para gerar mais fotos por mês. O modo PromptFace Ultra HD já está liberado para você — custa 20 créditos por foto.'}
             </p>
           </div>
         </div>

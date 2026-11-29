@@ -15,7 +15,6 @@ import {
   MoveHorizontal,
   PenLine,
   SlidersHorizontal,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -611,7 +610,7 @@ export function StudioPage() {
           </p>
           {falQuota?.active && (
             <p className="mt-1 text-xs" data-testid="studio-fal-quota">
-              Proteção gratuita fal.ai:{' '}
+              Cota de proteção beta:{' '}
               <strong
                 className={
                   falQuota.exhausted
@@ -638,7 +637,7 @@ export function StudioPage() {
                 className="aspect-[3/4] skeleton-violet border border-violet-500/45 flex flex-col items-center justify-center p-8 text-center space-y-5"
               >
                 <div className="w-14 h-14 rounded-2xl bg-white/90 dark:bg-[#08080C]/70 border border-violet-500/50 flex items-center justify-center shadow-lg shadow-[#7C3AED]/20">
-                  <Sparkles
+                  <SlidersHorizontal
                     className="w-6 h-6 text-violet-700 dark:text-[#8B5CF6] animate-pulse"
                     aria-hidden="true"
                   />
@@ -947,7 +946,7 @@ export function StudioPage() {
                     role="alert"
                     className="rounded-xl bg-amber-50 border border-amber-600/45 text-amber-950 dark:bg-amber-950/35 dark:border-amber-500/40 px-4 py-3 text-xs dark:text-amber-200"
                   >
-                    Limite de proteção atingido: as {falQuota?.limit ?? 12} imagens gratuitas da fal.ai já foram usadas para evitar qualquer cobrança.
+                    Limite de proteção atingido: as {falQuota?.limit ?? 12} gerações gratuitas de proteção do beta já foram usadas para evitar cobranças.
                   </div>
                 )}
 
@@ -1156,7 +1155,7 @@ export function StudioPage() {
                       onClick={handleRequestUpscale2k}
                       className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-45"
                     >
-                      <Sparkles className="w-4 h-4" aria-hidden="true" />
+                      <Maximize2 className="w-4 h-4" aria-hidden="true" />
                       <span>Aplicar Super Nitidez 2K ({CREDIT_COSTS.studio_edit} créditos)</span>
                     </button>
                   ) : (

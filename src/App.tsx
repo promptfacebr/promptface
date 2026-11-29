@@ -8,6 +8,7 @@ import { Footer } from './components/Footer';
 import { Toaster } from './components/Toaster';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AdminMaintenanceBanner, MaintenanceView } from './components/MaintenanceView';
+import { NeonBackdrop } from './components/NeonBackdrop';
 import { HomePage } from './pages/HomePage';
 import { normalizeInviteCode } from './shared/invites';
 
@@ -152,6 +153,7 @@ function AppShell() {
     <div className="relative min-h-screen flex flex-col bg-slate-50 text-slate-950 dark:bg-[#08080C] dark:text-white overflow-x-hidden transition-colors duration-200">
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 pf-ambient-bg" />
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 pf-ambient-grid" />
+      <NeonBackdrop />
       <div className="relative z-10 flex flex-col min-h-screen">
         {showMaintenancePage ? (
           <>
