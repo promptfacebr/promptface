@@ -208,6 +208,24 @@ export interface PriorityWaitlistResult {
   status: string;
   goal: string | null;
   whatsapp: string | null;
+  /** Token do painel pessoal — só vem na criação (ou na reentrada de expirado). */
+  accessToken: string | null;
+}
+
+export interface WaitlistPanelData {
+  email: string;
+  feature: string;
+  referralCode: string;
+  referralsCount: number;
+  queuePosition: number | null;
+  queueTotal: number | null;
+  status: string;
+  goal: string | null;
+  whatsapp: string | null;
+  priorityScore: number;
+  invitedAt: string | null;
+  inviteExpiresAt: string | null;
+  createdAt: string;
 }
 
 export interface ReleasedWaitlistInvite {
@@ -1220,6 +1238,37 @@ function priorityWaitlistFromRow(row: Row): PriorityWaitlistResult {
     status: asString(row.status, 'waiting'),
     goal: asString(row.goal) || null,
     whatsapp: asString(row.whatsapp) || null,
+    accessToken: asString(row.access_token) || null,
+  };
+}
+
+/**
+ * Ler o painel pessoal da fila pelo token (migração 18): a RPC
+ * get_waitlist_panel valida o hash do token e devolve os dados da
+ * linha. Token inválido devolve null (o painel mostra "link inválido").
+ */
+export async function getWaitlistPanel(token: string): Promise<WaitlistPanelData | null> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('get_waitlist_panel', {
+    p_token: token,
+  });
+  if (error) throw toError(error, 'Não foi possível abrir seu painel.');
+  if (!data) return null;
+  const row = data as Row;
+  return {
+    email: asString(row.email),
+    feature: asString(row.feature, 'generation'),
+    referralCode: asString(row.referral_code),
+    referralsCount: asNumber(row.referrals_count),
+    queuePosition: row.queue_position == null ? null : asNumber(row.queue_position),
+    queueTotal: row.queue_total == null ? null : asNumber(row.queue_total),
+    status: asString(row.status, 'waiting'),
+    goal: asString(row.goal) || null,
+    whatsapp: asString(row.whatsapp) || null,
+    priorityScore: asNumber(row.priority_score),
+    invitedAt: asString(row.invited_at) || null,
+    inviteExpiresAt: asString(row.invite_expires_at) || null,
+    createdAt: asString(row.created_at),
   };
 }
 

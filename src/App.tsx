@@ -27,11 +27,19 @@ import { normalizeInviteCode } from './shared/invites';
  * desliga no lançamento, `/login` volta a funcionar sozinho e a rota
  * secreta continua valendo como atalho. Se o número vazar, basta
  * trocar esta constante.
+ *
+ * Painel pessoal da fila (`/minha-fila/<token>`, migração 18): também é
+ * público no pré-lançamento — o token de 32 caracteres é a credencial;
+ * sem ele, o painel não devolve nada. É por ele que o convidado cria a
+ * conta quando a vaga abre.
  */
 const ADMIN_ACCESS_PATH = '/256987456';
 
 const WaitlistLeadPage = lazy(() =>
   import('./pages/WaitlistLeadPage').then((m) => ({ default: m.WaitlistLeadPage }))
+);
+const WaitlistPanelPage = lazy(() =>
+  import('./pages/WaitlistPanelPage').then((m) => ({ default: m.WaitlistPanelPage }))
 );
 const ScenariosPage = lazy(() =>
   import('./pages/ScenariosPage').then((m) => ({ default: m.ScenariosPage }))
@@ -135,6 +143,7 @@ function AppShell() {
     location.pathname === '/' ||
     location.pathname === '/lista-de-espera' ||
     location.pathname === ADMIN_ACCESS_PATH ||
+    location.pathname.startsWith('/minha-fila/') ||
     location.pathname.startsWith('/convite/');
   const waitingPrelaunchAuthGate =
     !showMaintenancePage &&
@@ -193,6 +202,7 @@ function AppShell() {
                 <Routes>
                   <Route path="/" element={<HomePage />} />
                   <Route path="/lista-de-espera" element={<WaitlistLeadPage />} />
+                  <Route path="/minha-fila/:token" element={<WaitlistPanelPage />} />
                   <Route path={ADMIN_ACCESS_PATH} element={<LoginPage />} />
                   <Route path="/cenarios" element={<ScenariosPage />} />
                   <Route path="/planos" element={<PlansPage />} />

@@ -13,6 +13,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { joinPriorityWaitlist, updateWaitlistPreferences } from '../lib/db';
 import { ButtonSpinner } from './ButtonSpinner';
+import { buildWaitlistPanelLink } from '../shared/waitlistPanel';
 import {
   WAITLIST_ATTRIBUTION_KEY,
   WAITLIST_GOAL_OPTIONS,
@@ -33,6 +34,8 @@ interface StoredWaitlistState {
   email: string;
   source: 'payments' | 'generation';
   referralCode: string;
+  /** Token do painel pessoal (só vem na criação; sem ele, não há link). */
+  panelToken?: string;
   status?: string;
   goal?: WaitlistGoalId;
   whatsapp?: string;
@@ -66,6 +69,7 @@ function readStoredWaitlist(): StoredWaitlistState | null {
       email: parsed.email,
       source: parsed.source === 'generation' ? 'generation' : 'payments',
       referralCode: parsed.referralCode,
+      panelToken: typeof parsed.panelToken === 'string' ? parsed.panelToken : undefined,
       goal: parsed.goal,
       whatsapp: parsed.whatsapp,
       referralsCount: typeof parsed.referralsCount === 'number' ? parsed.referralsCount : 0,
@@ -145,6 +149,7 @@ export function PriorityWaitlistCard({
   const [savingPreferences, setSavingPreferences] = useState(false);
   const [preferencesFeedback, setPreferencesFeedback] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedPanelLink, setCopiedPanelLink] = useState(false);
   const [attribution, setAttribution] = useState<WaitlistAttribution>({});
 
   useEffect(() => {
@@ -169,6 +174,7 @@ export function PriorityWaitlistCard({
         const refreshed: StoredWaitlistState = {
           ...storedState,
           referralCode: result.referralCode,
+          panelToken: result.accessToken ?? storedState.panelToken,
           referralsCount: result.referralsCount,
           queuePosition: result.queuePosition ?? storedState.queuePosition,
           status: result.status,
@@ -234,6 +240,7 @@ export function PriorityWaitlistCard({
         email: result.email,
         source,
         referralCode: result.referralCode,
+        panelToken: result.accessToken ?? undefined,
         goal: (result.goal as WaitlistGoalId | null) ?? undefined,
         whatsapp: result.whatsapp ?? undefined,
         referralsCount: result.referralsCount,
@@ -297,6 +304,9 @@ export function PriorityWaitlistCard({
   const referralLink = storedState
     ? buildWaitlistReferralLink(origin, storedState.referralCode)
     : '';
+  const panelLink = storedState?.panelToken
+    ? buildWaitlistPanelLink(origin, storedState.panelToken)
+    : '';
   const rewardTiers = getWaitlistRewardTiers(storedState?.referralsCount ?? 0);
 
   const handleCopyReferralLink = async () => {
@@ -305,6 +315,17 @@ export function PriorityWaitlistCard({
       await navigator.clipboard.writeText(referralLink);
       setCopiedLink(true);
       window.setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      // Ignora caso clipboard não esteja disponível.
+    }
+  };
+
+  const handleCopyPanelLink = async () => {
+    if (!panelLink) return;
+    try {
+      await navigator.clipboard.writeText(panelLink);
+      setCopiedPanelLink(true);
+      window.setTimeout(() => setCopiedPanelLink(false), 2500);
     } catch {
       // Ignora caso clipboard não esteja disponível.
     }
@@ -355,6 +376,54 @@ export function PriorityWaitlistCard({
           </div>
 
         </div>
+
+        {panelLink && (
+          <div className="rounded-xl border border-violet-600/45 bg-violet-50/70 dark:border-[#7C3AED]/45 dark:bg-[#7C3AED]/10 p-4 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-violet-950 dark:text-white">
+                Seu painel pessoal
+              </span>
+              <Link
+                to={`/minha-fila/${storedState.panelToken}`}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 dark:text-[#A855F7] hover:underline"
+              >
+                <span>Abrir meu painel</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+            <p className="text-xs text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
+              Guarde este link: é a sua entrada. Quando sua vaga abrir, é por ele que
+              você cria a conta. Não compartilhe este endereço — o de convite é o de baixo.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                readOnly
+                value={panelLink}
+                onFocus={(e) => e.currentTarget.select()}
+                aria-label="Link do seu painel pessoal"
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-800 dark:bg-[#08080C] dark:border-white/15 dark:text-[#E4E4E7]"
+              />
+              <button
+                type="button"
+                onClick={() => void handleCopyPanelLink()}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-violet-700 text-xs font-semibold text-violet-950 hover:bg-violet-100 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 whitespace-nowrap transition-colors"
+              >
+                {copiedPanelLink ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                    <span>Copiado</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Copiar meu link</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className={`grid grid-cols-1 ${isHero ? 'gap-4' : 'lg:grid-cols-12 gap-6'}`}>
           {/* Viral Referral + Reward Ladder */}
@@ -548,6 +617,16 @@ export function PriorityWaitlistCard({
                 >
                   <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Preparar Perfil Visual</span>
+                </Link>
+              ) : (storedState.status === 'invited' ||
+                storedState.status === 'activated') &&
+                storedState.panelToken ? (
+                <Link
+                  to={`/minha-fila/${storedState.panelToken}`}
+                  className="inline-flex items-center gap-1 font-semibold text-violet-700 dark:text-[#A855F7] hover:underline"
+                >
+                  <span>Abrir meu painel — criar conta</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </Link>
               ) : storedState.status === 'invited' ||
                 storedState.status === 'activated' ||
