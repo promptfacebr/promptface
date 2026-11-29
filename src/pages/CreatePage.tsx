@@ -786,8 +786,10 @@ export function CreatePage() {
             </p>
           </div>
         </div>
-      ) : betaWaitlistMode ? (
+      ) : betaWaitlistMode && !user ? (
         // Activates cleanly when generation service is unconfigured or awaiting paid activation (no technical error leaked)
+        // O card da fila é só para quem ainda não tem conta: logado, a pessoa
+        // volta para o formulário com o aviso de "em breve" no botão de gerar.
         <PriorityWaitlistCard
           idPrefix="create-waitlist"
           source="generation"

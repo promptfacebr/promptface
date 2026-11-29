@@ -78,6 +78,19 @@ export function referralProgress(referralsCount: number): ReferralProgress {
   };
 }
 
+/**
+ * Bônus da fila pago na ativação da conta (espelha a regra do
+ * `activate_waitlist_signup` no banco: 3+ amigos → +10 créditos, 5+ → +20,
+ * pago uma única vez). Serve só para exibir o que já foi resgatado — o
+ * pagamento em si acontece no servidor, nunca aqui.
+ */
+export function waitlistActivationBonus(referralsCount: number): number {
+  const safe = Math.max(0, Math.floor(referralsCount || 0));
+  if (safe >= 5) return 20;
+  if (safe >= 3) return 10;
+  return 0;
+}
+
 /** Texto do tempo restante da vaga (48h a partir de invited_at). */
 export function inviteTimeLeftLabel(inviteExpiresAt: string | null | undefined): string | null {
   if (!inviteExpiresAt) return null;

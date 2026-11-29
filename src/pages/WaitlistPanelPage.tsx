@@ -49,6 +49,7 @@ import {
   maskPanelLink,
   maskWhatsApp,
   referralProgress,
+  waitlistActivationBonus,
   waitlistPanelStatusLabel,
 } from '../shared/waitlistPanel';
 
@@ -135,6 +136,7 @@ export function WaitlistPanelPage() {
     () => getWaitlistRewardTiers(data?.referralsCount ?? 0),
     [data?.referralsCount]
   );
+  const activationBonus = waitlistActivationBonus(data?.referralsCount ?? 0);
   const timeLeft = data?.status === 'invited' ? inviteTimeLeftLabel(data.inviteExpiresAt) : null;
   const ahead = data?.queuePosition ? data.queuePosition - 1 : 0;
   const queueFraction =
@@ -390,12 +392,13 @@ export function WaitlistPanelPage() {
               </motion.section>
             )}
 
-            {/* Indicações: anel + escada + link */}
+            {/* Indicações: anel + escada + link. Quando a conta já está ativa,
+                a fila acabou: vira "Metas conquistadas", sem o link da fila. */}
             <motion.section
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.45, delay: 0.1, ease: EASE }}
-              aria-label="Suas indicações"
+              aria-label={data.status === 'activated' ? 'Suas metas conquistadas' : 'Suas indicações'}
               className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 sm:p-6 space-y-5"
             >
               <div className="flex items-center gap-4">
@@ -433,15 +436,23 @@ export function WaitlistPanelPage() {
                 </div>
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2">
-                    <Users className="h-4 w-4 text-violet-700 dark:text-[#A855F7] shrink-0" aria-hidden="true" />
+                    {data.status === 'activated' ? (
+                      <Trophy className="h-4 w-4 text-violet-700 dark:text-[#A855F7] shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Users className="h-4 w-4 text-violet-700 dark:text-[#A855F7] shrink-0" aria-hidden="true" />
+                    )}
                     <h2 className="font-display text-base font-bold text-slate-950 dark:text-white">
-                      Fura-fila e recompensas
+                      {data.status === 'activated' ? 'Metas conquistadas' : 'Fura-fila e recompensas'}
                     </h2>
                   </div>
                   <p className="text-sm text-slate-700 dark:text-[#A1A1AA] leading-snug">
-                    {progress.nextTierAt === null
-                      ? 'Você atingiu todas as recompensas — máximo de bônus garantido!'
-                      : `Falta${progress.missingForNext === 1 ? '' : 'm'} ${progress.missingForNext} amigo${progress.missingForNext === 1 ? '' : 's'} para a próxima recompensa.`}
+                    {data.status === 'activated'
+                      ? data.referralsCount === 0
+                        ? 'Você entrou direto na fila, sem indicar amigos.'
+                        : `Você trouxe ${data.referralsCount} amigo${data.referralsCount === 1 ? '' : 's'} para a fila — veja o que você conquistou.`
+                      : progress.nextTierAt === null
+                        ? 'Você atingiu todas as recompensas — máximo de bônus garantido!'
+                        : `Falta${progress.missingForNext === 1 ? '' : 'm'} ${progress.missingForNext} amigo${progress.missingForNext === 1 ? '' : 's'} para a próxima recompensa.`}
                   </p>
                 </div>
               </div>
@@ -463,10 +474,40 @@ export function WaitlistPanelPage() {
                       )}
                     </div>
                     <p className="text-xs text-slate-700 dark:text-[#A1A1AA] leading-snug">{tier.reward}</p>
+                    {data.status === 'activated' && (
+                      <p
+                        className={`text-[11px] font-semibold ${
+                          tier.unlocked
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-slate-500 dark:text-[#71717A]'
+                        }`}
+                      >
+                        {tier.unlocked ? 'Resgatado na ativação' : 'Não atingida'}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>
 
+              {data.status === 'activated' && (
+                <div className="space-y-2 rounded-xl border border-violet-600/30 bg-violet-50/60 dark:border-[#7C3AED]/30 dark:bg-[#7C3AED]/10 p-3">
+                  <p className="text-sm font-medium text-slate-950 dark:text-white">
+                    {activationBonus > 0
+                      ? `Bônus da fila resgatado na ativação: +${activationBonus} créditos.`
+                      : 'Nenhum bônus da fila para resgatar — seus 10 créditos de boas-vindas já estão na conta.'}
+                  </p>
+                  <p className="text-xs text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
+                    Agora suas indicações valem pelo convite da sua conta:{' '}
+                    <Link
+                      to="/convites"
+                      className="font-semibold text-violet-700 underline underline-offset-2 dark:text-[#A855F7]"
+                    >
+                      Indique e ganhe
+                    </Link>
+                  </p>
+                </div>
+              )}
+              {data.status !== 'activated' && (
               <div className="space-y-2">
                 <label
                   htmlFor="panel-referral-link"
@@ -517,6 +558,7 @@ export function WaitlistPanelPage() {
                   </div>
                 </div>
               </div>
+              )}
             </motion.section>
 
             {/* Linha do tempo */}
@@ -579,7 +621,9 @@ export function WaitlistPanelPage() {
               <PanelLogin email={data.email} onDone={() => void navigate('/')} />
             )}
 
-            {/* Link pessoal */}
+            {/* Link pessoal — some quando a conta já está ativa: o painel já
+                é a página, e o link não serve mais para entrar. */}
+            {data.status !== 'activated' && (
             <motion.section
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
@@ -640,6 +684,7 @@ export function WaitlistPanelPage() {
                 </button>
               </div>
             </motion.section>
+            )}
           </>
         )}
       </div>

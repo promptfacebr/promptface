@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BarChart3, ChevronDown, Coins } from 'lucide-react';
 import { InviteCard } from './InviteCard';
+import { WaitlistAchievementsCard } from './WaitlistAchievementsCard';
 import {
   Bar,
   BarChart,
@@ -524,6 +525,8 @@ export function MySpaceDashboard({
 
       {/* Indique e ganhe */}
       <InviteCard />
+      {/* Conquistas da fila — só aparece para quem veio da fila e ativou. */}
+      <WaitlistAchievementsCard />
         </div>
       )}
     </section>

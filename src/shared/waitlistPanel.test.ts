@@ -6,6 +6,7 @@ import {
   maskPanelLink,
   maskWhatsApp,
   referralProgress,
+  waitlistActivationBonus,
   waitlistPanelStatusLabel,
 } from './waitlistPanel';
 
@@ -52,6 +53,16 @@ test('referralProgress: 0, parcial e completo', () => {
   assert.deepEqual(referralProgress(4), { percent: 80, nextTierAt: 5, missingForNext: 1 });
   assert.deepEqual(referralProgress(5), { percent: 100, nextTierAt: null, missingForNext: 0 });
   assert.deepEqual(referralProgress(9), { percent: 100, nextTierAt: null, missingForNext: 0 });
+});
+
+test('waitlistActivationBonus: 0, +10 e +20 conforme as indicações', () => {
+  assert.equal(waitlistActivationBonus(0), 0);
+  assert.equal(waitlistActivationBonus(2), 0);
+  assert.equal(waitlistActivationBonus(3), 10);
+  assert.equal(waitlistActivationBonus(4), 10);
+  assert.equal(waitlistActivationBonus(5), 20);
+  assert.equal(waitlistActivationBonus(9), 20);
+  assert.equal(waitlistActivationBonus(-1), 0);
 });
 
 test('inviteTimeLeftLabel: sem data, expirado e horas', () => {

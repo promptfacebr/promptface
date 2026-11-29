@@ -794,8 +794,9 @@ export function PlansPage() {
           </div>
         </section>
 
-        {/* Lista de espera quando pagamentos recorrentes ainda não estão ativos */}
-        {!config.stripeConfigured && (
+        {/* Lista de espera quando pagamentos recorrentes ainda não estão ativos.
+            Só para quem ainda não tem conta. */}
+        {!user && !config.stripeConfigured && (
           <section
             ref={waitlistSectionRef}
             aria-labelledby="lista-espera-pagamentos"

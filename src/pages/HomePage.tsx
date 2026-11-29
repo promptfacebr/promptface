@@ -446,7 +446,9 @@ export function HomePage() {
           })}
         </div>
 
-        {!config.stripeConfigured && (
+        {/* A fila só aparece para quem ainda não tem conta: quem já entrou
+            não precisa mais dela — o card sumia da home depois do login. */}
+        {!user && !config.stripeConfigured && (
           <PriorityWaitlistCard
             idPrefix="home-waitlist"
             source="payments"
