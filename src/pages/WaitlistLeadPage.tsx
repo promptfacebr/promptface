@@ -8,9 +8,10 @@ import {
   Moon,
   ShieldCheck,
   Sun,
+  Zap,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { HERO_SHOWCASE_POOL, LOGO_P_LINE_URL } from '../shared/catalog';
+import { HERO_SHOWCASE_POOL } from '../shared/catalog';
 import { useRotatingHeroImage } from '../shared/heroRotation';
 import { useCatalog } from '../shared/useCatalog';
 import { saveInviteCode } from '../shared/invites';
@@ -121,12 +122,7 @@ export function WaitlistLeadPage() {
               className="lg:col-span-6 lg:row-start-1 space-y-6"
             >
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-violet-600/35 bg-violet-50 text-violet-900 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/15 dark:text-[#C4B5FD] text-xs font-semibold uppercase tracking-wider">
-                <img
-                  src={LOGO_P_LINE_URL}
-                  alt=""
-                  aria-hidden="true"
-                  className="w-3.5 h-3.5 shrink-0 object-contain"
-                />
+                <Zap className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Acesso antecipado · Liberação por ondas</span>
               </div>
 
