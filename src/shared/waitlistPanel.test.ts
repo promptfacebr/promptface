@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildWaitlistPanelLink,
   inviteTimeLeftLabel,
+  maskPanelLink,
   maskWhatsApp,
   referralProgress,
   waitlistPanelStatusLabel,
@@ -17,6 +18,15 @@ test('buildWaitlistPanelLink monta /minha-fila/<token> sem barra dupla', () => {
     buildWaitlistPanelLink('https://www.promptface.com.br', 'x'),
     'https://www.promptface.com.br/minha-fila/x'
   );
+});
+
+test('maskPanelLink esconde o token e mantém a origem', () => {
+  assert.equal(
+    maskPanelLink('https://www.promptface.com.br/minha-fila/abc123TOKEN'),
+    'https://www.promptface.com.br/minha-fila/••••••••••••••••'
+  );
+  assert.equal(maskPanelLink('https://outro.com/qualquer'), '••••••••••••••••');
+  assert.equal(maskPanelLink(''), '');
 });
 
 test('waitlistPanelStatusLabel cobre os 4 status', () => {
