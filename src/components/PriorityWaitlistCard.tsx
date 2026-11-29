@@ -587,7 +587,7 @@ export function PriorityWaitlistCard({
         <div className={`${isHero ? '' : 'max-w-xl'} space-y-1.5`}>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
-              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+              <Gift size={17} strokeWidth={1.8} className="shrink-0 text-[#C084FC]" aria-hidden="true" />
               {resolvedBadge}
             </span>
             {attribution.referredByCode && (
