@@ -16,15 +16,19 @@ import { normalizeInviteCode } from './shared/invites';
  * Pré-lançamento (beta fechado, como Superhuman/Arc/Linear): quando a
  * chave 'waitlist_leadpage' está ligada em settings
  * (useAuth().config.waitlistLeadpageEnabled), visitantes deslogados só
- * veem a Leadpage (`/`), `/lista-de-espera` e `/login` (a porta). Todas
- * as outras rotas redirecionam para `/`. Quem está logado vê o site
- * completo — e só existe conta de quem foi liberado na fila, porque o
- * cadastro é travado no banco (migração 16). Não há prévia pública:
- * nem `?preview=site` nem atalho abrem o site sem login; o admin vê o
- * site completo entrando com a própria conta. O admin liga/desliga a
- * trava na aba Lista de espera, sem mexer no código (desligar abre o
- * site para todo mundo no lançamento).
+ * veem a Leadpage (`/`) e `/lista-de-espera`. Todas as outras rotas
+ * redirecionam para `/` — inclusive `/login`, que NÃO funciona no
+ * pré-lançamento. A única porta de login é a rota secreta
+ * ADMIN_ACCESS_PATH (só quem tem o número abre a tela de login). O
+ * número NÃO é senha: ele só esconde a porta de quem não conhece o
+ * endereço — a proteção real continua sendo a conta (só existe conta
+ * de quem foi liberado na fila, porque o cadastro é travado no banco,
+ * migração 16). Quem está logado vê o site completo. Quando a chave
+ * desliga no lançamento, `/login` volta a funcionar sozinho e a rota
+ * secreta continua valendo como atalho. Se o número vazar, basta
+ * trocar esta constante.
  */
+const ADMIN_ACCESS_PATH = '/256987456';
 
 const WaitlistLeadPage = lazy(() =>
   import('./pages/WaitlistLeadPage').then((m) => ({ default: m.WaitlistLeadPage }))
@@ -93,18 +97,6 @@ function InviteRedirect() {
   );
 }
 
-/**
- * Acesso direto do admin no pré-lançamento: visitar
- * /acesso-juniorhaddad leva ao /login. Não concede acesso por si só —
- * o login com a conta admin continua obrigatório; é só um atalho sem
- * botão público na Leadpage. (Antes ele também ligava a prévia do site
- * completo sem login; isso era um furo e foi removido — depois de
- * logar, o admin vê o site completo normalmente.)
- */
-function AdminAccessRedirect() {
-  return <Navigate to="/login" replace />;
-}
-
 function AppShell() {
   const { user, loading, config, refreshConfig } = useAuth();
   const location = useLocation();
@@ -113,7 +105,10 @@ function AppShell() {
   const waitlistLeadpageEnabled = config.waitlistLeadpageEnabled;
   const isAdmin = user?.role === 'admin';
   const showMaintenancePage =
-    !loading && maintenanceActive && !isAdmin && location.pathname !== '/login';
+    !loading &&
+    maintenanceActive &&
+    !isAdmin &&
+    location.pathname !== ADMIN_ACCESS_PATH;
 
   const isDedicatedWaitlistRoute = location.pathname === '/lista-de-espera';
   const showWaitlistLeadPage =
@@ -128,16 +123,25 @@ function AppShell() {
     loading;
 
   // Trava do beta fechado: no pré-lançamento, visitante deslogado só
-  // alcança a Leadpage, a rota dedicada da fila e a porta de login
-  // (/convite/:code e /acesso-juniorhaddad só redirecionam para /login).
+  // alcança a Leadpage, a rota dedicada da fila e a porta secreta de
+  // login (ADMIN_ACCESS_PATH). `/login` NÃO é público: quem tenta cai
+  // na fila. `/convite/:code` continua levando a `/login` (que no
+  // pré-lançamento volta para `/` — o convite sozinho não abre
+  // cadastro; a fila é a única porta até o link pessoal existir).
   // Qualquer outra rota volta para `/`. Logado vê tudo normalmente.
-  // Enquanto `loading`, não redireciona (ainda não se sabe se há usuário).
+  // Enquanto `loading`, não redireciona (ainda não se sabe se há
+  // usuário) — mostra o carregamento em vez da tela de login.
   const isPrelaunchPublicRoute =
     location.pathname === '/' ||
     location.pathname === '/lista-de-espera' ||
-    location.pathname === '/login' ||
-    location.pathname === '/acesso-juniorhaddad' ||
+    location.pathname === ADMIN_ACCESS_PATH ||
     location.pathname.startsWith('/convite/');
+  const waitingPrelaunchAuthGate =
+    !showMaintenancePage &&
+    waitlistLeadpageEnabled &&
+    loading &&
+    !isPrelaunchPublicRoute &&
+    location.pathname !== '/';
   const prelaunchGateActive =
     !showMaintenancePage &&
     waitlistLeadpageEnabled &&
@@ -172,7 +176,7 @@ function AppShell() {
               <WaitlistLeadPage />
             </Suspense>
           </>
-        ) : waitingHomeAuthGate ? (
+        ) : waitingHomeAuthGate || waitingPrelaunchAuthGate ? (
           <>
             <Toaster />
             <main className="flex-1 flex items-center justify-center">
@@ -189,7 +193,7 @@ function AppShell() {
                 <Routes>
                   <Route path="/" element={<HomePage />} />
                   <Route path="/lista-de-espera" element={<WaitlistLeadPage />} />
-                  <Route path="/acesso-juniorhaddad" element={<AdminAccessRedirect />} />
+                  <Route path={ADMIN_ACCESS_PATH} element={<LoginPage />} />
                   <Route path="/cenarios" element={<ScenariosPage />} />
                   <Route path="/planos" element={<PlansPage />} />
                   <Route path="/convites" element={<InvitePage />} />
