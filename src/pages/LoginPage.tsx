@@ -11,6 +11,7 @@ import {
   User,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { checkSignupAllowed } from '../lib/db';
 import { HERO_SHOWCASE_IMAGES, INITIAL_PLANS } from '../shared/catalog';
 import { normalizeInviteCode } from '../shared/invites';
 import {
@@ -33,8 +34,16 @@ export function LoginPage() {
   const initialMode: AuthMode =
     searchParams.get('modo') === 'cadastro' || inviteCode ? 'register' : 'login';
 
-  const { user, signIn, signUp, resetPassword, updatePassword, resendConfirmation, recoveryMode } =
-    useAuth();
+  const {
+    user,
+    signIn,
+    signUp,
+    resetPassword,
+    updatePassword,
+    resendConfirmation,
+    recoveryMode,
+    config,
+  } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo =
@@ -115,6 +124,20 @@ export function LoginPage() {
     setInfoMsg(null);
     setSubmitting(true);
     try {
+      // Trava do pré-lançamento: só e-mails liberados na fila criam conta.
+      // Se a pré-checagem falhar, o cadastro segue e a trava do banco decide.
+      try {
+        const allowed = await checkSignupAllowed(email);
+        if (!allowed.allowed) {
+          setErrorMsg(
+            allowed.reason ??
+              'O cadastro está liberado só para quem foi convidado na lista de espera.'
+          );
+          return;
+        }
+      } catch {
+        // Segue para o cadastro; a trava do banco é o backstop.
+      }
       const { error, confirmationSent } = await signUp(
         name,
         email,
@@ -378,6 +401,13 @@ export function LoginPage() {
 
                   {mode === 'register' && (
                     <form onSubmit={handleRegister} className="space-y-4">
+                      {config.signupWaitlistOnly && (
+                        <p className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 dark:text-amber-200 dark:bg-amber-500/10 dark:border-amber-500/30">
+                          O cadastro está liberado só para quem foi convidado na lista de
+                          espera. Se você ainda não foi liberado, entre na fila e aguarde
+                          sua vaga.
+                        </p>
+                      )}
                       <div className="space-y-1.5">
                         <label htmlFor="reg-name" className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]">
                           Nome completo

@@ -12,11 +12,12 @@ import { HomePage } from './pages/HomePage';
 import { normalizeInviteCode } from './shared/invites';
 
 /**
- * Chave de pré-lançamento: quando true, visitantes deslogados que acessam
- * a raiz `/` veem a Leadpage de Lista de Espera sem apagar a `HomePage`
- * completa (que continua visível para usuários logados ou via `?preview=site`).
+ * Pré-lançamento: quando a chave 'waitlist_leadpage' está ligada em
+ * settings (useAuth().config.waitlistLeadpageEnabled), visitantes
+ * deslogados que acessam a raiz `/` veem a Leadpage de Lista de Espera
+ * sem apagar a `HomePage` completa (visível p/ logados ou `?preview=site`).
+ * O admin liga/desliga na aba Lista de espera, sem mexer no código.
  */
-const WAITLIST_LEADPAGE_MODE = true;
 const SITE_PREVIEW_STORAGE_KEY = 'pf_preview_full_site';
 
 const WaitlistLeadPage = lazy(() =>
@@ -115,6 +116,7 @@ function AppShell() {
   }, [location.search]);
 
   const maintenanceActive = Boolean(config.maintenance?.enabled);
+  const waitlistLeadpageEnabled = config.waitlistLeadpageEnabled;
   const isAdmin = user?.role === 'admin';
   const showMaintenancePage =
     !loading && maintenanceActive && !isAdmin && location.pathname !== '/login';
@@ -123,7 +125,7 @@ function AppShell() {
   const showWaitlistLeadPage =
     !showMaintenancePage &&
     (isDedicatedWaitlistRoute ||
-      (WAITLIST_LEADPAGE_MODE &&
+      (waitlistLeadpageEnabled &&
         location.pathname === '/' &&
         !loading &&
         !user &&
@@ -131,7 +133,7 @@ function AppShell() {
 
   const waitingHomeAuthGate =
     !showMaintenancePage &&
-    WAITLIST_LEADPAGE_MODE &&
+    waitlistLeadpageEnabled &&
     location.pathname === '/' &&
     loading &&
     !previewSite;

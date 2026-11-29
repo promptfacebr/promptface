@@ -1248,6 +1248,34 @@ export async function joinPriorityWaitlist(
   return priorityWaitlistFromRow(data as Row);
 }
 
+export interface SignupAllowedResult {
+  allowed: boolean;
+  gated: boolean;
+  status: string | null;
+  queueStatus: string | null;
+  reason: string | null;
+}
+
+/**
+ * Pré-checagem pública de cadastro (migração 16): diz se este e-mail pode
+ * criar conta enquanto a trava da fila estiver ligada. Não cria nada.
+ */
+export async function checkSignupAllowed(email: string): Promise<SignupAllowedResult> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('check_signup_allowed', {
+    p_email: email,
+  });
+  if (error) throw toError(error, 'Não foi possível verificar o cadastro.');
+  const row = (data ?? {}) as Row;
+  return {
+    allowed: row.allowed === true,
+    gated: row.gated === true,
+    status: asString(row.status) || null,
+    queueStatus: asString(row.queue_status) || null,
+    reason: asString(row.reason) || null,
+  };
+}
+
 /**
  * Salvar objetivo + WhatsApp da fila (migração 14): valida o par
  * (email, referral_code) no servidor e dá +5 de prioridade na 1ª vez.
@@ -1304,6 +1332,8 @@ export interface PublicSettings {
   falQuota: FalQuotaSummary;
   /** Leadpage na raiz (/) para visitantes deslogados; ligada por padrão. */
   waitlistLeadpageEnabled: boolean;
+  /** Cadastro só para convidados da fila; ligada por padrão no pré-lançamento. */
+  signupWaitlistOnly: boolean;
 }
 
 /** Manutenção e cota Fal lidas da tabela settings (leitura pública liberada). */
@@ -1312,7 +1342,7 @@ export async function fetchPublicSettings(): Promise<PublicSettings> {
   const { data, error } = await supabase
     .from('settings')
     .select('key, value')
-    .in('key', ['maintenance', 'fal_quota', 'waitlist_leadpage']);
+    .in('key', ['maintenance', 'fal_quota', 'waitlist_leadpage', 'signup_waitlist_only']);
   if (error) {
     return {
       maintenance: DEFAULT_MAINTENANCE_CONFIG,
@@ -1321,6 +1351,7 @@ export async function fetchPublicSettings(): Promise<PublicSettings> {
         { active: false, inFlight: 0 }
       ),
       waitlistLeadpageEnabled: true,
+      signupWaitlistOnly: false,
     };
   }
   const byKey = new Map(
@@ -1329,12 +1360,16 @@ export async function fetchPublicSettings(): Promise<PublicSettings> {
   const leadpageRaw = byKey.get('waitlist_leadpage') as
     | { enabled?: unknown }
     | undefined;
+  const signupGateRaw = byKey.get('signup_waitlist_only') as
+    | { enabled?: unknown }
+    | undefined;
   return {
     maintenance: normalizeMaintenanceConfig(
       (byKey.get('maintenance') as Partial<MaintenanceConfig> | undefined) ??
         DEFAULT_MAINTENANCE_CONFIG
     ),
     waitlistLeadpageEnabled: leadpageRaw?.enabled !== false,
+    signupWaitlistOnly: signupGateRaw?.enabled === true,
     falQuota: getFalQuotaSummary(
       normalizeFalQuotaState(
         (byKey.get('fal_quota') as Partial<{ falImagesUsed: number; falFreeLimit: number }> | undefined) ?? {
@@ -2010,6 +2045,19 @@ export async function adminSetWaitlistLeadpageEnabled(enabled: boolean): Promise
     .from('settings')
     .upsert({ key: 'waitlist_leadpage', value: { enabled } }, { onConflict: 'key' });
   if (error) throw toError(error, 'Não foi possível salvar a Leadpage.');
+  return enabled;
+}
+
+/**
+ * Liga/desliga a trava de cadastro (migração 16): enquanto ligada, só
+ * e-mails liberados na fila criam conta. Chave 'signup_waitlist_only'.
+ */
+export async function adminSetSignupWaitlistOnly(enabled: boolean): Promise<boolean> {
+  const supabase = getSupabase();
+  const { error } = await supabase
+    .from('settings')
+    .upsert({ key: 'signup_waitlist_only', value: { enabled } }, { onConflict: 'key' });
+  if (error) throw toError(error, 'Não foi possível salvar a trava de cadastro.');
   return enabled;
 }
 

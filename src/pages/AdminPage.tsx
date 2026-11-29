@@ -12,6 +12,7 @@ import {
   adminDeleteScenario,
   adminReleaseWaitlistBatch,
   adminSetWaitlistLeadpageEnabled,
+  adminSetSignupWaitlistOnly,
   adminSetFalQuota,
   adminSetMaintenance,
   adminUpdateCategory,
@@ -115,10 +116,16 @@ export function AdminPage() {
   const [lastReleased, setLastReleased] = useState<ReleasedWaitlistInvite[]>([]);
   const [leadpageEnabled, setLeadpageEnabled] = useState(config.waitlistLeadpageEnabled);
   const [savingLeadpage, setSavingLeadpage] = useState(false);
+  const [signupGated, setSignupGated] = useState(config.signupWaitlistOnly);
+  const [savingSignupGate, setSavingSignupGate] = useState(false);
 
   useEffect(() => {
     setLeadpageEnabled(config.waitlistLeadpageEnabled);
   }, [config.waitlistLeadpageEnabled]);
+
+  useEffect(() => {
+    setSignupGated(config.signupWaitlistOnly);
+  }, [config.signupWaitlistOnly]);
   const [pendingDeleteTarget, setPendingDeleteTarget] = useState<
     | { type: 'scenario'; item: ScenarioItem }
     | { type: 'category'; item: CategoryItem }
@@ -442,6 +449,30 @@ export function AdminPage() {
       });
     } finally {
       setSavingLeadpage(false);
+    }
+  };
+
+  const handleToggleSignupGate = async (next: boolean) => {
+    setSignupGated(next);
+    setSavingSignupGate(true);
+    try {
+      await adminSetSignupWaitlistOnly(next);
+      await refreshConfig();
+      setFeedback(
+        next
+          ? 'Cadastro travado: só e-mails liberados na fila criam conta.'
+          : 'Cadastro aberto para todos — a trava da fila foi desligada.'
+      );
+    } catch (err) {
+      setSignupGated(!next);
+      addToast({
+        title: 'Erro ao salvar a trava de cadastro',
+        description:
+          err instanceof Error ? err.message : 'Não foi possível salvar a trava de cadastro.',
+        variant: 'error',
+      });
+    } finally {
+      setSavingSignupGate(false);
     }
   };
 
@@ -1442,6 +1473,28 @@ export function AdminPage() {
               A chave já está salva no banco; ela passa a valer quando o modo Leadpage estiver
               no código do site (ainda não chegou no GitHub).
             </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-3 shadow-sm dark:shadow-none">
+            <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+              Cadastro só para convidados
+            </h2>
+            <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+              Enquanto ligado, só e-mails liberados na fila (status convidado, dentro das
+              48h) conseguem criar conta — o resto vê o aviso no /login. Desligue no
+              lançamento oficial para abrir o cadastro para todos.
+            </p>
+            <label className="flex items-center gap-3 text-sm text-slate-950 dark:text-white cursor-pointer">
+              <input
+                type="checkbox"
+                checked={signupGated}
+                disabled={savingSignupGate}
+                onChange={(e) => void handleToggleSignupGate(e.target.checked)}
+                className="w-5 h-5 accent-[#7C3AED]"
+              />
+              <span>{signupGated ? 'Cadastro travado (só convidados)' : 'Cadastro aberto'}</span>
+              {savingSignupGate && <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">Salvando...</span>}
+            </label>
           </div>
 
           {lastReleased.length > 0 && (

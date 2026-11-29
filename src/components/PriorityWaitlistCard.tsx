@@ -33,6 +33,7 @@ interface StoredWaitlistState {
   email: string;
   source: 'payments' | 'generation';
   referralCode: string;
+  status?: string;
   goal?: WaitlistGoalId;
   whatsapp?: string;
   referralsCount: number;
@@ -68,6 +69,7 @@ function readStoredWaitlist(): StoredWaitlistState | null {
       goal: parsed.goal,
       whatsapp: parsed.whatsapp,
       referralsCount: typeof parsed.referralsCount === 'number' ? parsed.referralsCount : 0,
+      status: typeof parsed.status === 'string' ? parsed.status : undefined,
       queuePosition: typeof parsed.queuePosition === 'number' ? parsed.queuePosition : undefined,
       preferencesSaved: Boolean(parsed.preferencesSaved),
       joinedAt: parsed.joinedAt || new Date().toISOString(),
@@ -128,7 +130,7 @@ export function PriorityWaitlistCard({
   footerSlot,
 }: PriorityWaitlistCardProps) {
   const isHero = variant === 'hero';
-  const { user } = useAuth();
+  const { user, config } = useAuth();
   const [storedState, setStoredState] = useState<StoredWaitlistState | null>(() =>
     readStoredWaitlist()
   );
@@ -169,6 +171,7 @@ export function PriorityWaitlistCard({
           referralCode: result.referralCode,
           referralsCount: result.referralsCount,
           queuePosition: result.queuePosition ?? storedState.queuePosition,
+          status: result.status,
           goal: (result.goal as WaitlistGoalId | null) ?? storedState.goal,
           whatsapp: result.whatsapp ?? storedState.whatsapp,
           preferencesSaved: Boolean(result.goal || result.whatsapp),
@@ -235,6 +238,7 @@ export function PriorityWaitlistCard({
         whatsapp: result.whatsapp ?? undefined,
         referralsCount: result.referralsCount,
         queuePosition: result.queuePosition ?? undefined,
+        status: result.status,
         preferencesSaved: Boolean(result.goal || result.whatsapp),
         joinedAt: new Date().toISOString(),
       };
@@ -542,7 +546,9 @@ export function PriorityWaitlistCard({
                   <UserCheck className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Preparar Perfil Visual</span>
                 </Link>
-              ) : (
+              ) : storedState.status === 'invited' ||
+                storedState.status === 'activated' ||
+                !config.signupWaitlistOnly ? (
                 <Link
                   to="/login?modo=cadastro"
                   className="inline-flex items-center gap-1 font-semibold text-violet-700 dark:text-[#A855F7] hover:underline"
@@ -550,6 +556,10 @@ export function PriorityWaitlistCard({
                   <span>Criar conta grátis (+10 créditos)</span>
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                 </Link>
+              ) : (
+                <span className="font-medium text-slate-600 dark:text-[#A1A1AA]">
+                  Você será avisado quando sua vaga abrir.
+                </span>
               )}
             </div>
           </form>

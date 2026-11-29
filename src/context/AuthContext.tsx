@@ -55,6 +55,8 @@ export interface PublicConfig {
   falQuota?: FalQuotaSummary;
   /** Leadpage de pré-lançamento na raiz (/) para visitantes deslogados. */
   waitlistLeadpageEnabled: boolean;
+  /** Cadastro só para convidados da fila (pré-lançamento). */
+  signupWaitlistOnly: boolean;
 }
 
 interface AuthContextValue {
@@ -93,6 +95,7 @@ const DEFAULT_CONFIG: PublicConfig = {
   resendConfigured: false,
   maintenance: DEFAULT_MAINTENANCE_CONFIG,
   waitlistLeadpageEnabled: true,
+  signupWaitlistOnly: false,
   falQuota: {
     active: false,
     used: 0,
@@ -120,6 +123,9 @@ function friendlyAuthError(message: string | undefined, fallback: string): strin
   if (msg.includes('too many requests') || msg.includes('rate limit')) {
     return 'Muitas tentativas. Aguarde um pouco e tente novamente.';
   }
+  if (msg.includes('lista de espera') || msg.includes('convidado')) {
+    return 'O cadastro está liberado só para quem foi convidado na lista de espera. Entre na fila e aguarde sua liberação.';
+  }
   return fallback;
 }
 
@@ -140,6 +146,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         maintenance: settings.maintenance,
         falQuota: settings.falQuota,
         waitlistLeadpageEnabled: settings.waitlistLeadpageEnabled,
+        signupWaitlistOnly: settings.signupWaitlistOnly,
       }));
     } catch {
       // Mantém os padrões: o site continua navegável sem a manutenção.
