@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -12,13 +12,18 @@ import { HomePage } from './pages/HomePage';
 import { normalizeInviteCode } from './shared/invites';
 
 /**
- * Pré-lançamento: quando a chave 'waitlist_leadpage' está ligada em
- * settings (useAuth().config.waitlistLeadpageEnabled), visitantes
- * deslogados que acessam a raiz `/` veem a Leadpage de Lista de Espera
- * sem apagar a `HomePage` completa (visível p/ logados ou `?preview=site`).
- * O admin liga/desliga na aba Lista de espera, sem mexer no código.
+ * Pré-lançamento (beta fechado, como Superhuman/Arc/Linear): quando a
+ * chave 'waitlist_leadpage' está ligada em settings
+ * (useAuth().config.waitlistLeadpageEnabled), visitantes deslogados só
+ * veem a Leadpage (`/`), `/lista-de-espera` e `/login` (a porta). Todas
+ * as outras rotas redirecionam para `/`. Quem está logado vê o site
+ * completo — e só existe conta de quem foi liberado na fila, porque o
+ * cadastro é travado no banco (migração 16). Não há prévia pública:
+ * nem `?preview=site` nem atalho abrem o site sem login; o admin vê o
+ * site completo entrando com a própria conta. O admin liga/desliga a
+ * trava na aba Lista de espera, sem mexer no código (desligar abre o
+ * site para todo mundo no lançamento).
  */
-const SITE_PREVIEW_STORAGE_KEY = 'pf_preview_full_site';
 
 const WaitlistLeadPage = lazy(() =>
   import('./pages/WaitlistLeadPage').then((m) => ({ default: m.WaitlistLeadPage }))
@@ -87,50 +92,21 @@ function InviteRedirect() {
   );
 }
 
-function readSitePreviewFlag(search: string): boolean {
-  try {
-    const param = new URLSearchParams(search).get('preview');
-    if (param === 'site') {
-      window.sessionStorage.setItem(SITE_PREVIEW_STORAGE_KEY, '1');
-      return true;
-    }
-    if (param === 'waitlist') {
-      window.sessionStorage.removeItem(SITE_PREVIEW_STORAGE_KEY);
-      return false;
-    }
-    return window.sessionStorage.getItem(SITE_PREVIEW_STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Acesso direto do admin no pré-lançamento: visitar
- * /acesso-juniorhaddad liga a prévia do site completo e leva ao /login.
- * Não concede acesso por si só — o login com a conta admin continua
- * obrigatório; é só um atalho sem botão público na Leadpage.
+ * /acesso-juniorhaddad leva ao /login. Não concede acesso por si só —
+ * o login com a conta admin continua obrigatório; é só um atalho sem
+ * botão público na Leadpage. (Antes ele também ligava a prévia do site
+ * completo sem login; isso era um furo e foi removido — depois de
+ * logar, o admin vê o site completo normalmente.)
  */
 function AdminAccessRedirect() {
-  useEffect(() => {
-    try {
-      window.sessionStorage.setItem(SITE_PREVIEW_STORAGE_KEY, '1');
-    } catch {
-      // Ignora se o armazenamento não estiver disponível.
-    }
-  }, []);
   return <Navigate to="/login" replace />;
 }
 
 function AppShell() {
   const { user, loading, config, refreshConfig } = useAuth();
   const location = useLocation();
-  const [previewSite, setPreviewSite] = useState(() =>
-    readSitePreviewFlag(location.search)
-  );
-
-  useEffect(() => {
-    setPreviewSite(readSitePreviewFlag(location.search));
-  }, [location.search]);
 
   const maintenanceActive = Boolean(config.maintenance?.enabled);
   const waitlistLeadpageEnabled = config.waitlistLeadpageEnabled;
@@ -142,18 +118,35 @@ function AppShell() {
   const showWaitlistLeadPage =
     !showMaintenancePage &&
     (isDedicatedWaitlistRoute ||
-      (waitlistLeadpageEnabled &&
-        location.pathname === '/' &&
-        !loading &&
-        !user &&
-        !previewSite));
+      (waitlistLeadpageEnabled && location.pathname === '/' && !loading && !user));
 
   const waitingHomeAuthGate =
     !showMaintenancePage &&
     waitlistLeadpageEnabled &&
     location.pathname === '/' &&
-    loading &&
-    !previewSite;
+    loading;
+
+  // Trava do beta fechado: no pré-lançamento, visitante deslogado só
+  // alcança a Leadpage, a rota dedicada da fila e a porta de login
+  // (/convite/:code e /acesso-juniorhaddad só redirecionam para /login).
+  // Qualquer outra rota volta para `/`. Logado vê tudo normalmente.
+  // Enquanto `loading`, não redireciona (ainda não se sabe se há usuário).
+  const isPrelaunchPublicRoute =
+    location.pathname === '/' ||
+    location.pathname === '/lista-de-espera' ||
+    location.pathname === '/login' ||
+    location.pathname === '/acesso-juniorhaddad' ||
+    location.pathname.startsWith('/convite/');
+  const prelaunchGateActive =
+    !showMaintenancePage &&
+    waitlistLeadpageEnabled &&
+    !loading &&
+    !user &&
+    !isPrelaunchPublicRoute;
+
+  if (prelaunchGateActive) {
+    return <Navigate to="/" replace />;
+  }
 
   return (
     <div className="relative min-h-screen flex flex-col bg-slate-50 text-slate-950 dark:bg-[#08080C] dark:text-white overflow-x-hidden transition-colors duration-200">

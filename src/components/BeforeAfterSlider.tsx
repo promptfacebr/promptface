@@ -29,6 +29,17 @@ export function ImageCompareSlider({
   const [position, setPosition] = useState(52);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputId = useId();
+  // Estado do gesto: no touch o arraste só começa quando o movimento é
+  // claramente horizontal — um gesto vertical é rolagem da página e o
+  // navegador assume (touch-action: pan-y). Sem isso o comparador
+  // travava a rolagem no celular.
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    active: boolean;
+    decided: boolean;
+  } | null>(null);
 
   const updateFromClientX = (clientX: number) => {
     const el = containerRef.current;
@@ -40,13 +51,44 @@ export function ImageCompareSlider({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    updateFromClientX(e.clientX);
+    if (e.pointerType === 'mouse') {
+      // Mouse não tem rolagem por arraste: arraste imediato.
+      dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, active: true, decided: true };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      updateFromClientX(e.clientX);
+      return;
+    }
+    dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, active: false, decided: false };
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.buttons !== 1 && e.pointerType === 'mouse') return;
-    updateFromClientX(e.clientX);
+    const st = dragRef.current;
+    if (!st || st.pointerId !== e.pointerId) return;
+    if (e.pointerType === 'mouse') {
+      if (e.buttons !== 1) return;
+      updateFromClientX(e.clientX);
+      return;
+    }
+    if (!st.decided) {
+      const dx = e.clientX - st.startX;
+      const dy = e.clientY - st.startY;
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+        st.decided = true;
+        st.active = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        updateFromClientX(e.clientX);
+      } else if (Math.abs(dy) > 10) {
+        // Gesto vertical: é rolagem, não arraste — deixa o navegador rolar.
+        st.decided = true;
+        st.active = false;
+      }
+      return;
+    }
+    if (st.active) updateFromClientX(e.clientX);
+  };
+
+  const handlePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current?.pointerId === e.pointerId) dragRef.current = null;
   };
 
   return (
@@ -54,12 +96,15 @@ export function ImageCompareSlider({
       ref={containerRef}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      className={`relative ${aspectClassName} w-full overflow-hidden select-none touch-none cursor-ew-resize bg-[#08080C]`}
+      onPointerUp={handlePointerEnd}
+      onPointerCancel={handlePointerEnd}
+      className={`relative ${aspectClassName} w-full overflow-hidden select-none touch-pan-y cursor-ew-resize bg-[#08080C]`}
     >
       {/* After image (full) */}
       <ImageWithFallback
         src={afterImage}
         alt={`${title} — ${afterLabel}`}
+        draggable={false}
         className={`absolute inset-0 w-full h-full ${objectPositionClass} ${afterClassName}`}
       />
 
@@ -71,6 +116,7 @@ export function ImageCompareSlider({
         <ImageWithFallback
           src={beforeImage}
           alt={`${title} — ${beforeLabel}`}
+          draggable={false}
           className={`absolute inset-0 w-full h-full ${objectPositionClass} ${beforeClassName}`}
         />
       </div>
@@ -130,6 +176,7 @@ function ComparisonCard({
         afterImage={afterImage}
         beforeLabel="Antes · Selfie"
         afterLabel="Depois · Foto gerada por IA"
+        aspectClassName="aspect-[4/3] sm:aspect-[3/4]"
       />
 
       <div className="p-5">

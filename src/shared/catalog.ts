@@ -51,6 +51,15 @@ export interface BeforeAfterPair {
   afterImage: string;
 }
 
+/**
+ * Logo "P" em line icon (neon violeta→rosa, fundo transparente), enviada
+ * pela JR em 29/11/2026 e hospedada no bucket público site-images — o push
+ * do GitHub não aceita PNG binário, por isso a logo vive no Supabase, como
+ * as fotos do hero. Usada no selo "Acesso antecipado" da Leadpage.
+ */
+export const LOGO_P_LINE_URL =
+  'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/logo-p-line.png';
+
 export const HERO_SHOWCASE_IMAGES = [
   {
     id: 'hero-deserto',

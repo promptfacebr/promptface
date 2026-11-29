@@ -23,6 +23,17 @@ test('pickNextHeroImage retorna null quando a vitrine cobre o pool', () => {
   assert.equal(pickNextHeroImage(pool, pool), null);
 });
 
+test('vitrine de 1 card nunca repete a foto atual', () => {
+  const pool = makePool(13);
+  let current = pool[0];
+  for (let step = 0; step < 200; step += 1) {
+    const next = pickNextHeroImage(pool, [current]);
+    assert.ok(next, 'sempre há outra foto no pool');
+    assert.notEqual(next.id, current.id);
+    current = next;
+  }
+});
+
 test('rotação simulada nunca repete as 4 visíveis', () => {
   const pool = makePool(13);
   let visible = pool.slice(0, 4);

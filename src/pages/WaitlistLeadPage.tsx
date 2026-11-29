@@ -7,12 +7,11 @@ import {
   ChevronDown,
   Moon,
   ShieldCheck,
-  Sparkles,
   Sun,
 } from 'lucide-react';
-import { motion } from 'motion/react';
-import { HERO_SHOWCASE_POOL } from '../shared/catalog';
-import { useRotatingHeroImages } from '../shared/heroRotation';
+import { AnimatePresence, motion } from 'motion/react';
+import { HERO_SHOWCASE_POOL, LOGO_P_LINE_URL } from '../shared/catalog';
+import { useRotatingHeroImage } from '../shared/heroRotation';
 import { useCatalog } from '../shared/useCatalog';
 import { saveInviteCode } from '../shared/invites';
 import { useTheme } from '../context/ThemeContext';
@@ -54,7 +53,7 @@ export function WaitlistLeadPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const heroImages = useRotatingHeroImages(HERO_SHOWCASE_POOL);
+  const heroImage = useRotatingHeroImage(HERO_SHOWCASE_POOL);
   const activeScenarios = scenarios.filter((s) => s.active !== false);
   const popularPreview = activeScenarios.filter((s) => s.popular).slice(0, 6);
 
@@ -119,10 +118,15 @@ export function WaitlistLeadPage() {
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35 }}
-              className="lg:col-span-6 space-y-6"
+              className="lg:col-span-6 lg:row-start-1 space-y-6"
             >
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-violet-600/35 bg-violet-50 text-violet-900 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/15 dark:text-[#C4B5FD] text-xs font-semibold uppercase tracking-wider">
-                <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <img
+                  src={LOGO_P_LINE_URL}
+                  alt=""
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5 shrink-0 object-contain"
+                />
                 <span>Acesso antecipado · Liberação por ondas</span>
               </div>
 
@@ -137,7 +141,56 @@ export function WaitlistLeadPage() {
                 </strong>{' '}
                 na abertura.
               </p>
+            </motion.div>
 
+            {/* Card único da vitrine: uma foto por vez, deslizando de lado.
+                No celular fica entre o texto e o formulário; no desktop é a
+                coluna da direita (ocupa as 2 linhas do grid). */}
+            <motion.div
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.08 }}
+              className="lg:col-span-6 lg:row-span-2 lg:col-start-7 lg:row-start-1 lg:h-full"
+            >
+              <div className="relative aspect-[4/3] lg:aspect-auto lg:h-full lg:min-h-[560px] rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-900 dark:bg-[#17171F]">
+                <AnimatePresence initial={false}>
+                  <motion.figure
+                    key={heroImage.id}
+                    initial={{ opacity: 0, x: 80 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -80 }}
+                    transition={{ duration: 0.5, ease: 'easeOut' }}
+                    className="absolute inset-0"
+                  >
+                    <ImageWithFallback
+                      src={heroImage.image}
+                      alt={`${heroImage.caption} — Demonstração com o mesmo modelo`}
+                      decoding="async"
+                      className="w-full h-full object-cover object-top"
+                    />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08080C]/90 via-[#08080C]/20 to-transparent" />
+                    <figcaption className="absolute inset-x-0 bottom-0 p-3 sm:p-3.5">
+                      <p className="text-[11px] text-[#D4D4D8]">
+                        Demonstração · Foto gerada por IA
+                      </p>
+                      <p className="text-xs sm:text-sm font-medium text-white truncate">
+                        {heroImage.label}
+                      </p>
+                    </figcaption>
+                  </motion.figure>
+                </AnimatePresence>
+              </div>
+              <p className="mt-3 text-xs text-slate-700 dark:text-[#A1A1AA] text-center lg:text-right">
+                A mesma pessoa em cenários diferentes · A vitrine troca sozinha · Modelo de demonstração
+              </p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: 0.12 }}
+              className="lg:col-span-6 lg:row-start-2 space-y-6"
+            >
               <div ref={waitlistAnchorRef}>
                 <PriorityWaitlistCard
                   idPrefix="leadpage-waitlist"
@@ -166,43 +219,6 @@ export function WaitlistLeadPage() {
                   </li>
                 ))}
               </ul>
-            </motion.div>
-
-            {/* Right 2x2 Grid: Same person preserved across 4 real scenarios */}
-            <motion.div
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, delay: 0.08 }}
-              className="lg:col-span-6 lg:sticky lg:top-24"
-            >
-              <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
-                {heroImages.map((item) => (
-                  <figure
-                    key={item.id}
-                    className="group relative aspect-[3/4] rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-900 dark:bg-[#17171F]"
-                  >
-                    <ImageWithFallback
-                      key={item.image}
-                      src={item.image}
-                      alt={`${item.caption} — Demonstração com o mesmo modelo`}
-                      decoding="async"
-                      className="pf-hero-fade w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
-                    />
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08080C]/90 via-[#08080C]/20 to-transparent" />
-                    <figcaption className="absolute inset-x-0 bottom-0 p-3 sm:p-3.5">
-                      <p className="text-[11px] text-[#D4D4D8]">
-                        Demonstração · Foto gerada por IA
-                      </p>
-                      <p className="text-xs sm:text-sm font-medium text-white truncate">
-                        {item.label}
-                      </p>
-                    </figcaption>
-                  </figure>
-                ))}
-              </div>
-              <p className="mt-3 text-xs text-slate-700 dark:text-[#A1A1AA] text-center lg:text-right">
-                Mesma pessoa preservada em 4 cenários diferentes · Modelo de demonstração
-              </p>
             </motion.div>
           </div>
         </section>

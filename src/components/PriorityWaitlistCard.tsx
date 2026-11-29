@@ -330,11 +330,17 @@ export function PriorityWaitlistCard({
                   Posição #{storedState.queuePosition}
                 </span>
               )}
-              {attribution.referredByCode && (
-                <span className="text-xs text-slate-600 dark:text-[#A1A1AA]">
-                  Convite: <strong className="font-mono-num">{attribution.referredByCode}</strong>
-                </span>
-              )}
+              {/*
+                * Código do PRÓPRIO convite (storedState), não o código de quem
+                * indicou (attribution): o badge do formulário de entrada já
+                * mostra o código do indicador ("Convite X aplicado"); aqui,
+                * depois de entrar na fila, o que importa é o código da pessoa.
+                * Antes mostrava attribution.referredByCode e o cabeçalho
+                * exibia o código de outra pessoa.
+                */}
+              <span className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+                Convite: <strong className="font-mono-num">{storedState.referralCode}</strong>
+              </span>
             </div>
 
             <h3

@@ -20,6 +20,36 @@ export function pickNextHeroImage(
 }
 
 /**
+ * Vitrine de UM card: mostra uma foto por vez e, a cada `intervalMs`, troca
+ * por outra foto do pool — sempre diferente da atual (nunca repete a mesma
+ * duas vezes seguidas). Pausa com a aba oculta e não gira com
+ * `prefers-reduced-motion`. Usado só na Leadpage (a Home mantém 4 fotos).
+ */
+export function useRotatingHeroImage(
+  pool: readonly HeroShowcaseImage[],
+  intervalMs = 4000
+): HeroShowcaseImage {
+  const [current, setCurrent] = useState<HeroShowcaseImage>(() => pool[0]);
+
+  useEffect(() => {
+    if (pool.length <= 1) return;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    const id = window.setInterval(() => {
+      if (document.hidden) return;
+      setCurrent((prev) => pickNextHeroImage(pool, [prev]) ?? prev);
+    }, intervalMs);
+    return () => window.clearInterval(id);
+  }, [pool, intervalMs]);
+
+  return current;
+}
+
+/**
  * Vitrine rotativa: mostra `count` fotos do pool e, a cada `intervalMs`,
  * troca UMA posição (em rodízio) por uma foto fora da vitrine — as 4
  * visíveis são sempre diferentes. Pausa com a aba oculta e não gira com
