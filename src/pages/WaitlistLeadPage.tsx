@@ -152,7 +152,7 @@ export function WaitlistLeadPage() {
               transition={{ duration: 0.4, delay: 0.08 }}
               className="lg:col-span-6 lg:row-span-2 lg:col-start-7 lg:row-start-1 lg:h-full"
             >
-              <div className="relative aspect-[4/3] lg:aspect-auto lg:h-full lg:min-h-[560px] rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-900 dark:bg-[#17171F]">
+              <div className="relative aspect-[3/4] lg:aspect-auto lg:h-full lg:min-h-[560px] rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-900 dark:bg-[#17171F]">
                 <AnimatePresence initial={false}>
                   <motion.figure
                     key={heroImage.id}
