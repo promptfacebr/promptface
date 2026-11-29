@@ -1,7 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Aperture, ArrowLeft, ArrowRight, Camera, Check, HelpCircle, SlidersHorizontal, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import {
+  clearActiveTourIf,
+  getActiveTour,
+  isDesktopTourViewport,
+  setActiveTour,
+  shouldSuppressWelcomeTour,
+  subscribeActiveTour,
+  type TourId,
+} from '../shared/spotlightTour';
+import { SpotlightTourOverlay } from './SpotlightTourOverlay';
 
 export const WELCOME_TOUR_SEEN_KEY = 'promptface_welcome_tour_seen';
 
@@ -49,81 +59,92 @@ const WELCOME_STEPS: WelcomeStep[] = [
 ];
 
 /**
- * Tour de boas-vindas não-bloqueante para o fluxo principal (perfil → geração → estúdio).
- * Destaca o elemento correspondente com `.pf-tour-highlight` enquanto o usuário navega pela primeira vez.
+ * Tour de boas-vindas com spotlight focado no botão correspondente da barra superior.
+ * Nunca abre junto com guias próprios de página (/criar, /meu-espaco) nem abre
+ * automaticamente no celular (< 768px).
  */
 export function WelcomeTour() {
   const { user } = useAuth();
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
+  const [activeTour, setActiveTourState] = useState<TourId | null>(() => getActiveTour());
+
+  useEffect(() => subscribeActiveTour(setActiveTourState), []);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || typeof window === 'undefined') {
       setOpen(false);
+      clearActiveTourIf('welcome');
       return;
     }
+
+    if (
+      !isDesktopTourViewport(window.innerWidth) ||
+      shouldSuppressWelcomeTour(location.pathname, getActiveTour())
+    ) {
+      setOpen(false);
+      clearActiveTourIf('welcome');
+      return;
+    }
+
     try {
       if (!window.localStorage.getItem(WELCOME_TOUR_SEEN_KEY)) {
+        setActiveTour('welcome');
         setOpen(true);
       }
     } catch {
       // Sem localStorage disponível, mantém fechado.
     }
-  }, [user]);
+  }, [user, location.pathname]);
+
+  // Fecha imediatamente se outro guia da página assumir o foco
+  useEffect(() => {
+    if (activeTour && activeTour !== 'welcome' && open) {
+      setOpen(false);
+    }
+  }, [activeTour, open]);
 
   // Sincroniza automaticamente o passo quando o usuário navega pelo fluxo principal
   useEffect(() => {
     if (!open) return;
     if (location.pathname === '/perfil-visual') {
       setStep(0);
-    } else if (location.pathname === '/criar') {
-      setStep(1);
     } else if (location.pathname === '/studio') {
       setStep(2);
     }
   }, [open, location.pathname]);
 
-  // Destaca o alvo correspondente na interface usando .pf-tour-highlight
   useEffect(() => {
-    if (!open || location.pathname === '/login') return;
-    const current = WELCOME_STEPS[step];
-    const target = document.querySelector(current.selector);
-    if (target) {
-      target.classList.add('pf-tour-highlight');
-    }
-    return () => {
-      target?.classList.remove('pf-tour-highlight');
-    };
-  }, [open, step, location.pathname]);
+    return () => clearActiveTourIf('welcome');
+  }, []);
 
-  const dismiss = () => {
+  const dismiss = useCallback(() => {
     try {
       window.localStorage.setItem(WELCOME_TOUR_SEEN_KEY, '1');
     } catch {
       // Ignora indisponibilidade de storage.
     }
     setOpen(false);
-  };
+    clearActiveTourIf('welcome');
+  }, []);
 
-  if (!user || !open || location.pathname === '/login') {
-    return null;
-  }
-
+  const suppressed = shouldSuppressWelcomeTour(location.pathname, activeTour);
+  const isVisible = Boolean(user && open && !suppressed);
   const current = WELCOME_STEPS[step];
   const Icon = current.icon;
   const isFirst = step === 0;
   const isLast = step === WELCOME_STEPS.length - 1;
-  const dockSideClass =
-    location.pathname === '/criar' ? 'sm:left-5 sm:right-auto' : 'sm:right-5 sm:left-auto';
 
   return (
-    <aside
-      role="dialog"
-      aria-modal="false"
-      aria-label={`Tour de boas-vindas: passo ${step + 1} de ${WELCOME_STEPS.length}`}
-      data-testid="welcome-flow-tour"
-      className={`fixed bottom-4 inset-x-4 sm:inset-x-auto ${dockSideClass} sm:w-[370px] z-40 rounded-2xl border border-violet-600/50 bg-white/98 dark:border-[#8B5CF6]/60 dark:bg-[#17171F]/98 backdrop-blur-md p-4 sm:p-5 shadow-2xl shadow-slate-900/15 dark:shadow-black/70 space-y-3.5`}
+    <SpotlightTourOverlay
+      open={isVisible}
+      targetSelector={current.selector}
+      ariaLabel={`Tour de boas-vindas: passo ${step + 1} de ${WELCOME_STEPS.length}`}
+      testId="welcome-flow-tour"
+      padding={6}
+      popoverWidth={370}
+      onDismiss={dismiss}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -170,7 +191,7 @@ export function WelcomeTour() {
               role="tab"
               aria-selected={active}
               onClick={() => setStep(index)}
-              className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
+              className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap truncate ${
                 active
                   ? 'bg-violet-100 text-violet-900 dark:bg-[#7C3AED]/30 dark:text-white'
                   : 'bg-slate-100 text-slate-600 hover:text-slate-950 dark:bg-white/5 dark:text-[#A1A1AA] dark:hover:text-white'
@@ -185,7 +206,8 @@ export function WelcomeTour() {
       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
         <Link
           to={current.route}
-          className="text-xs font-semibold text-violet-700 hover:text-violet-900 dark:text-[#A855F7] dark:hover:text-white underline underline-offset-2"
+          onClick={dismiss}
+          className="text-xs font-semibold text-violet-700 hover:text-violet-900 dark:text-[#A855F7] dark:hover:text-white underline underline-offset-2 whitespace-nowrap"
         >
           {current.routeLabel}
         </Link>
@@ -195,7 +217,7 @@ export function WelcomeTour() {
             <button
               type="button"
               onClick={() => setStep((prev) => prev - 1)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-900 hover:border-violet-600 dark:border-white/15 dark:bg-[#0D0D14] dark:text-white"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-900 hover:border-violet-600 dark:border-white/15 dark:bg-[#0D0D14] dark:text-white whitespace-nowrap"
             >
               <ArrowLeft className="w-3 h-3" aria-hidden="true" />
               <span>Anterior</span>
@@ -204,7 +226,7 @@ export function WelcomeTour() {
           <button
             type="button"
             onClick={() => (isLast ? dismiss() : setStep((prev) => prev + 1))}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold text-white hover:brightness-110 transition-all"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold text-white hover:brightness-110 transition-all whitespace-nowrap"
           >
             {isLast ? (
               <>
@@ -220,6 +242,6 @@ export function WelcomeTour() {
           </button>
         </div>
       </div>
-    </aside>
+    </SpotlightTourOverlay>
   );
 }

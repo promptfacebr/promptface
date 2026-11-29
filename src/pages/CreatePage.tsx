@@ -43,6 +43,7 @@ import { useToast } from '../context/ToastContext';
 import { resolveProfileAvatarDisplay } from '../shared/defaultAvatars';
 import { ButtonSpinner } from '../components/ButtonSpinner';
 import { CREATE_TOUR_SEEN_KEY, CreateTour } from '../components/CreateTour';
+import { isDesktopTourViewport } from '../shared/spotlightTour';
 import { PriorityWaitlistCard } from '../components/PriorityWaitlistCard';
 import { ExpandableTextField } from '../components/ExpandableTextField';
 import { ImageWithFallback } from '../components/ImageWithFallback';
@@ -105,6 +106,9 @@ export function CreatePage() {
   const [scenarioPickerQuery, setScenarioPickerQuery] = useState('');
   const [tourOpen, setTourOpen] = useState<boolean>(() => {
     try {
+      if (typeof window === 'undefined' || !isDesktopTourViewport(window.innerWidth)) {
+        return false;
+      }
       return !window.localStorage.getItem(CREATE_TOUR_SEEN_KEY);
     } catch {
       return false;
@@ -603,7 +607,6 @@ export function CreatePage() {
       {/* MANDATORY FLOW RULE: Visual Profile state shown AT THE TOP BEFORE generate button */}
       {!loadingProfile && !hasFaces ? (
         <div
-          data-tour="upload"
           role="region"
           aria-label="Status do Perfil Visual"
           className="rounded-2xl border border-violet-600 bg-white dark:border-[#7C3AED] dark:bg-[#17171F] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm dark:shadow-none"
@@ -626,6 +629,7 @@ export function CreatePage() {
           </div>
           <Link
             to="/perfil-visual"
+            data-tour="upload"
             className="inline-flex items-center justify-center px-5 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white whitespace-nowrap shrink-0 hover:brightness-110 transition-all"
           >
             Enviar meu rosto agora
@@ -633,7 +637,6 @@ export function CreatePage() {
         </div>
       ) : (
         <div
-          data-tour="upload"
           className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#17171F] px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-sm dark:shadow-none"
         >
           <div className="flex items-center gap-3.5">
@@ -661,7 +664,8 @@ export function CreatePage() {
           </div>
           <Link
             to="/perfil-visual"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 dark:text-[#A855F7] hover:underline whitespace-nowrap"
+            data-tour="upload"
+            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-violet-700 dark:text-[#A855F7] hover:bg-violet-50 dark:hover:bg-[#7C3AED]/15 hover:underline whitespace-nowrap transition-colors"
           >
             <span>Gerenciar Perfil Visual</span>
             <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -809,7 +813,6 @@ export function CreatePage() {
           <div className="lg:col-span-7 space-y-6">
             {/* Step 1: Scenario or Free Prompt */}
             <section
-              data-tour="scenario"
               aria-labelledby="step-1-heading"
               className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 sm:p-6 space-y-5 shadow-sm dark:shadow-none"
             >
@@ -839,6 +842,7 @@ export function CreatePage() {
 
               {mode === 'preset' ? (
                 <div className="space-y-4">
+                  <div data-tour="scenario" className="space-y-3 rounded-xl">
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                     <div className="sm:col-span-5 space-y-1.5">
                       <label
@@ -895,6 +899,7 @@ export function CreatePage() {
                     <LayoutGrid className="w-4 h-4" aria-hidden="true" />
                     <span>Escolher vendo as fotos</span>
                   </button>
+                  </div>
 
                   {selectedScenario && (
                     <div className="rounded-xl border border-slate-200 bg-slate-50/80 dark:border-white/10 dark:bg-[#0D0D14] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-4">
@@ -944,7 +949,7 @@ export function CreatePage() {
                   )}
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div data-tour="scenario" className="space-y-4 rounded-xl">
                   <ExpandableTextField
                     id="free-prompt"
                     label="Sua descrição principal"
@@ -1439,6 +1444,7 @@ export function CreatePage() {
             </div>
             <button
               type="button"
+              data-tour="generate-mobile"
               disabled={!hasFaces || !hasEnoughCredits || falBlocked || generating}
               onClick={() => runGeneration(false)}
               className="shrink-0 inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-[11px] font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 disabled:opacity-45 disabled:cursor-not-allowed transition-all"

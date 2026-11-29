@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import JSZip from 'jszip';
 import {
@@ -103,6 +103,7 @@ import {
   togglePhotoTag,
 } from '../shared/photoTags';
 import { exportAlbumToPdfBlob } from '../shared/pdfAlbumExport';
+import { isDesktopTourViewport } from '../shared/spotlightTour';
 
 const FILTER_PREFS_STORAGE_KEY = 'pf_gallery_filters';
 const TOUR_SEEN_STORAGE_KEY = 'pf_myspace_tour_done_v1';
@@ -120,6 +121,9 @@ function loadSavedFilters(): Record<string, ArtisticFilterId> {
 
 function shouldOpenOnboardingTour(): boolean {
   try {
+    if (typeof window === 'undefined' || !isDesktopTourViewport(window.innerWidth)) {
+      return false;
+    }
     return window.localStorage.getItem(TOUR_SEEN_STORAGE_KEY) !== '1';
   } catch {
     return false;
@@ -380,14 +384,14 @@ export function MySpacePage() {
     [generations, folders, promptHistoryQuery]
   );
 
-  const closeOnboardingTour = () => {
+  const closeOnboardingTour = useCallback(() => {
     setTourOpen(false);
     try {
       window.localStorage.setItem(TOUR_SEEN_STORAGE_KEY, '1');
     } catch {
       // Optional storage
     }
-  };
+  }, []);
 
   const setPhotoFilter = (id: string, filterId: ArtisticFilterId) => {
     setAppliedFilters((prev) => {
@@ -1062,6 +1066,9 @@ export function MySpacePage() {
           <button
             type="button"
             onClick={() => {
+              if (!tourOpen && activeTab !== 'fotos' && activeTab !== 'favoritos') {
+                switchTab('fotos');
+              }
               setTourStep(0);
               setTourOpen((prev) => !prev);
             }}
@@ -1110,6 +1117,7 @@ export function MySpacePage() {
             key={tab.id}
             type="button"
             role="tab"
+            data-myspace-tour={tab.id === 'prompts' ? 'prompts' : undefined}
             aria-selected={activeTab === tab.id}
             onClick={() => switchTab(tab.id)}
             className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
@@ -1182,12 +1190,8 @@ export function MySpacePage() {
 
             return (
             <div className="space-y-4">
-              <div
-                className={`flex flex-col md:flex-row md:items-center gap-2.5 rounded-2xl transition-all ${
-                  tourOpen && tourStep === 2 ? 'ring-2 ring-[#A855F7]/70 p-2 bg-violet-50/70 dark:bg-[#17171F]/50' : ''
-                }`}
-              >
-                <div className="relative flex-1 min-w-0">
+              <div className="flex flex-col md:flex-row md:items-center gap-2.5 rounded-2xl transition-all">
+                <div data-myspace-tour="search" className="relative flex-1 min-w-0 rounded-xl">
                   <Search className="w-4 h-4 text-slate-500 dark:text-[#A1A1AA] absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                   <input
                     type="search"
@@ -1223,6 +1227,7 @@ export function MySpacePage() {
 
                   <button
                     type="button"
+                    data-myspace-tour="folders"
                     aria-expanded={isOrganizeVisible}
                     onClick={() => setShowOrganizePanel((prev) => !prev)}
                     className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap ${
@@ -1240,6 +1245,7 @@ export function MySpacePage() {
                   {filteredPhotos.length > 0 && (
                     <button
                       type="button"
+                      data-myspace-tour="batch"
                       aria-expanded={isBatchVisible}
                       onClick={() => setShowBatchBar((prev) => !prev)}
                       className={`inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-medium transition-colors whitespace-nowrap ${
