@@ -13,7 +13,11 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { joinPriorityWaitlist, updateWaitlistPreferences } from '../lib/db';
+import {
+  joinPriorityWaitlist,
+  sendWaitlistEmail,
+  updateWaitlistPreferences,
+} from '../lib/db';
 import { ButtonSpinner } from './ButtonSpinner';
 import { buildWaitlistPanelLink, maskPanelLink } from '../shared/waitlistPanel';
 import {
@@ -41,6 +45,8 @@ interface StoredWaitlistState {
   status?: string;
   goal?: WaitlistGoalId;
   whatsapp?: string;
+  /** Opt-in de aviso por WhatsApp (migração 19, default false). */
+  notifyWhatsapp?: boolean;
   referralsCount: number;
   queuePosition?: number;
   preferencesSaved?: boolean;
@@ -154,6 +160,13 @@ export function PriorityWaitlistCard({
   const [copiedPanelLink, setCopiedPanelLink] = useState(false);
   const [panelLinkRevealed, setPanelLinkRevealed] = useState(false);
   const [attribution, setAttribution] = useState<WaitlistAttribution>({});
+  /** Popup "link enviado no e-mail" (pedido da JR): 'sent' | 'failed' | null. */
+  const [emailPopup, setEmailPopup] = useState<'sent' | 'failed' | null>(null);
+  /** Opt-in de aviso por WhatsApp — desmarcado por padrão (LGPD). */
+  const [notifyOptIn, setNotifyOptIn] = useState(
+    () => storedState?.notifyWhatsapp ?? false
+  );
+  const [togglingNotify, setTogglingNotify] = useState(false);
 
   useEffect(() => {
     setAttribution(captureAttributionFromLocation());
@@ -183,6 +196,8 @@ export function PriorityWaitlistCard({
           status: result.status,
           goal: (result.goal as WaitlistGoalId | null) ?? storedState.goal,
           whatsapp: result.whatsapp ?? storedState.whatsapp,
+          // O join não devolve o opt-in: preserva o valor guardado no navegador.
+          notifyWhatsapp: storedState.notifyWhatsapp ?? result.notifyWhatsapp,
           preferencesSaved: Boolean(result.goal || result.whatsapp),
         };
         saveStoredWaitlist(refreshed);
@@ -218,8 +233,8 @@ export function PriorityWaitlistCard({
   const resolvedDescription =
     description ||
     (source === 'generation'
-      ? 'Nenhum crédito foi descontado. Entre na fila prioritária para receber acesso assim que sua onda abrir e desbloquear créditos extras convidando amigos.'
-      : 'Entre na fila para ser avisado assim que cartão e Pix Automático estiverem liberados — e suba posições convidando amigos para ganhar créditos bônus.');
+      ? 'Nenhum crédito foi descontado. Entre na fila prioritária para receber acesso assim que sua onda abrir e desbloquear créditos extras convidando amigos. Você será avisado por e-mail quando sua vaga abrir.'
+      : 'Entre na fila para ser avisado por e-mail assim que cartão e Pix Automático estiverem liberados — e suba posições convidando amigos para ganhar créditos bônus.');
 
   const resolvedCta = ctaLabel || 'Entrar na lista prioritária';
 
@@ -246,6 +261,7 @@ export function PriorityWaitlistCard({
         panelToken: result.accessToken ?? undefined,
         goal: (result.goal as WaitlistGoalId | null) ?? undefined,
         whatsapp: result.whatsapp ?? undefined,
+        notifyWhatsapp: false,
         referralsCount: result.referralsCount,
         queuePosition: result.queuePosition ?? undefined,
         status: result.status,
@@ -255,6 +271,23 @@ export function PriorityWaitlistCard({
       saveStoredWaitlist(nextState);
       setStoredState(nextState);
       setPreferencesFeedback(null);
+      // E-mail 1 (link do painel): só quando o token veio na criação.
+      // Em segundo plano, sem segurar o botão: a fila já está garantida.
+      // Se falhar, o popup diz que o link está na tela — nunca mente
+      // que o e-mail foi enviado.
+      if (result.accessToken) {
+        void sendWaitlistEmail({
+          kind: 'joined',
+          email: result.email,
+          feature: source,
+          token: result.accessToken,
+          queuePosition: result.queuePosition ?? null,
+          referralCode: result.referralCode,
+          referralsCount: result.referralsCount,
+        }).then((emailResult) =>
+          setEmailPopup(emailResult.sent || emailResult.alreadySent ? 'sent' : 'failed')
+        );
+      }
     } catch (err) {
       setErrorMsg(
         err instanceof Error
@@ -276,22 +309,44 @@ export function PriorityWaitlistCard({
     }
     setSavingPreferences(true);
     try {
+      // +5 de prioridade só na 1ª vez (objetivo e WhatsApp estavam vazios
+      // antes): é o comportamento real da migração 14. Se já tinha salvo
+      // antes, não há bônus novo — o texto abaixo não promete o +5.
+      const firstTime = !storedState.preferencesSaved;
+      const positionBefore = storedState.queuePosition;
       const result = await updateWaitlistPreferences(storedState.email, storedState.referralCode, {
         goal: selectedGoal ?? null,
         whatsapp: whatsapp.trim() || null,
+        // Opt-in só muda quando há WhatsApp; sem número, não mexe.
+        notifyWhatsapp: whatsapp.trim() ? notifyOptIn : null,
       });
       const updated: StoredWaitlistState = {
         ...storedState,
         goal: (result.goal as WaitlistGoalId | null) ?? undefined,
         whatsapp: result.whatsapp ?? undefined,
+        notifyWhatsapp: result.notifyWhatsapp,
         referralsCount: result.referralsCount,
         queuePosition: result.queuePosition ?? storedState.queuePosition,
         preferencesSaved: true,
       };
       saveStoredWaitlist(updated);
       setStoredState(updated);
+      // O +5 só existe se preencheu algo (objetivo ou WhatsApp) — salvar
+      // o formulário vazio não dá bônus (regra da migração 14).
+      const filledSomething = Boolean(selectedGoal || whatsapp.trim());
+      const gained =
+        firstTime &&
+        filledSomething &&
+        typeof positionBefore === 'number' &&
+        typeof result.queuePosition === 'number'
+          ? positionBefore - result.queuePosition
+          : 0;
       setPreferencesFeedback(
-        'Preferências salvas! Assim que sua onda abrir, priorizaremos os cenários do seu perfil.'
+        firstTime && filledSomething
+          ? gained > 0
+            ? `Preferências salvas! Você ganhou +5 de prioridade e subiu ${gained} ${gained === 1 ? 'posição' : 'posições'} na fila — agora você está na posição #${result.queuePosition}.`
+            : `Preferências salvas! Você ganhou +5 de prioridade por completar suas preferências${typeof result.queuePosition === 'number' ? ` — agora você está na posição #${result.queuePosition}` : ''}.`
+          : 'Preferências atualizadas! Assim que sua onda abrir, priorizaremos os cenários do seu perfil.'
       );
     } catch (err) {
       setPreferencesFeedback(
@@ -299,6 +354,30 @@ export function PriorityWaitlistCard({
       );
     } finally {
       setSavingPreferences(false);
+    }
+  };
+
+  /** Liga/desliga só o opt-in de WhatsApp, sem reabrir o formulário. */
+  const handleToggleNotify = async (next: boolean) => {
+    if (!storedState || togglingNotify) return;
+    setTogglingNotify(true);
+    try {
+      const result = await updateWaitlistPreferences(storedState.email, storedState.referralCode, {
+        goal: null,
+        whatsapp: null,
+        notifyWhatsapp: next,
+      });
+      const updated: StoredWaitlistState = {
+        ...storedState,
+        notifyWhatsapp: result.notifyWhatsapp,
+      };
+      saveStoredWaitlist(updated);
+      setStoredState(updated);
+      setNotifyOptIn(result.notifyWhatsapp);
+    } catch {
+      // Mantém o estado anterior; o usuário pode tentar de novo.
+    } finally {
+      setTogglingNotify(false);
     }
   };
 
@@ -342,6 +421,45 @@ export function PriorityWaitlistCard({
           isHero ? 'p-5 sm:p-6 space-y-5' : 'p-6 sm:p-8 space-y-6'
         } shadow-sm dark:shadow-none ${className}`}
       >
+        {emailPopup && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={emailPopup === 'sent' ? 'Link enviado no seu e-mail' : 'Seu link está aqui na tela'}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70"
+            onClick={() => setEmailPopup(null)}
+          >
+            <div
+              className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#17171F] border border-violet-600/45 dark:border-[#7C3AED]/45 p-6 space-y-3 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-2">
+                <CheckCircle2
+                  className="w-6 h-6 text-emerald-600 dark:text-emerald-400 shrink-0"
+                  aria-hidden="true"
+                />
+                <h3 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+                  {emailPopup === 'sent'
+                    ? 'Link enviado no seu e-mail!'
+                    : 'Seu link está aqui na tela'}
+                </h3>
+              </div>
+              <p className="text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
+                {emailPopup === 'sent'
+                  ? 'Confira sua caixa de entrada — e o spam — para abrir seu painel pessoal.'
+                  : 'Não conseguimos enviar o e-mail agora, mas seu lugar na fila está garantido — copie o link do seu painel aqui embaixo e guarde.'}
+              </p>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setEmailPopup(null)}
+                className="w-full inline-flex items-center justify-center px-4 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-sm font-semibold text-white hover:brightness-110"
+              >
+                Entendi
+              </button>
+            </div>
+          </div>
+        )}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-5">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -374,7 +492,7 @@ export function PriorityWaitlistCard({
               Vaga reservada para {storedState.email}
             </h3>
             <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">
-              Convide amigos pelo seu link exclusivo para subir na fila e liberar créditos bônus quando a sua onda for ativada.
+              Convide amigos pelo seu link exclusivo para subir na fila e liberar créditos bônus quando a sua onda for ativada. Quando sua vaga abrir, você recebe o aviso por e-mail.
             </p>
           </div>
 
@@ -551,6 +669,31 @@ export function PriorityWaitlistCard({
                 >
                   Preferências salvas! Assim que sua onda abrir, priorizaremos os cenários do seu perfil.
                 </p>
+                <p className="text-xs text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
+                  Completar objetivo ou WhatsApp vale +5 pontos de prioridade na 1ª vez
+                  e te faz subir na fila
+                  {typeof storedState.queuePosition === 'number'
+                    ? ` — sua posição atual é #${storedState.queuePosition}.`
+                    : '.'}
+                </p>
+                {storedState.whatsapp && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-white/10 dark:bg-[#17171F]">
+                    <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+                      Aviso no WhatsApp:{' '}
+                      <strong className="text-slate-950 dark:text-white">
+                        {storedState.notifyWhatsapp ? 'ativado' : 'desativado'}
+                      </strong>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={togglingNotify}
+                      onClick={() => void handleToggleNotify(!storedState.notifyWhatsapp)}
+                      className="text-xs font-semibold text-violet-700 hover:underline disabled:opacity-60 dark:text-[#A855F7]"
+                    >
+                      {storedState.notifyWhatsapp ? 'Desativar' : 'Ativar aviso no WhatsApp'}
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
             <div className="space-y-3">
@@ -560,6 +703,10 @@ export function PriorityWaitlistCard({
                   Personalize seu convite (opcional)
                 </h4>
               </div>
+              <p className="text-xs text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
+                💜 Completar seu objetivo ou WhatsApp dá +5 pontos de prioridade na 1ª vez
+                e te faz subir na fila.
+              </p>
 
               <div className="space-y-1.5">
                 <span className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]">
@@ -604,6 +751,27 @@ export function PriorityWaitlistCard({
                   className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-950 placeholder:text-slate-500 dark:bg-[#08080C] dark:border-white/15 dark:text-white dark:placeholder:text-[#71717A] focus:outline-none focus:border-[#8B5CF6]"
                 />
               </div>
+
+              {whatsapp.trim() || storedState.whatsapp ? (
+                <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2.5 dark:border-white/10 dark:bg-[#17171F] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={notifyOptIn}
+                    onChange={(e) => setNotifyOptIn(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#7C3AED]"
+                  />
+                  <span className="text-xs text-slate-700 dark:text-[#D4D4D8] leading-relaxed">
+                    Quero receber o aviso da liberação também no WhatsApp
+                    <span className="block text-slate-500 dark:text-[#A1A1AA]">
+                      O aviso por e-mail já vai de qualquer jeito. Sem o aviso, você só fica sabendo pelo e-mail.
+                    </span>
+                  </span>
+                </label>
+              ) : (
+                <p className="text-xs text-slate-600 dark:text-[#A1A1AA] leading-relaxed">
+                  Informe seu WhatsApp acima para ativar o aviso da liberação também por lá.
+                </p>
+              )}
 
               <button
                 type="submit"
@@ -661,7 +829,7 @@ export function PriorityWaitlistCard({
                 </Link>
               ) : (
                 <span className="font-medium text-slate-600 dark:text-[#A1A1AA]">
-                  Você será avisado quando sua vaga abrir.
+                  Você será avisado por e-mail quando sua vaga abrir.
                 </span>
               )}
             </div>

@@ -208,6 +208,8 @@ export interface PriorityWaitlistResult {
   status: string;
   goal: string | null;
   whatsapp: string | null;
+  /** Opt-in de aviso por WhatsApp (migração 19, default false). */
+  notifyWhatsapp: boolean;
   /** Token do painel pessoal — só vem na criação (ou na reentrada de expirado). */
   accessToken: string | null;
 }
@@ -222,6 +224,8 @@ export interface WaitlistPanelData {
   status: string;
   goal: string | null;
   whatsapp: string | null;
+  /** Opt-in de aviso por WhatsApp (migração 19, default false). */
+  notifyWhatsapp: boolean;
   priorityScore: number;
   invitedAt: string | null;
   inviteExpiresAt: string | null;
@@ -235,9 +239,16 @@ export interface ReleasedWaitlistInvite {
   referralsCount: number;
   goal: string | null;
   whatsapp: string | null;
+  /** Autorizou o aviso da liberação também no WhatsApp (migração 19). */
+  notifyWhatsapp: boolean;
   priorityScore: number;
   invitedAt: string | null;
   inviteExpiresAt: string | null;
+  /**
+   * Token NOVO do painel, rotacionado na liberação (migração 19): o
+   * link antigo deixa de valer e é este link que vai no e-mail 2.
+   */
+  accessToken: string | null;
 }
 
 export interface AdminOverview {
@@ -1238,6 +1249,7 @@ function priorityWaitlistFromRow(row: Row): PriorityWaitlistResult {
     status: asString(row.status, 'waiting'),
     goal: asString(row.goal) || null,
     whatsapp: asString(row.whatsapp) || null,
+    notifyWhatsapp: row.notify_whatsapp === true,
     accessToken: asString(row.access_token) || null,
   };
 }
@@ -1265,6 +1277,7 @@ export async function getWaitlistPanel(token: string): Promise<WaitlistPanelData
     status: asString(row.status, 'waiting'),
     goal: asString(row.goal) || null,
     whatsapp: asString(row.whatsapp) || null,
+    notifyWhatsapp: row.notify_whatsapp === true,
     priorityScore: asNumber(row.priority_score),
     invitedAt: asString(row.invited_at) || null,
     inviteExpiresAt: asString(row.invite_expires_at) || null,
@@ -1327,12 +1340,14 @@ export async function checkSignupAllowed(email: string): Promise<SignupAllowedRe
 
 /**
  * Salvar objetivo + WhatsApp da fila (migração 14): valida o par
- * (email, referral_code) no servidor e dá +5 de prioridade na 1ª vez.
+ * (email, referral_code) no servidor e dá +5 de prioridade na 1ª vez
+ * que preencher objetivo OU WhatsApp. A migração 19 aceita também o
+ * opt-in de aviso por WhatsApp (prefs.notifyWhatsapp): null = não muda.
  */
 export async function updateWaitlistPreferences(
   email: string,
   referralCode: string,
-  prefs: { goal?: string | null; whatsapp?: string | null }
+  prefs: { goal?: string | null; whatsapp?: string | null; notifyWhatsapp?: boolean | null }
 ): Promise<PriorityWaitlistResult> {
   const supabase = getSupabase();
   const { data, error } = await supabase.rpc('update_waitlist_preferences', {
@@ -1340,6 +1355,7 @@ export async function updateWaitlistPreferences(
     p_referral_code: referralCode,
     p_goal: prefs.goal ?? null,
     p_whatsapp: prefs.whatsapp ?? null,
+    p_notify_whatsapp: prefs.notifyWhatsapp ?? null,
   });
   if (error) throw toError(error, 'Não foi possível salvar suas preferências.');
   return priorityWaitlistFromRow(data as Row);
@@ -1348,6 +1364,9 @@ export async function updateWaitlistPreferences(
 /**
  * Liberar o próximo lote da fila (só admin, migração 14): os próximos
  * `limit` registros 'waiting' por prioridade viram 'invited' (48h).
+ * Migração 19: cada liberação ROTACIONA o token do painel e devolve o
+ * token novo em `accessToken` — é ele que vai no e-mail de "vaga abriu";
+ * o link antigo deixa de valer.
  */
 export async function adminReleaseWaitlistBatch(
   limit: number,
@@ -1368,10 +1387,59 @@ export async function adminReleaseWaitlistBatch(
     referralsCount: asNumber(row.referrals_count),
     goal: asString(row.goal) || null,
     whatsapp: asString(row.whatsapp) || null,
+    notifyWhatsapp: row.notify_whatsapp === true,
     priorityScore: asNumber(row.priority_score),
     invitedAt: asString(row.invited_at) || null,
     inviteExpiresAt: asString(row.invite_expires_at) || null,
+    accessToken: asString(row.access_token) || null,
   }));
+}
+
+export type WaitlistEmailKind = 'joined' | 'invited';
+
+export interface SendWaitlistEmailInput {
+  kind: WaitlistEmailKind;
+  email: string;
+  feature: string;
+  token: string;
+  queuePosition?: number | null;
+  referralCode?: string;
+  referralsCount?: number;
+  inviteExpiresAt?: string | null;
+}
+
+/**
+ * Disparar um dos 2 e-mails da fila via Edge Function
+ * send-waitlist-email (Resend). NUNCA lança exceção: se o envio falhar,
+ * devolve { sent: false } — a entrada na fila e a liberação já estão
+ * garantidas no banco e não podem ser desfeitas por falha de e-mail.
+ * A função no servidor é idempotente (não reenvia o mesmo tipo para a
+ * mesma linha) e valida o token antes de enviar.
+ */
+export async function sendWaitlistEmail(
+  input: SendWaitlistEmailInput
+): Promise<{ sent: boolean; alreadySent?: boolean }> {
+  try {
+    const supabase = getSupabase();
+    const { data, error } = await supabase.functions.invoke('send-waitlist-email', {
+      body: {
+        kind: input.kind,
+        email: input.email,
+        feature: input.feature,
+        token: input.token,
+        queuePosition: input.queuePosition ?? null,
+        referralCode: input.referralCode ?? '',
+        referralsCount: input.referralsCount ?? 0,
+        inviteExpiresAt: input.inviteExpiresAt ?? null,
+      },
+    });
+    if (error) return { sent: false };
+    const result = (data ?? {}) as { sent?: boolean; alreadySent?: boolean };
+    return { sent: result.sent === true, alreadySent: result.alreadySent === true };
+  } catch (err) {
+    console.error('sendWaitlistEmail falhou (fila garantida, e-mail pendente):', err);
+    return { sent: false };
+  }
 }
 
 // --------------------- config pública (manutenção) -------------------------

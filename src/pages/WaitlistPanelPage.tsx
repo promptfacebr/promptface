@@ -28,6 +28,7 @@ import { getThemeToggleLabel } from '../shared/theme';
 import {
   getWaitlistPanel,
   joinPriorityWaitlist,
+  sendWaitlistEmail,
   updateWaitlistPreferences,
   type WaitlistPanelData,
 } from '../lib/db';
@@ -716,6 +717,17 @@ function RejoinButton({
             try {
               const result = await joinPriorityWaitlist(email, feature);
               if (result.accessToken) {
+                // E-mail 1 com o token novo (melhor esforço: a volta para
+                // a fila já está garantida; falha de e-mail não bloqueia).
+                void sendWaitlistEmail({
+                  kind: 'joined',
+                  email: result.email,
+                  feature,
+                  token: result.accessToken,
+                  queuePosition: result.queuePosition ?? null,
+                  referralCode: result.referralCode,
+                  referralsCount: result.referralsCount,
+                });
                 navigate(`/minha-fila/${result.accessToken}`, { replace: true });
               }
               onRejoined();
@@ -754,11 +766,34 @@ function PanelPreferences({
   const [whatsapp, setWhatsapp] = useState(data.whatsapp ?? '');
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  /** Opt-in de aviso por WhatsApp — desmarcado por padrão (LGPD). */
+  const [notifyOptIn, setNotifyOptIn] = useState(data.notifyWhatsapp ?? false);
+  const [togglingNotify, setTogglingNotify] = useState(false);
 
   useEffect(() => {
     setSelectedGoal((data.goal as WaitlistGoalId | null) ?? undefined);
     setWhatsapp(data.whatsapp ?? '');
-  }, [data.goal, data.whatsapp]);
+    setNotifyOptIn(data.notifyWhatsapp ?? false);
+  }, [data.goal, data.whatsapp, data.notifyWhatsapp]);
+
+  /** Liga/desliga só o opt-in de WhatsApp, sem reabrir o formulário. */
+  const handleToggleNotify = async (next: boolean) => {
+    if (togglingNotify) return;
+    setTogglingNotify(true);
+    try {
+      await updateWaitlistPreferences(data.email, data.referralCode, {
+        goal: null,
+        whatsapp: null,
+        notifyWhatsapp: next,
+      });
+      setNotifyOptIn(next);
+      onSaved();
+    } catch {
+      // Mantém o estado anterior; dá para tentar de novo.
+    } finally {
+      setTogglingNotify(false);
+    }
+  };
 
   // Já salvou (objetivo ou WhatsApp no banco): mostra como registrado,
   // igual ao card da fila — sem formulário e sem reenvio.
@@ -766,7 +801,7 @@ function PanelPreferences({
     const goalLabel = WAITLIST_GOAL_OPTIONS.find((opt) => opt.id === data.goal)?.label;
     const waitingFooter =
       data.status === 'waiting'
-        ? 'Você será avisado quando sua vaga abrir.'
+        ? 'Você será avisado por e-mail quando sua vaga abrir.'
         : data.status === 'invited'
           ? 'Sua vaga já abriu — crie sua conta acima.'
           : data.status === 'activated'
@@ -803,6 +838,31 @@ function PanelPreferences({
             </div>
           )}
         </dl>
+        <p className="text-xs text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
+          Completar objetivo ou WhatsApp vale +5 pontos de prioridade na 1ª vez
+          e te faz subir na fila
+          {typeof data.queuePosition === 'number'
+            ? ` — sua posição atual é #${data.queuePosition}.`
+            : '.'}
+        </p>
+        {data.whatsapp && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-white/10 dark:bg-[#17171F]">
+            <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+              Aviso no WhatsApp:{' '}
+              <strong className="text-slate-950 dark:text-white">
+                {data.notifyWhatsapp ? 'ativado' : 'desativado'}
+              </strong>
+            </span>
+            <button
+              type="button"
+              disabled={togglingNotify}
+              onClick={() => void handleToggleNotify(!data.notifyWhatsapp)}
+              className="text-xs font-semibold text-violet-700 hover:underline disabled:opacity-60 dark:text-[#A855F7]"
+            >
+              {data.notifyWhatsapp ? 'Desativar' : 'Ativar aviso no WhatsApp'}
+            </button>
+          </div>
+        )}
         <p className="pt-2 border-t border-slate-200 dark:border-white/10 text-xs text-slate-600 dark:text-[#A1A1AA]">
           Enquanto aguarda: {waitingFooter}
         </p>
@@ -819,11 +879,30 @@ function PanelPreferences({
     }
     setSaving(true);
     try {
-      await updateWaitlistPreferences(data.email, data.referralCode, {
+      // +5 de prioridade só na 1ª vez (objetivo e WhatsApp estavam vazios
+      // antes): é o comportamento real da migração 14.
+      const positionBefore = data.queuePosition;
+      const result = await updateWaitlistPreferences(data.email, data.referralCode, {
         goal: selectedGoal ?? null,
         whatsapp: whatsapp.trim() || null,
+        notifyWhatsapp: whatsapp.trim() ? notifyOptIn : null,
       });
-      setFeedback('Preferências salvas! Assim que sua onda abrir, priorizaremos os cenários do seu perfil.');
+      // O +5 só existe se preencheu algo (objetivo ou WhatsApp) — salvar
+      // o formulário vazio não dá bônus (regra da migração 14).
+      const filledSomething = Boolean(selectedGoal || whatsapp.trim());
+      const gained =
+        filledSomething &&
+        typeof positionBefore === 'number' &&
+        typeof result.queuePosition === 'number'
+          ? positionBefore - result.queuePosition
+          : 0;
+      setFeedback(
+        filledSomething
+          ? gained > 0
+            ? `Preferências salvas! Você ganhou +5 de prioridade e subiu ${gained} ${gained === 1 ? 'posição' : 'posições'} na fila — agora você está na posição #${result.queuePosition}.`
+            : `Preferências salvas! Você ganhou +5 de prioridade por completar suas preferências${typeof result.queuePosition === 'number' ? ` — agora você está na posição #${result.queuePosition}` : ''}. Assim que sua onda abrir, priorizaremos os cenários do seu perfil.`
+          : 'Preferências salvas! Assim que sua onda abrir, priorizaremos os cenários do seu perfil.'
+      );
       onSaved();
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Não foi possível salvar suas preferências.');
@@ -847,7 +926,11 @@ function PanelPreferences({
           </h2>
           <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">
             Conta pra gente o que você mais quer fotografar — e deixa o WhatsApp para
-            o aviso na hora que sua vaga abrir.
+            o aviso na hora que sua vaga abrir. O aviso por e-mail já vai de qualquer jeito.
+          </p>
+          <p className="text-xs text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
+            💜 Completar seu objetivo ou WhatsApp dá +5 pontos de prioridade na 1ª vez
+            e te faz subir na fila.
           </p>
         </div>
         <div className="space-y-1.5">
@@ -892,6 +975,26 @@ function PanelPreferences({
             className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950 placeholder:text-slate-500 dark:border-white/15 dark:bg-[#08080C] dark:text-white dark:placeholder:text-[#71717A] focus:border-[#8B5CF6] focus:outline-none"
           />
         </div>
+        {whatsapp.trim() || data.whatsapp ? (
+          <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2.5 dark:border-white/10 dark:bg-[#17171F] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={notifyOptIn}
+              onChange={(e) => setNotifyOptIn(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[#7C3AED]"
+            />
+            <span className="text-xs text-slate-700 dark:text-[#D4D4D8] leading-relaxed">
+              Quero receber o aviso da liberação também no WhatsApp
+              <span className="block text-slate-500 dark:text-[#A1A1AA]">
+                O aviso por e-mail já vai de qualquer jeito.
+              </span>
+            </span>
+          </label>
+        ) : (
+          <p className="text-xs text-slate-600 dark:text-[#A1A1AA] leading-relaxed">
+            Informe seu WhatsApp acima para ativar o aviso da liberação também por lá.
+          </p>
+        )}
         <button
           type="submit"
           disabled={saving}

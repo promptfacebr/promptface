@@ -454,7 +454,7 @@ export function HomePage() {
             source="payments"
             className="mt-8"
             title="Assinaturas em breve · Lista de espera prioritária"
-            description="Entre na fila para ser avisado assim que cartão e Pix Automático forem liberados — e convide amigos para subir na fila e ganhar até +20 créditos no lançamento."
+            description="Entre na fila para ser avisado por e-mail assim que cartão e Pix Automático forem liberados — e convide amigos para subir na fila e ganhar até +20 créditos no lançamento."
             ctaLabel="Avisar-me"
           />
         )}

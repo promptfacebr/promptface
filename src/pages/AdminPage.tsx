@@ -11,6 +11,7 @@ import {
   adminDeleteNotice,
   adminDeleteScenario,
   adminReleaseWaitlistBatch,
+  sendWaitlistEmail,
   adminSetWaitlistLeadpageEnabled,
   adminSetSignupWaitlistOnly,
   adminSetFalQuota,
@@ -410,9 +411,31 @@ export function AdminPage() {
         releaseFeatureFilter === 'all' ? null : releaseFeatureFilter
       );
       setLastReleased(released);
+      // E-mail 2 ("vaga abriu") para cada liberado, com o token novo
+      // rotacionado na liberação. A liberação já está garantida — falha
+      // de e-mail não desfaz nada, só é reportada aqui.
+      let emailsSent = 0;
+      let emailsFailed = 0;
+      for (const invite of released) {
+        if (!invite.accessToken) {
+          emailsFailed += 1;
+          continue;
+        }
+        const result = await sendWaitlistEmail({
+          kind: 'invited',
+          email: invite.email,
+          feature: invite.feature,
+          token: invite.accessToken,
+          referralCode: invite.referralCode,
+          referralsCount: invite.referralsCount,
+          inviteExpiresAt: invite.inviteExpiresAt,
+        });
+        if (result.sent || result.alreadySent) emailsSent += 1;
+        else emailsFailed += 1;
+      }
       setFeedback(
         released.length > 0
-          ? `${released.length} ${released.length === 1 ? 'convidado liberado' : 'convidados liberados'} da fila (48h para ativar).`
+          ? `${released.length} ${released.length === 1 ? 'convidado liberado' : 'convidados liberados'} da fila (48h para ativar). E-mails de liberação enviados: ${emailsSent} de ${released.length}${emailsFailed > 0 ? ` — ${emailsFailed} ${emailsFailed === 1 ? 'falhou' : 'falharam'} (o link novo está no CSV; reenvie manualmente se precisar).` : '.'}`
           : 'Ninguém na fila para liberar.'
       );
       await loadAdmin();
@@ -480,7 +503,7 @@ export function AdminPage() {
     if (lastReleased.length === 0) return;
     const esc = (v: string | number | null) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const header =
-      'email,feature,referral_code,referrals_count,goal,whatsapp,priority_score,invited_at,invite_expires_at';
+      'email,feature,referral_code,referrals_count,goal,whatsapp,notify_whatsapp,priority_score,invited_at,invite_expires_at';
     const lines = lastReleased.map((r) =>
       [
         r.email,
@@ -489,6 +512,7 @@ export function AdminPage() {
         r.referralsCount,
         r.goal,
         r.whatsapp,
+        r.notifyWhatsapp ? 'sim' : 'nao',
         r.priorityScore,
         r.invitedAt,
         r.inviteExpiresAt,
@@ -1507,6 +1531,7 @@ export function AdminPage() {
                     <th className="py-3 px-4">Código</th>
                     <th className="py-3 px-4">Indicações</th>
                     <th className="py-3 px-4">Objetivo</th>
+                    <th className="py-3 px-4">WhatsApp</th>
                     <th className="py-3 px-4">Expira em</th>
                   </tr>
                 </thead>
@@ -1525,6 +1550,15 @@ export function AdminPage() {
                       </td>
                       <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
                         {r.goal ?? '—'}
+                      </td>
+                      <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                        {r.notifyWhatsapp ? (
+                          <span className="inline-flex px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold">
+                            Aviso autorizado
+                          </span>
+                        ) : (
+                          '—'
+                        )}
                       </td>
                       <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
                         {r.inviteExpiresAt

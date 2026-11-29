@@ -807,7 +807,7 @@ export function PlansPage() {
               headingId="lista-espera-pagamentos"
               inputRef={waitlistInputRef}
               title="Pagamentos recorrentes em breve (Cartão e Pix Automático)"
-              description="Entre na lista de espera prioritária para ser avisado assim que as assinaturas em reais (BRL) forem liberadas — e convide amigos para ganhar créditos bônus."
+              description="Entre na lista de espera prioritária para ser avisado por e-mail assim que as assinaturas em reais (BRL) forem liberadas — e convide amigos para ganhar créditos bônus."
               ctaLabel="Entrar na lista"
             />
           </section>
