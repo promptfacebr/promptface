@@ -104,6 +104,23 @@ function readSitePreviewFlag(search: string): boolean {
   }
 }
 
+/**
+ * Acesso direto do admin no pré-lançamento: visitar
+ * /acesso-juniorhaddad liga a prévia do site completo e leva ao /login.
+ * Não concede acesso por si só — o login com a conta admin continua
+ * obrigatório; é só um atalho sem botão público na Leadpage.
+ */
+function AdminAccessRedirect() {
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(SITE_PREVIEW_STORAGE_KEY, '1');
+    } catch {
+      // Ignora se o armazenamento não estiver disponível.
+    }
+  }, []);
+  return <Navigate to="/login" replace />;
+}
+
 function AppShell() {
   const { user, loading, config, refreshConfig } = useAuth();
   const location = useLocation();
@@ -177,6 +194,7 @@ function AppShell() {
                 <Routes>
                   <Route path="/" element={<HomePage />} />
                   <Route path="/lista-de-espera" element={<WaitlistLeadPage />} />
+                  <Route path="/acesso-juniorhaddad" element={<AdminAccessRedirect />} />
                   <Route path="/cenarios" element={<ScenariosPage />} />
                   <Route path="/planos" element={<PlansPage />} />
                   <Route path="/convites" element={<InvitePage />} />

@@ -5,7 +5,6 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
-  Lock,
   Moon,
   ShieldCheck,
   Sparkles,
@@ -98,15 +97,6 @@ export function WaitlistLeadPage() {
               <span className="hidden sm:inline">{toggleShort}</span>
             </button>
 
-            <Link
-              to="/login"
-              aria-label="Já tenho acesso — Entrar na minha conta"
-              className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-950 hover:border-violet-700 hover:bg-violet-50 dark:border-white/15 dark:bg-[#17171F] dark:text-white dark:hover:border-[#8B5CF6] dark:hover:bg-white/10 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-            >
-              <Lock className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7] shrink-0" aria-hidden="true" />
-              <span className="sm:hidden">Entrar</span>
-              <span className="hidden sm:inline">Já tenho acesso · Entrar</span>
-            </Link>
           </div>
         </div>
       </header>
@@ -429,15 +419,15 @@ export function WaitlistLeadPage() {
             <span>© {new Date().getFullYear()} PromptFace · promptface.com.br</span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
-            <Link to="/termos" className="hover:text-slate-950 dark:hover:text-white transition-colors">
+            <button type="button" onClick={scrollToWaitlistForm} className="hover:text-slate-950 dark:hover:text-white transition-colors">
               Termos de Uso
-            </Link>
-            <Link to="/privacidade" className="hover:text-slate-950 dark:hover:text-white transition-colors">
+            </button>
+            <button type="button" onClick={scrollToWaitlistForm} className="hover:text-slate-950 dark:hover:text-white transition-colors">
               Privacidade
-            </Link>
-            <Link to="/lgpd" className="hover:text-slate-950 dark:hover:text-white transition-colors">
+            </button>
+            <button type="button" onClick={scrollToWaitlistForm} className="hover:text-slate-950 dark:hover:text-white transition-colors">
               LGPD
-            </Link>
+            </button>
             <a
               href="mailto:contato@promptface.com.br"
               className="hover:text-slate-950 dark:hover:text-white transition-colors"

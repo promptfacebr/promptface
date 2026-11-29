@@ -292,13 +292,6 @@ export function PriorityWaitlistCard({
     }
   };
 
-  const handleChangeEmail = () => {
-    saveStoredWaitlist(null);
-    setStoredState(null);
-    setPreferencesFeedback(null);
-    setErrorMsg(null);
-  };
-
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://www.promptface.com.br';
   const referralLink = storedState
@@ -355,13 +348,6 @@ export function PriorityWaitlistCard({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleChangeEmail}
-            className="self-start text-xs font-medium text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white underline whitespace-nowrap"
-          >
-            Trocar e-mail
-          </button>
         </div>
 
         <div className={`grid grid-cols-1 ${isHero ? 'gap-4' : 'lg:grid-cols-12 gap-6'}`}>
@@ -461,6 +447,16 @@ export function PriorityWaitlistCard({
               isHero ? '' : 'lg:col-span-5'
             } rounded-xl border border-slate-200 bg-slate-50/80 dark:border-white/10 dark:bg-[#101018] p-4 sm:p-5 space-y-4 flex flex-col justify-between`}
           >
+            {storedState.preferencesSaved ? (
+              <div className="space-y-3">
+                <p
+                  role="status"
+                  className="text-xs font-medium text-violet-800 dark:text-[#C4B5FD]"
+                >
+                  Preferências salvas! Assim que sua onda abrir, priorizaremos os cenários do seu perfil.
+                </p>
+              </div>
+            ) : (
             <div className="space-y-3">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
@@ -533,6 +529,7 @@ export function PriorityWaitlistCard({
                 </p>
               )}
             </div>
+            )}
 
             <div className="pt-3 border-t border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-slate-600 dark:text-[#A1A1AA]">
@@ -630,7 +627,7 @@ export function PriorityWaitlistCard({
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-md shadow-[#7C3AED]/25 hover:brightness-110 disabled:opacity-60 transition-all whitespace-nowrap shrink-0"
+              className="pf-snake-btn inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-md shadow-[#7C3AED]/25 hover:brightness-110 disabled:opacity-60 transition-all whitespace-nowrap shrink-0"
             >
               {submitting && <ButtonSpinner size="sm" />}
               <span>{submitting ? 'Reservando...' : resolvedCta}</span>

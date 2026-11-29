@@ -80,6 +80,50 @@
   }
 }
 
+/* Efeito "minhoca" na borda do botão de entrar na fila: um brilho violeta/rosa
+   percorre as bordas em loop. O anel é um ::before 2px maior que o botão, com
+   gradiente cônico girando; sem @property o gradiente fica estático (fallback). */
+@property --pf-snake-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes pf-snake-spin {
+  to {
+    --pf-snake-angle: 360deg;
+  }
+}
+
+.pf-snake-btn {
+  position: relative;
+  isolation: isolate;
+}
+
+.pf-snake-btn::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  border-radius: 0.875rem;
+  background: linear-gradient(135deg, #a855f7, #ec4899);
+  background: conic-gradient(
+    from var(--pf-snake-angle),
+    transparent 0deg,
+    #a855f7 70deg,
+    #ec4899 130deg,
+    transparent 200deg,
+    transparent 360deg
+  );
+  animation: pf-snake-spin 2.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-snake-btn::before {
+    animation: none;
+  }
+}
+
 /* Destaque do tour inicial: anel violeta no elemento do passo sem escurecer a tela. */
 .pf-tour-highlight {
   outline: 3px solid #8b5cf6;
