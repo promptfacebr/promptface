@@ -926,7 +926,7 @@ function PanelPreferences({
           </h2>
           <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">
             Conta pra gente o que você mais quer fotografar — e deixa o WhatsApp para
-            o aviso na hora que sua vaga abrir. O aviso por e-mail já vai de qualquer jeito.
+            o aviso na hora que sua vaga abrir. O aviso por e-mail já está garantido.
           </p>
           <p className="text-xs text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
             💜 Completar seu objetivo ou WhatsApp dá +5 pontos de prioridade na 1ª vez
@@ -986,7 +986,7 @@ function PanelPreferences({
             <span className="text-xs text-slate-700 dark:text-[#D4D4D8] leading-relaxed">
               Quero receber o aviso da liberação também no WhatsApp
               <span className="block text-slate-500 dark:text-[#A1A1AA]">
-                O aviso por e-mail já vai de qualquer jeito.
+                O aviso por e-mail já está garantido.
               </span>
             </span>
           </label>

@@ -766,7 +766,7 @@ export function PriorityWaitlistCard({
                   <span className="text-xs text-slate-700 dark:text-[#D4D4D8] leading-relaxed">
                     Quero receber o aviso da liberação também no WhatsApp
                     <span className="block text-slate-500 dark:text-[#A1A1AA]">
-                      O aviso por e-mail já vai de qualquer jeito. Sem o aviso, você só fica sabendo pelo e-mail.
+                      O aviso por e-mail já está garantido. Sem o aviso, você só fica sabendo pelo e-mail.
                     </span>
                   </span>
                 </label>
