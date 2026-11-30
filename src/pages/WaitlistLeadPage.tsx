@@ -12,6 +12,7 @@ import {
   Moon,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
@@ -858,6 +859,10 @@ export function WaitlistLeadPage() {
               <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
                 {activeScenarios.length} cenários prontos em {categoryCount} categorias
               </h2>
+              <p className="mt-2 inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-violet-700 dark:text-[#C4B5FD]">
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                Cenários novos todos os dias
+              </p>
             </div>
 
             {/* Interactive Style Filter Tabs */}
