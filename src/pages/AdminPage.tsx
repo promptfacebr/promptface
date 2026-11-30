@@ -131,6 +131,23 @@ function formatWaitlistDate(iso: string | null): string {
   });
 }
 
+// Criação de cenários em massa — status de cada foto da leva.
+type BulkScenarioStatus = 'enviando' | 'descrevendo' | 'pronto' | 'erro';
+
+function bulkScenarioStatusLabel(status: BulkScenarioStatus): string {
+  if (status === 'enviando') return 'Enviando…';
+  if (status === 'descrevendo') return 'Descrevendo…';
+  if (status === 'pronto') return 'Pronto';
+  return 'Erro';
+}
+
+function bulkScenarioStatusClass(status: BulkScenarioStatus): string {
+  if (status === 'pronto') return 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-300';
+  if (status === 'erro') return 'bg-red-100 text-red-900 dark:bg-red-500/15 dark:text-red-300';
+  if (status === 'descrevendo') return 'bg-violet-100 text-violet-900 dark:bg-[#7C3AED]/20 dark:text-[#C4B5FD]';
+  return 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-[#A1A1AA]';
+}
+
 export function AdminPage() {
   const { refreshConfig, config } = useAuth();
   const { addToast } = useToast();
@@ -189,6 +206,35 @@ export function AdminPage() {
   const [scenarioSearch, setScenarioSearch] = useState('');
   const [catalogSubTab, setCatalogSubTab] = useState<'cenarios' | 'categorias'>('cenarios');
   const [scenarioModalOpen, setScenarioModalOpen] = useState(false);
+
+  // Cenários em massa — criar vários de uma vez a partir de fotos
+  interface BulkScenarioDraft {
+    id: string;
+    file: File;
+    fileName: string;
+    imageUrl: string;
+    title: string;
+    description: string;
+    outfit: string;
+    environment: string;
+    pose: string;
+    lighting: string;
+    style: string;
+    categoryId: string;
+    popular: boolean;
+    active: boolean;
+    status: BulkScenarioStatus;
+    error: string | null;
+  }
+  const BULK_MAX_PHOTOS = 10;
+  const BULK_CONCURRENCY = 2;
+  const [bulkDrafts, setBulkDrafts] = useState<BulkScenarioDraft[]>([]);
+  const [bulkProcessing, setBulkProcessing] = useState(false);
+  const [bulkSaving, setBulkSaving] = useState(false);
+  const [bulkSaveProgress, setBulkSaveProgress] = useState('');
+  const [bulkExpandedId, setBulkExpandedId] = useState<string | null>(null);
+  const [confirmClearBulk, setConfirmClearBulk] = useState(false);
+  const bulkReadyCount = bulkDrafts.filter((d) => d.status === 'pronto').length;
 
   // Categorias — formulário criar/editar
   const [categoryForm, setCategoryForm] = useState({ name: '', description: '', image: '' });
@@ -540,6 +586,161 @@ export function AdminPage() {
       });
     } finally {
       setDescribingScene(false);
+    }
+  };
+
+  // --- Cenários em massa: enviar várias fotos, descrever e salvar tudo ---
+  const bulkCategories = () =>
+    (data?.categories ?? []).map((c) => ({ id: c.id, name: c.name }));
+
+  const bulkFallbackCategoryId = () => bulkCategories()[0]?.id ?? 'luxo';
+
+  const updateBulkDraft = (id: string, patch: Partial<BulkScenarioDraft>) => {
+    setBulkDrafts((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
+  };
+
+  const processBulkPhoto = async (draft: BulkScenarioDraft) => {
+    try {
+      const url = await uploadSiteImage(draft.file, 'cenario-foto');
+      updateBulkDraft(draft.id, { imageUrl: url, status: 'descrevendo' });
+      const scene = await describeScene(url, bulkCategories());
+      updateBulkDraft(draft.id, {
+        title: scene.title,
+        description: scene.description,
+        outfit: scene.outfit,
+        environment: scene.environment,
+        pose: scene.pose,
+        lighting: scene.lighting,
+        style: scene.style,
+        // A IA sugere a categoria; se não sugeriu nada, mantém a atual.
+        categoryId: scene.categoryId !== '' ? scene.categoryId : draft.categoryId,
+        status: 'pronto',
+        error: null,
+      });
+    } catch (err) {
+      updateBulkDraft(draft.id, {
+        status: 'erro',
+        error: err instanceof Error ? err.message : 'Não foi possível descrever a foto.',
+      });
+    }
+  };
+
+  const handleBulkFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const picked = Array.from(files);
+    const limited = picked.slice(0, BULK_MAX_PHOTOS);
+    if (picked.length > BULK_MAX_PHOTOS) {
+      setFeedback(
+        `Só as ${BULK_MAX_PHOTOS} primeiras fotos foram adicionadas — escolha o restante numa próxima leva.`,
+      );
+    }
+    const fallbackCategoryId = bulkFallbackCategoryId();
+    const drafts: BulkScenarioDraft[] = limited.map((file) => ({
+      id: crypto.randomUUID(),
+      file,
+      fileName: file.name,
+      imageUrl: '',
+      title: '',
+      description: '',
+      outfit: '',
+      environment: '',
+      pose: '',
+      lighting: '',
+      style: '',
+      categoryId: fallbackCategoryId,
+      popular: false,
+      active: true,
+      status: 'enviando',
+      error: null,
+    }));
+    setBulkDrafts((prev) => [...prev, ...drafts]);
+    setBulkProcessing(true);
+    try {
+      // Descreve 2 fotos por vez para não estourar o ritmo da IA.
+      const queue = [...drafts];
+      const workers = Array.from({ length: BULK_CONCURRENCY }, async () => {
+        while (queue.length > 0) {
+          const next = queue.shift();
+          if (!next) break;
+          await processBulkPhoto(next);
+        }
+      });
+      await Promise.all(workers);
+    } finally {
+      setBulkProcessing(false);
+    }
+  };
+
+  const retryBulkDraft = async (draft: BulkScenarioDraft) => {
+    updateBulkDraft(draft.id, { status: 'enviando', error: null });
+    await processBulkPhoto(draft);
+  };
+
+  const handleSaveBulk = async () => {
+    const ready = bulkDrafts.filter((d) => d.status === 'pronto');
+    const valid = ready.filter(
+      (d) =>
+        d.title.trim() !== '' &&
+        d.description.trim() !== '' &&
+        d.imageUrl.trim() !== '' &&
+        d.categoryId.trim() !== '',
+    );
+    const skipped = ready.length - valid.length;
+    if (valid.length === 0) {
+      addToast({
+        title: 'Nada para adicionar',
+        description:
+          skipped > 0
+            ? 'Os cenários prontos estão com algum campo vazio — preencha título, descrição e categoria antes de salvar.'
+            : 'Nenhum cenário pronto para adicionar.',
+        variant: 'error',
+      });
+      return;
+    }
+    setBulkSaving(true);
+    let saved = 0;
+    const failedNames: string[] = [];
+    try {
+      for (let i = 0; i < valid.length; i += 1) {
+        const d = valid[i]!;
+        setBulkSaveProgress(`Salvando ${i + 1}/${valid.length}…`);
+        try {
+          await adminCreateScenario({
+            categoryId: d.categoryId,
+            title: d.title,
+            description: d.description,
+            image: d.imageUrl,
+            defaultOutfit: d.outfit,
+            defaultEnvironment: d.environment,
+            defaultPose: d.pose,
+            defaultLighting: d.lighting,
+            defaultStyle: d.style,
+            popular: d.popular,
+            active: d.active,
+          });
+          saved += 1;
+          setBulkDrafts((prev) => prev.filter((x) => x.id !== d.id));
+        } catch (err) {
+          failedNames.push(d.fileName);
+          updateBulkDraft(d.id, {
+            status: 'erro',
+            error: err instanceof Error ? err.message : 'Não foi possível criar o cenário.',
+          });
+        }
+      }
+      const parts = [`${saved} ${saved === 1 ? 'cenário adicionado' : 'cenários adicionados'}.`];
+      if (failedNames.length > 0) {
+        parts.push(`Falharam ${failedNames.length}: ${failedNames.join(', ')} — ficaram na lista para tentar de novo.`);
+      }
+      if (skipped > 0) {
+        parts.push(`${skipped} ${skipped === 1 ? 'ficou' : 'ficaram'} de fora por estar com algum campo vazio.`);
+      }
+      setFeedback(parts.join(' '));
+      setBulkExpandedId(null);
+      await loadAdmin();
+    } finally {
+      setBulkSaving(false);
+      setBulkSaveProgress('');
     }
   };
 
@@ -1288,6 +1489,272 @@ export function AdminPage() {
 
           {catalogSubTab === 'cenarios' && (
             <div className="space-y-6">
+              <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="flex-1 space-y-1">
+                    <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+                      Criar vários cenários de uma vez
+                    </h2>
+                    <p className="text-xs text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
+                      Escolha até {BULK_MAX_PHOTOS} fotos — a IA descreve cada uma (título,
+                      descrição, roupa, ambiente, pose, luz, estilo e categoria) e você revisa
+                      tudo antes de adicionar ao site. O rosto das fotos nunca é descrito.
+                    </p>
+                  </div>
+                  <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#7C3AED] text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#6D28D9] cursor-pointer whitespace-nowrap disabled:opacity-60">
+                    {bulkProcessing && <ButtonSpinner size="xs" />}
+                    <span>{bulkProcessing ? 'Descrevendo…' : 'Escolher fotos'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      disabled={bulkProcessing || bulkSaving}
+                      onChange={(e) => {
+                        const files = e.target.files;
+                        e.target.value = '';
+                        if (files) void handleBulkFiles(files);
+                      }}
+                    />
+                  </label>
+                </div>
+
+                {bulkDrafts.length > 0 && (
+                  <>
+                    <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+                      {bulkDrafts.length} {bulkDrafts.length === 1 ? 'foto' : 'fotos'} ·{' '}
+                      {bulkReadyCount} {bulkReadyCount === 1 ? 'pronta' : 'prontas'} para adicionar
+                    </p>
+                    <ul className="space-y-3">
+                      {bulkDrafts.map((d) => (
+                        <li
+                          key={d.id}
+                          className="rounded-xl border border-slate-200 bg-slate-50/60 dark:border-white/10 dark:bg-[#101018] p-3 space-y-3"
+                        >
+                          <div className="flex gap-3">
+                            {d.imageUrl !== '' ? (
+                              <img
+                                src={d.imageUrl}
+                                alt=""
+                                className="w-14 h-[4.5rem] shrink-0 object-cover rounded-lg border border-slate-300 dark:border-white/15"
+                              />
+                            ) : (
+                              <div className="w-14 h-[4.5rem] shrink-0 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 flex items-center justify-center">
+                                <ButtonSpinner size="xs" />
+                              </div>
+                            )}
+                            <div className="flex-1 min-w-0 space-y-2">
+                              <div className="flex flex-col sm:flex-row gap-2">
+                                <input
+                                  type="text"
+                                  value={d.title}
+                                  onChange={(e) => updateBulkDraft(d.id, { title: e.target.value })}
+                                  placeholder="Título do cenário"
+                                  aria-label={`Título de ${d.fileName}`}
+                                  disabled={bulkSaving}
+                                  className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                                />
+                                <select
+                                  value={d.categoryId}
+                                  onChange={(e) => updateBulkDraft(d.id, { categoryId: e.target.value })}
+                                  aria-label={`Categoria de ${d.fileName}`}
+                                  disabled={bulkSaving}
+                                  className="w-full sm:w-44 shrink-0 px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                                >
+                                  {data.categories.map((c) => (
+                                    <option key={c.id} value={c.id}>
+                                      {c.name}
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setBulkDrafts((prev) => prev.filter((x) => x.id !== d.id));
+                                    if (bulkExpandedId === d.id) setBulkExpandedId(null);
+                                  }}
+                                  disabled={bulkSaving}
+                                  aria-label={`Remover ${d.fileName} da lista`}
+                                  className="inline-flex items-center justify-center w-9 h-9 shrink-0 rounded-xl border border-slate-300 text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white disabled:opacity-50"
+                                >
+                                  <X className="h-4 w-4" />
+                                </button>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2 text-xs">
+                                <span
+                                  className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${bulkScenarioStatusClass(d.status)}`}
+                                >
+                                  {bulkScenarioStatusLabel(d.status)}
+                                </span>
+                                <span className="text-slate-500 dark:text-[#A1A1AA] truncate max-w-56">
+                                  {d.fileName}
+                                </span>
+                                {d.status === 'erro' && (
+                                  <>
+                                    <span className="text-red-600 dark:text-red-400">{d.error}</span>
+                                    <button
+                                      type="button"
+                                      disabled={bulkSaving}
+                                      onClick={() => void retryBulkDraft(d)}
+                                      className="font-semibold text-violet-700 hover:underline disabled:opacity-50 dark:text-[#A855F7]"
+                                    >
+                                      Tentar de novo
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setBulkExpandedId(bulkExpandedId === d.id ? null : d.id)}
+                                className="text-xs font-semibold text-violet-700 hover:underline dark:text-[#A855F7]"
+                              >
+                                {bulkExpandedId === d.id ? 'Esconder detalhes' : 'Editar detalhes'}
+                              </button>
+                            </div>
+                          </div>
+                          {bulkExpandedId === d.id && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div className="sm:col-span-2">
+                                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Descrição</label>
+                                <input
+                                  type="text"
+                                  value={d.description}
+                                  onChange={(e) => updateBulkDraft(d.id, { description: e.target.value })}
+                                  disabled={bulkSaving}
+                                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Roupa padrão</label>
+                                <input
+                                  type="text"
+                                  value={d.outfit}
+                                  onChange={(e) => updateBulkDraft(d.id, { outfit: e.target.value })}
+                                  disabled={bulkSaving}
+                                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Ambiente padrão</label>
+                                <input
+                                  type="text"
+                                  value={d.environment}
+                                  onChange={(e) => updateBulkDraft(d.id, { environment: e.target.value })}
+                                  disabled={bulkSaving}
+                                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Pose padrão</label>
+                                <input
+                                  type="text"
+                                  value={d.pose}
+                                  onChange={(e) => updateBulkDraft(d.id, { pose: e.target.value })}
+                                  disabled={bulkSaving}
+                                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Iluminação padrão</label>
+                                <input
+                                  type="text"
+                                  value={d.lighting}
+                                  onChange={(e) => updateBulkDraft(d.id, { lighting: e.target.value })}
+                                  disabled={bulkSaving}
+                                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Estilo fotográfico padrão</label>
+                                <input
+                                  type="text"
+                                  value={d.style}
+                                  onChange={(e) => updateBulkDraft(d.id, { style: e.target.value })}
+                                  disabled={bulkSaving}
+                                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                                />
+                              </div>
+                              <div className="sm:col-span-2 flex items-center gap-6">
+                                <label className="inline-flex items-center gap-2 text-xs text-slate-900 dark:text-white cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={d.popular}
+                                    onChange={(e) => updateBulkDraft(d.id, { popular: e.target.checked })}
+                                    disabled={bulkSaving}
+                                    className="h-4 w-4 accent-[#7C3AED]"
+                                  />
+                                  Popular
+                                </label>
+                                <label className="inline-flex items-center gap-2 text-xs text-slate-900 dark:text-white cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={d.active}
+                                    onChange={(e) => updateBulkDraft(d.id, { active: e.target.checked })}
+                                    disabled={bulkSaving}
+                                    className="h-4 w-4 accent-[#7C3AED]"
+                                  />
+                                  Ativo no site
+                                </label>
+                              </div>
+                            </div>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={bulkSaving || bulkProcessing || bulkReadyCount === 0}
+                        onClick={() => void handleSaveBulk()}
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white disabled:opacity-60"
+                      >
+                        {bulkSaving && <ButtonSpinner size="sm" />}
+                        <span>
+                          {bulkSaving
+                            ? bulkSaveProgress || 'Salvando…'
+                            : `Adicionar todos ao site (${bulkReadyCount})`}
+                        </span>
+                      </button>
+                      {confirmClearBulk ? (
+                        <span className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBulkDrafts([]);
+                              setBulkExpandedId(null);
+                              setConfirmClearBulk(false);
+                            }}
+                            className="inline-flex items-center justify-center whitespace-nowrap rounded-lg bg-red-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-red-700"
+                          >
+                            Confirmar
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmClearBulk(false)}
+                            className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-slate-400 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:border-white/30 dark:hover:text-white"
+                          >
+                            Cancelar
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={bulkProcessing || bulkSaving}
+                          onClick={() => setConfirmClearBulk(true)}
+                          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white disabled:opacity-60"
+                        >
+                          Limpar lista
+                        </button>
+                      )}
+                      {bulkProcessing && (
+                        <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+                          Descrevendo as fotos, 2 por vez…
+                        </span>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
               <div className="flex justify-end">
                 <button
                   type="button"
