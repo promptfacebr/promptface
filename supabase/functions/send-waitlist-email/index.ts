@@ -12,10 +12,14 @@
 //   service_role, se o hash sha256 do token bate com a linha da fila
 //   daquele e-mail. Sem o token certo, nada é enviado — então ninguém
 //   usa esta função para disparar e-mail para terceiros.
-// - A linha acabou de ser criada pelo cadastro: a busca tenta 3 vezes com
-//   pausa e, se não achar por (e-mail + feature), procura só pelo e-mail
-//   (o hash do token continua validando o dono da linha). Se não achar,
-//   registra e-mail + feature + kind no log para diagnóstico.
+// - A função NUNCA lê a tabela waitlist direto: a leitura e o carimbo
+//   de envio passam pelos RPCs security definer get_waitlist_email_row
+//   e mark_waitlist_email_sent (migração 20). A leitura direta com a
+//   chave de servidor devolvia "permission denied for table waitlist"
+//   (logs de 30/11 ~07:52) mesmo com a linha existindo — os RPCs rodam
+//   como dono da tabela e passam pelo RLS, como o resto da fila.
+// - A leitura tenta 3 vezes com pausa e, se não achar, registra e-mail +
+//   feature + kind no log para diagnóstico.
 // - kind=invited só admin (mesma verificação de describe-scene: JWT da
 //   sessão + RPC is_admin()).
 // - Cada tipo só é enviado UMA vez por linha: a função só envia se o
@@ -114,13 +118,13 @@ serve(async (req) => {
     }
 
     const admin = createClient(supabaseUrl, serviceKey);
-    const selectColumns =
-      'email, feature, status, access_token_hash, joined_email_sent_at, invited_email_sent_at';
+    // O hash do token é a credencial: o RPC só devolve a linha quando ele
+    // bate com o guardado (sem o token certo, nada é devolvido).
+    const tokenHash = await sha256Hex(token);
     type WaitlistRow = {
       email: string;
       feature: string;
       status: string;
-      access_token_hash: string | null;
       joined_email_sent_at: string | null;
       invited_email_sent_at: string | null;
     };
@@ -129,14 +133,14 @@ serve(async (req) => {
     // quando o site chama a função em segundo plano).
     let row: WaitlistRow | null = null;
     for (let attempt = 0; attempt < 3 && !row; attempt++) {
-      const { data, error: lookupError } = await admin
-        .from('waitlist')
-        .select(selectColumns)
-        .eq('email', email)
-        .eq('feature', feature)
-        .maybeSingle();
-      if (data) {
-        row = data as WaitlistRow;
+      const { data, error: lookupError } = await admin.rpc('get_waitlist_email_row', {
+        p_email: email,
+        p_feature: feature,
+        p_token_hash: tokenHash,
+      });
+      const rows = (Array.isArray(data) ? data : data ? [data] : []) as WaitlistRow[];
+      if (rows.length > 0) {
+        row = rows[0];
       } else {
         if (lookupError) {
           console.error('send-waitlist-email lookup error', kind, lookupError.message);
@@ -144,25 +148,9 @@ serve(async (req) => {
         if (attempt < 2) await new Promise((r) => setTimeout(r, 400));
       }
     }
-    // Fallback: procura só pelo e-mail (qualquer feature). O hash do token
-    // continua validando que o pedido é do dono da linha, então ninguém
-    // usa isto para disparar e-mail para terceiros.
-    if (!row) {
-      const { data: rowByEmail } = await admin
-        .from('waitlist')
-        .select(selectColumns)
-        .eq('email', email)
-        .maybeSingle();
-      if (rowByEmail) row = rowByEmail as WaitlistRow;
-    }
     if (!row) {
       console.error('send-waitlist-email cadastro não encontrado', { email, feature, kind });
       return jsonResponse({ error: 'Cadastro não encontrado na lista de espera.' }, 404);
-    }
-    // O token precisa bater com o hash guardado — sem isso, nada é enviado.
-    const tokenHash = await sha256Hex(token);
-    if (row.access_token_hash !== tokenHash) {
-      return jsonResponse({ error: 'Token do painel inválido para este e-mail.' }, 403);
     }
     if (kind === 'invited' && row.status !== 'invited') {
       return jsonResponse({ error: 'A vaga deste e-mail ainda não foi liberada.' }, 409);
@@ -213,13 +201,17 @@ serve(async (req) => {
       return jsonResponse({ error: 'Não foi possível enviar o e-mail agora.' }, 502);
     }
 
-    // Marca o envio (só se ainda estiver vazio — protege contra corrida).
-    await admin
-      .from('waitlist')
-      .update({ [sentColumn]: new Date().toISOString() })
-      .eq('email', email)
-      .eq('feature', feature)
-      .is(sentColumn, null);
+    // Marca o envio via RPC (só se o carimbo ainda estiver vazio — protege
+    // contra corrida). Se a marcação falhar, o e-mail já foi enviado; o
+    // log registra para não passar batido.
+    const { error: markError } = await admin.rpc('mark_waitlist_email_sent', {
+      p_email: email,
+      p_feature: row.feature,
+      p_kind: kind,
+    });
+    if (markError) {
+      console.error('send-waitlist-email mark error', kind, markError.message);
+    }
 
     return jsonResponse({ ok: true, sent: true });
   } catch (err) {
