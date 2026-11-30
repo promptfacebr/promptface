@@ -153,24 +153,30 @@ export const HERO_SHOWCASE_POOL = [
 export const BEFORE_AFTER_PAIRS: BeforeAfterPair[] = [
   {
     id: 'pair-milan',
-    title: 'Editorial de Moda em Milão',
-    scenarioLabel: 'Selfie em casa → Ensaio em Milão',
-    beforeImage: '/src/assets/images/ba_selfie_woman_1795644051551.jpg',
-    afterImage: '/src/assets/images/ba_result_milan_1795644051857.jpg',
+    title: 'Noite no Terraço',
+    scenarioLabel: 'Selfie em casa → Terraço à noite',
+    beforeImage:
+      'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/ba-antes-selfie.webp',
+    afterImage:
+      'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/ba-depois-terraco-noite.webp',
   },
   {
     id: 'pair-astronaut',
-    title: 'Astronauta em Órbita',
-    scenarioLabel: 'Selfie no parque → Cúpula espacial',
-    beforeImage: '/src/assets/images/ba_selfie_man_glasses_1795644052386.jpg',
-    afterImage: '/src/assets/images/ba_astronaut_fixed_1795644946084.jpg',
+    title: 'Noite na Cidade',
+    scenarioLabel: 'Selfie em casa → Cidade à noite',
+    beforeImage:
+      'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/ba-antes-selfie.webp',
+    afterImage:
+      'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/ba-depois-cidade-noite.webp',
   },
   {
     id: 'pair-1920s',
-    title: 'Anos 1920 em Nova York',
-    scenarioLabel: 'Selfie no café → Clássico anos 20',
-    beforeImage: '/src/assets/images/ba_selfie_cafe_1795644054031.jpg',
-    afterImage: '/src/assets/images/ba_result_1920s_1795644054285.jpg',
+    title: 'Pôr do Sol nas Montanhas',
+    scenarioLabel: 'Selfie em casa → Montanhas ao pôr do sol',
+    beforeImage:
+      'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/ba-antes-selfie.webp',
+    afterImage:
+      'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/ba-depois-por-do-sol.webp',
   },
 ];
 
