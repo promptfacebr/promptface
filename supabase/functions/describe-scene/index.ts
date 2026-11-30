@@ -1,19 +1,24 @@
 // PromptFace — describe-scene (Fase 3 do painel admin).
 // Recebe a URL pública de uma foto de cena e devolve os campos estruturados
 // do cenário (título, descrição, roupa, ambiente, pose, iluminação, estilo)
-// descritos por visão (Gemini). A IA é instruída a descrever SÓ a cena —
-// nunca o rosto ou a identidade da pessoa da foto: o rosto de quem vai
-// gerar a foto sempre vem da foto de referência do cliente.
-// Só admin pode chamar (role verificado na tabela users).
-// Segredo necessário: GEMINI_API_KEY. O plano gratuito do Gemini basta —
-// descrever foto é entrada de imagem, incluída no free tier, sem cartão.
+// descritos por visão (fal.ai — Moondream Next). A IA é instruída a
+// descrever SÓ a cena — nunca o rosto ou a identidade da pessoa da foto:
+// o rosto de quem vai gerar a foto sempre vem da foto de referência do
+// cliente. Só admin pode chamar (role verificado na tabela users).
+// Segredo necessário: FAL_KEY. A Fal é pré-paga por uso (sem plano
+// gratuito para a API); cada descrição custa centavos de centavo
+// (Moondream Next: US$ 0,0011/segundo) e não tem o limite de 5/min
+// do plano gratuito do Gemini — por isso a criação em massa não
+// precisa mais da pausa de 13 s entre descrições (ver AdminPage.tsx).
+// Migração do Gemini (28–30/11/2026): o provedor passou a ser a fal.ai
+// por decisão da JR ("Fal pra tudo", 30/11/2026). A chave GEMINI_API_KEY
+// pode ficar guardada sem uso.
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-const GEMINI_MODEL = 'gemini-2.5-flash';
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
-const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
+const FAL_MODEL = 'fal-ai/moondream-next';
+const FAL_URL = `https://fal.run/${FAL_MODEL}`;
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -43,20 +48,35 @@ function asText(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-function toBase64(bytes: Uint8Array): string {
-  let binary = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + chunk)));
+// O Moondream não tem modo de saída JSON estruturada como o Gemini tinha,
+// então a resposta pode vir com cercas de markdown (```json ... ```) ou
+// texto ao redor. Extrai o primeiro objeto {...} antes de parsear.
+function extractJson(text: string): unknown {
+  const trimmed = text.trim();
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    // tenta sem as cercas de markdown
   }
-  return btoa(binary);
+  const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/);
+  if (fenced) {
+    try {
+      return JSON.parse(fenced[1].trim());
+    } catch {
+      // cai para a extração por chaves
+    }
+  }
+  const start = trimmed.indexOf('{');
+  const end = trimmed.lastIndexOf('}');
+  if (start === -1 || end === -1 || end <= start) throw new Error('no-json');
+  return JSON.parse(trimmed.slice(start, end + 1));
 }
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
-    const apiKey = Deno.env.get('GEMINI_API_KEY');
-    if (!apiKey) return jsonResponse({ error: 'GEMINI_API_KEY não configurada.' }, 500);
+    const apiKey = Deno.env.get('FAL_KEY');
+    if (!apiKey) return jsonResponse({ error: 'FAL_KEY não configurada.' }, 500);
 
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) return jsonResponse({ error: 'Não autenticado.' }, 401);
@@ -90,6 +110,7 @@ serve(async (req) => {
     // A origem tem que ser a do SUPABASE_URL (https) e o caminho, o do
     // bucket público site-images — o fluxo real sempre sobe a foto para lá
     // antes de descrever (uploadSiteImage), então nada muda para o painel.
+    // A Fal baixa a imagem direto dessa URL pública (sem base64).
     const supabaseOrigin = new URL(Deno.env.get('SUPABASE_URL')!).origin;
     const isProjectStorage =
       parsedUrl.origin === supabaseOrigin &&
@@ -100,13 +121,6 @@ serve(async (req) => {
         400,
       );
     }
-    const imageRes = await fetch(imageUrl);
-    if (!imageRes.ok) return jsonResponse({ error: 'Não foi possível baixar a imagem.' }, 400);
-    const imageBytes = new Uint8Array(await imageRes.arrayBuffer());
-    if (imageBytes.length > MAX_IMAGE_BYTES) {
-      return jsonResponse({ error: 'Imagem muito grande (máximo 6 MB).' }, 400);
-    }
-    const mimeType = imageRes.headers.get('content-type') || 'image/jpeg';
 
     // Categorias vindas do painel (id + nome) — só entram no prompt;
     // a resposta só vale se o id devolvido for um dos enviados.
@@ -124,35 +138,36 @@ serve(async (req) => {
       .map((c) => ({ id: c.id.trim(), name: c.name.trim() }))
       .slice(0, 50);
 
-    const geminiRes = await fetch(`${GEMINI_URL}?key=${apiKey}`, {
+    // Endpoint síncrono da Fal (fal.run): espera o resultado e devolve
+    // direto, sem precisar de polling da fila.
+    const falRes = await fetch(FAL_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Key ${apiKey}`,
+      },
       body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: buildSystemPrompt(categories) },
-              { inline_data: { mime_type: mimeType, data: toBase64(imageBytes) } },
-            ],
-          },
-        ],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.4 },
+        image_url: imageUrl,
+        task_type: 'query',
+        prompt: buildSystemPrompt(categories),
+        max_tokens: 512,
       }),
     });
-    if (!geminiRes.ok) {
-      const detail = await geminiRes.text().catch(() => '');
-      console.error('Gemini error', geminiRes.status, detail.slice(0, 500));
-      return jsonResponse({ error: 'O Gemini não conseguiu descrever a foto. Tente de novo.' }, 502);
+    if (!falRes.ok) {
+      const detail = await falRes.text().catch(() => '');
+      console.error('Fal error', falRes.status, detail.slice(0, 500));
+      return jsonResponse({ error: 'A Fal não conseguiu descrever a foto. Tente de novo.' }, 502);
     }
-    const geminiJson = await geminiRes.json();
-    const text =
-      geminiJson?.candidates?.[0]?.content?.parts
-        ?.map((p: { text?: string }) => p.text ?? '')
-        .join('') ?? '';
+    const falJson = await falRes.json();
+    const text = asText(falJson?.output);
+    if (!text) {
+      return jsonResponse({ error: 'A Fal não devolveu descrição. Tente de novo.' }, 502);
+    }
     let parsed: Record<string, unknown>;
     try {
-      parsed = JSON.parse(text);
+      parsed = extractJson(text) as Record<string, unknown>;
     } catch {
+      console.error('Fal output sem JSON', text.slice(0, 500));
       return jsonResponse({ error: 'A resposta da IA veio num formato inesperado. Tente de novo.' }, 502);
     }
     const result = {
