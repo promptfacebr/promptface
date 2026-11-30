@@ -10,8 +10,12 @@
 // Segurança / anti-abuso e anti-duplicata:
 // - O token do painel NUNCA é aceito no escuro: a função confere, com
 //   service_role, se o hash sha256 do token bate com a linha da fila
-//   daquele e-mail (mesma feature). Sem o token certo, nada é enviado —
-//   então ninguém usa esta função para disparar e-mail para terceiros.
+//   daquele e-mail. Sem o token certo, nada é enviado — então ninguém
+//   usa esta função para disparar e-mail para terceiros.
+// - A linha acabou de ser criada pelo cadastro: a busca tenta 3 vezes com
+//   pausa e, se não achar por (e-mail + feature), procura só pelo e-mail
+//   (o hash do token continua validando o dono da linha). Se não achar,
+//   registra e-mail + feature + kind no log para diagnóstico.
 // - kind=invited só admin (mesma verificação de describe-scene: JWT da
 //   sessão + RPC is_admin()).
 // - Cada tipo só é enviado UMA vez por linha: a função só envia se o
@@ -110,13 +114,49 @@ serve(async (req) => {
     }
 
     const admin = createClient(supabaseUrl, serviceKey);
-    const { data: row, error: rowError } = await admin
-      .from('waitlist')
-      .select('email, feature, status, access_token_hash, joined_email_sent_at, invited_email_sent_at')
-      .eq('email', email)
-      .eq('feature', feature)
-      .maybeSingle();
-    if (rowError || !row) {
+    const selectColumns =
+      'email, feature, status, access_token_hash, joined_email_sent_at, invited_email_sent_at';
+    type WaitlistRow = {
+      email: string;
+      feature: string;
+      status: string;
+      access_token_hash: string | null;
+      joined_email_sent_at: string | null;
+      invited_email_sent_at: string | null;
+    };
+    // A linha acabou de ser criada pelo cadastro: tenta algumas vezes com
+    // pausa antes de desistir (a gravação pode ainda não estar visível
+    // quando o site chama a função em segundo plano).
+    let row: WaitlistRow | null = null;
+    for (let attempt = 0; attempt < 3 && !row; attempt++) {
+      const { data, error: lookupError } = await admin
+        .from('waitlist')
+        .select(selectColumns)
+        .eq('email', email)
+        .eq('feature', feature)
+        .maybeSingle();
+      if (data) {
+        row = data as WaitlistRow;
+      } else {
+        if (lookupError) {
+          console.error('send-waitlist-email lookup error', kind, lookupError.message);
+        }
+        if (attempt < 2) await new Promise((r) => setTimeout(r, 400));
+      }
+    }
+    // Fallback: procura só pelo e-mail (qualquer feature). O hash do token
+    // continua validando que o pedido é do dono da linha, então ninguém
+    // usa isto para disparar e-mail para terceiros.
+    if (!row) {
+      const { data: rowByEmail } = await admin
+        .from('waitlist')
+        .select(selectColumns)
+        .eq('email', email)
+        .maybeSingle();
+      if (rowByEmail) row = rowByEmail as WaitlistRow;
+    }
+    if (!row) {
+      console.error('send-waitlist-email cadastro não encontrado', { email, feature, kind });
       return jsonResponse({ error: 'Cadastro não encontrado na lista de espera.' }, 404);
     }
     // O token precisa bater com o hash guardado — sem isso, nada é enviado.
