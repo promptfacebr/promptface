@@ -625,9 +625,9 @@ export function AdminPage() {
     }
   };
 
-  const handleBulkFiles = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    const picked = Array.from(files);
+  const handleBulkFiles = async (files: File[]) => {
+    if (files.length === 0) return;
+    const picked = files;
     const limited = picked.slice(0, BULK_MAX_PHOTOS);
     if (picked.length > BULK_MAX_PHOTOS) {
       setFeedback(
@@ -1511,9 +1511,11 @@ export function AdminPage() {
                       className="hidden"
                       disabled={bulkProcessing || bulkSaving}
                       onChange={(e) => {
-                        const files = e.target.files;
+                        // Copia os arquivos ANTES de limpar o input: FileList é
+                        // "viva" e esvazia junto quando o valor é limpo.
+                        const files = Array.from(e.target.files ?? []);
                         e.target.value = '';
-                        if (files) void handleBulkFiles(files);
+                        if (files.length > 0) void handleBulkFiles(files);
                       }}
                     />
                   </label>
