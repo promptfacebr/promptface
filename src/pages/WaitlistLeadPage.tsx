@@ -227,7 +227,7 @@ export function WaitlistLeadPage() {
         transition={{ duration: 0.4, ease: REVEAL_EASE }}
         className="sticky top-0 z-40 border-b border-slate-300/90 bg-white/95 dark:border-white/10 dark:bg-[#08080C]/90 backdrop-blur-md transition-colors duration-200"
       >
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-4 md:gap-8">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 md:gap-8">
           <Link
             to="/"
             aria-label="PromptFace — Lista de espera"
@@ -304,7 +304,7 @@ export function WaitlistLeadPage() {
         {/* SECTION 1: HERO STAGE + PRIORITY CAPTURE (Desktop Split / Mobile Portrait-First Rhythm) */}
         <section
           id="entrar-fila"
-          className="relative mx-auto max-w-6xl px-4 sm:px-6 pt-5 pb-12 lg:pt-8 lg:pb-16"
+          className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-5 pb-12 lg:pt-8 lg:pb-16"
         >
           <div
             aria-hidden="true"
@@ -518,7 +518,7 @@ export function WaitlistLeadPage() {
         {/* SECTION 2: INTERACTIVE BEFORE / AFTER PROOF */}
         <section
           id="prova-real"
-          className="mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-20 border-t border-slate-300 dark:border-white/10"
+          className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-20 border-t border-slate-300 dark:border-white/10"
         >
           <motion.div
             initial={{ opacity: 0, y: 22 }}
@@ -563,7 +563,7 @@ export function WaitlistLeadPage() {
         <section
           id="diferencial"
           aria-labelledby="diferencial-heading"
-          className="mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-20 border-t border-slate-300 dark:border-white/10"
+          className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-20 border-t border-slate-300 dark:border-white/10"
         >
           <motion.div
             initial={{ opacity: 0, y: 22 }}
@@ -675,7 +675,7 @@ export function WaitlistLeadPage() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={REVEAL_VIEWPORT}
                   transition={{ duration: 0.45, delay: idx * 0.08, ease: REVEAL_EASE }}
-                  className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface p-5 sm:p-6 space-y-1.5 transition-colors hover:border-violet-600/45 dark:hover:border-[#8B5CF6]/45"
+                  className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface p-5 sm:p-6 space-y-1.5 transition-all hover:border-violet-600/45 hover:shadow-lg hover:shadow-[#7C3AED]/10 dark:hover:border-[#8B5CF6]/45"
                 >
                   <p className="font-mono-num text-xs font-semibold text-violet-700 dark:text-[#A855F7]">
                     {item.index}
@@ -695,7 +695,7 @@ export function WaitlistLeadPage() {
         {/* SECTION 3: ASYMMETRIC CAPABILITIES BENTO */}
         <section
           id="como-funciona"
-          className="mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-20 border-t border-slate-300 dark:border-white/10"
+          className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-20 border-t border-slate-300 dark:border-white/10"
         >
           <motion.div
             initial={{ opacity: 0, y: 22 }}
@@ -843,7 +843,7 @@ export function WaitlistLeadPage() {
         {/* SECTION 4: INTERACTIVE STYLE & SCENARIO EXPLORER */}
         <section
           id="cenarios"
-          className="mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-20 border-t border-slate-300 dark:border-white/10"
+          className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-20 border-t border-slate-300 dark:border-white/10"
         >
           <motion.div
             initial={{ opacity: 0, y: 22 }}
@@ -902,7 +902,7 @@ export function WaitlistLeadPage() {
                 whileHover={{ y: -3 }}
                 viewport={REVEAL_VIEWPORT}
                 transition={{ duration: 0.42, delay: Math.min(idx, 5) * 0.06, ease: REVEAL_EASE }}
-                className={`group rounded-xl sm:rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface overflow-hidden flex-col transition-colors hover:border-violet-600/50 dark:hover:border-[#8B5CF6]/50 ${
+                className={`group rounded-xl sm:rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface overflow-hidden flex-col transition-all hover:border-violet-600/50 hover:shadow-lg hover:shadow-[#7C3AED]/10 dark:hover:border-[#8B5CF6]/50 ${
                   idx >= 4 ? 'hidden sm:flex' : 'flex'
                 }`}
               >
@@ -946,7 +946,7 @@ export function WaitlistLeadPage() {
         {/* SECTION 5: VIP QUEUE & REFERRAL LADDER */}
         <section
           id="fila-vip"
-          className="mx-auto max-w-6xl px-4 sm:px-6 py-16 sm:py-20 border-t border-slate-300 dark:border-white/10"
+          className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 sm:py-20 border-t border-slate-300 dark:border-white/10"
         >
           <motion.div
             initial={{ opacity: 0, y: 22 }}
@@ -1005,7 +1005,7 @@ export function WaitlistLeadPage() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={REVEAL_VIEWPORT}
                 transition={{ duration: 0.45, delay: idx * 0.08, ease: REVEAL_EASE }}
-                className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface p-6 space-y-2.5 transition-colors hover:border-violet-600/45 dark:hover:border-[#8B5CF6]/45"
+                className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface p-6 space-y-2.5 transition-all hover:border-violet-600/45 hover:shadow-lg hover:shadow-[#7C3AED]/10 dark:hover:border-[#8B5CF6]/45"
               >
                 <p className="font-mono-num text-xs font-semibold text-violet-700 dark:text-[#A855F7]">
                   {tier.index}
@@ -1033,7 +1033,7 @@ export function WaitlistLeadPage() {
             <p className="text-xs font-medium text-violet-700 dark:text-[#A855F7]">
               Dúvidas frequentes
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-950 dark:text-white">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
               Tudo sobre a lista de espera e privacidade
             </h2>
           </motion.div>
@@ -1100,7 +1100,7 @@ export function WaitlistLeadPage() {
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
               <span>LGPD · Sem compromisso · 100% grátis entrar</span>
             </p>
-            <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-950 dark:text-white text-balance">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white text-balance">
               Garanta sua posição antes que a 1ª onda feche
             </h2>
             <p className="text-sm text-slate-700 dark:text-[#A1A1AA] max-w-xl mx-auto">
@@ -1122,7 +1122,7 @@ export function WaitlistLeadPage() {
 
       {/* Quiet Legal Footer */}
       <footer className="border-t border-slate-300 bg-white dark:border-white/10 dark:bg-[#08080C] py-8 transition-colors duration-200">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
           <div className="flex flex-wrap items-center gap-4">
             <BrandLogo size="sm" />
             <span>© {new Date().getFullYear()} PromptFace · promptface.com.br</span>
