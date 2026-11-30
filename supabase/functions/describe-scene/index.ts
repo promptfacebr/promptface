@@ -1,24 +1,30 @@
-// PromptFace — describe-scene (Fase 3 do painel admin).
-// Recebe a URL pública de uma foto de cena e devolve os campos estruturados
-// do cenário (título, descrição, roupa, ambiente, pose, iluminação, estilo)
-// descritos por visão (fal.ai — Moondream Next). A IA é instruída a
-// descrever SÓ a cena — nunca o rosto ou a identidade da pessoa da foto:
-// o rosto de quem vai gerar a foto sempre vem da foto de referência do
-// cliente. Só admin pode chamar (role verificado na tabela users).
-// Segredo necessário: FAL_KEY. A Fal é pré-paga por uso (sem plano
-// gratuito para a API); cada descrição custa centavos de centavo
-// (Moondream Next: US$ 0,0011/segundo) e não tem o limite de 5/min
-// do plano gratuito do Gemini — por isso a criação em massa não
-// precisa mais da pausa de 13 s entre descrições (ver AdminPage.tsx).
-// Migração do Gemini (28–30/11/2026): o provedor passou a ser a fal.ai
-// por decisão da JR ("Fal pra tudo", 30/11/2026). A chave GEMINI_API_KEY
-// pode ficar guardada sem uso.
+// RASCUNHO — describe-scene com API compatível com OpenAI.
+// NÃO está no repo nem implantado: é a versão pronta para copiar para
+// supabase/functions/describe-scene/index.ts quando a JR escolher o
+// fornecedor do gerador de prompt entre OpenAI, OpenRouter ou Groq
+// (os três falam o mesmo formato chat/completions com image_url).
+// A versão da fal.ai já está no repo (commit aa751a9); se ela escolher
+// a Fal, este rascunho é descartado.
+// Segredos necessários (Edge Function Secrets do Supabase):
+//   DESCRIBE_API_KEY       — chave do provedor escolhido
+//   DESCRIBE_API_BASE_URL  — ex.: https://api.openai.com/v1 (OpenAI)
+//                           https://openrouter.ai/api/v1 (OpenRouter)
+//                           https://api.groq.com/openai/v1 (Groq)
+//   DESCRIBE_API_MODEL     — ex.: gpt-6-luna (OpenAI, padrão — substituto
+//                           do gpt-4o-mini, que sai da API em 14/01/2027;
+//                           US$ 0,10/1M entrada, US$ 0,50/1M saída)
+//                           gpt-6.1-terra (OpenAI, o de visão: melhor p/
+//                           ler imagem, mas ~10x o preço do Luna por
+//                           descrição — US$ 1/1M entrada, US$ 5/1M saída)
+//                           google/gemma-4-31b-it:free (OpenRouter)
+//                           meta-llama/llama-4-scout-17b-16e-instruct (Groq)
+// Padrão = gpt-6-luna (US$ 5 de crédito mínimo, ~US$ 0,00023 por
+// descrição, ~20 mil descrições). Modelos de raciocínio (Luna, Terra)
+// podem devolver o JSON de outro jeito — testar 1 descrição antes
+// de confiar, como sempre.
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
-const FAL_MODEL = 'fal-ai/moondream-next';
-const FAL_URL = `https://fal.run/${FAL_MODEL}`;
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -48,9 +54,8 @@ function asText(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-// O Moondream não tem modo de saída JSON estruturada como o Gemini tinha,
-// então a resposta pode vir com cercas de markdown (```json ... ```) ou
-// texto ao redor. Extrai o primeiro objeto {...} antes de parsear.
+// Mesmo com response_format json_object, a resposta pode vir com cercas
+// de markdown ou texto ao redor. Extrai o primeiro objeto {...}.
 function extractJson(text: string): unknown {
   const trimmed = text.trim();
   try {
@@ -75,8 +80,10 @@ function extractJson(text: string): unknown {
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
-    const apiKey = Deno.env.get('FAL_KEY');
-    if (!apiKey) return jsonResponse({ error: 'FAL_KEY não configurada.' }, 500);
+    const apiKey = Deno.env.get('DESCRIBE_API_KEY');
+    if (!apiKey) return jsonResponse({ error: 'DESCRIBE_API_KEY não configurada.' }, 500);
+    const baseUrl = (Deno.env.get('DESCRIBE_API_BASE_URL') || 'https://api.openai.com/v1').replace(/\/$/, '');
+    const model = Deno.env.get('DESCRIBE_API_MODEL') || 'gpt-6-luna';
 
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) return jsonResponse({ error: 'Não autenticado.' }, 401);
@@ -110,7 +117,6 @@ serve(async (req) => {
     // A origem tem que ser a do SUPABASE_URL (https) e o caminho, o do
     // bucket público site-images — o fluxo real sempre sobe a foto para lá
     // antes de descrever (uploadSiteImage), então nada muda para o painel.
-    // A Fal baixa a imagem direto dessa URL pública (sem base64).
     const supabaseOrigin = new URL(Deno.env.get('SUPABASE_URL')!).origin;
     const isProjectStorage =
       parsedUrl.origin === supabaseOrigin &&
@@ -138,36 +144,50 @@ serve(async (req) => {
       .map((c) => ({ id: c.id.trim(), name: c.name.trim() }))
       .slice(0, 50);
 
-    // Endpoint síncrono da Fal (fal.run): espera o resultado e devolve
-    // direto, sem precisar de polling da fila.
-    const falRes = await fetch(FAL_URL, {
+    const chatRes = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Key ${apiKey}`,
+        Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        image_url: imageUrl,
-        task_type: 'query',
-        prompt: buildSystemPrompt(categories),
-        max_tokens: 512,
+        model,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: buildSystemPrompt(categories) },
+              { type: 'image_url', image_url: { url: imageUrl } },
+            ],
+          },
+        ],
+        response_format: { type: 'json_object' },
+        // Luna é modelo de raciocínio: usa max_completion_tokens (o
+        // limite conta raciocínio + resposta — 1024 dá folga p/ os dois)
+        // e NÃO aceita temperature diferente do padrão, então não passa.
+        // Esforço baixo basta p/ descrever e gasta menos tokens.
+        max_completion_tokens: 1024,
+        reasoning_effort: 'low',
       }),
     });
-    if (!falRes.ok) {
-      const detail = await falRes.text().catch(() => '');
-      console.error('Fal error', falRes.status, detail.slice(0, 500));
-      return jsonResponse({ error: 'A Fal não conseguiu descrever a foto. Tente de novo.' }, 502);
+    if (!chatRes.ok) {
+      const detail = await chatRes.text().catch(() => '');
+      console.error('Describe provider error', chatRes.status, detail.slice(0, 500));
+      if (chatRes.status === 429) {
+        return jsonResponse({ error: 'Limite do provedor atingido. Espere um pouco e tente de novo.' }, 502);
+      }
+      return jsonResponse({ error: 'O provedor não conseguiu descrever a foto. Tente de novo.' }, 502);
     }
-    const falJson = await falRes.json();
-    const text = asText(falJson?.output);
+    const chatJson = await chatRes.json();
+    const text = asText(chatJson?.choices?.[0]?.message?.content);
     if (!text) {
-      return jsonResponse({ error: 'A Fal não devolveu descrição. Tente de novo.' }, 502);
+      return jsonResponse({ error: 'O provedor não devolveu descrição. Tente de novo.' }, 502);
     }
     let parsed: Record<string, unknown>;
     try {
       parsed = extractJson(text) as Record<string, unknown>;
     } catch {
-      console.error('Fal output sem JSON', text.slice(0, 500));
+      console.error('Describe output sem JSON', text.slice(0, 500));
       return jsonResponse({ error: 'A resposta da IA veio num formato inesperado. Tente de novo.' }, 502);
     }
     const result = {
