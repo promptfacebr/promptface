@@ -703,9 +703,12 @@ export function PriorityWaitlistCard({
                   Personalize seu convite (opcional)
                 </h4>
               </div>
-              <p className="text-xs text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
-                💜 Completar seu objetivo ou WhatsApp dá +5 pontos de prioridade na 1ª vez
-                e te faz subir na fila.
+              <p className="rounded-xl border border-violet-300/70 bg-violet-50 px-3 py-2.5 text-sm font-semibold leading-relaxed text-violet-950 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/15 dark:text-white">
+                💜 Completar seu objetivo ou WhatsApp dá{' '}
+                <strong className="font-bold text-violet-700 dark:text-[#C4B5FD]">
+                  +5 pontos de prioridade
+                </strong>{' '}
+                na 1ª vez e te faz subir na fila.
               </p>
 
               <div className="space-y-1.5">
