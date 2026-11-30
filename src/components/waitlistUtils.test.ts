@@ -4,6 +4,7 @@ import {
   buildWaitlistReferralLink,
   buildWaitlistWhatsAppUrl,
   deriveFallbackWaitlistCode,
+  deriveWaitlistOrigin,
   formatBrazilPhoneInput,
   getWaitlistRewardTiers,
   isValidBrazilPhoneOptional,
@@ -47,9 +48,42 @@ test('deriveFallbackWaitlistCode, referral link, and WhatsApp share URL work det
   const link = buildWaitlistReferralLink('https://www.promptface.com.br/', code);
   assert.equal(link, `https://www.promptface.com.br/?fila=${code}`);
 
+  // O link do WhatsApp carrega a marcação utm_source=whatsapp, para o
+  // admin distinguir quem chegou por lá de quem colou o link copiado.
   const waUrl = buildWaitlistWhatsAppUrl(link);
   assert.ok(waUrl.startsWith('https://api.whatsapp.com/send?text='));
-  assert.ok(decodeURIComponent(waUrl).includes(link));
+  const decoded = decodeURIComponent(waUrl);
+  assert.ok(decoded.includes(`${link}&utm_source=whatsapp&utm_medium=referral`));
+  assert.ok(!decoded.includes(`${link} `));
+});
+
+test('deriveWaitlistOrigin separa WhatsApp, UTM, convite e direto', () => {
+  // WhatsApp vence o convite: o link marcado carrega os dois.
+  assert.deepEqual(
+    deriveWaitlistOrigin({
+      utmSource: 'WhatsApp',
+      utmMedium: 'referral',
+      referredByCode: 'PFABC123',
+    }),
+    { kind: 'whatsapp', label: 'WhatsApp', detail: 'indicado por PFABC123' }
+  );
+  assert.deepEqual(
+    deriveWaitlistOrigin({ utmSource: 'instagram', utmMedium: 'reels', utmCampaign: 'lancamento' }),
+    { kind: 'utm', label: 'instagram', detail: 'reels · lancamento' }
+  );
+  assert.deepEqual(
+    deriveWaitlistOrigin({ utmSource: 'google' }),
+    { kind: 'utm', label: 'google', detail: null }
+  );
+  assert.deepEqual(
+    deriveWaitlistOrigin({ referredByCode: 'PFABC123' }),
+    { kind: 'invite', label: 'Convite', detail: 'indicado por PFABC123' }
+  );
+  assert.deepEqual(deriveWaitlistOrigin({}), { kind: 'direct', label: 'Direto', detail: null });
+  assert.deepEqual(
+    deriveWaitlistOrigin({ utmSource: ' ', utmMedium: null, referredByCode: '  ' }),
+    { kind: 'direct', label: 'Direto', detail: null }
+  );
 });
 
 test('getWaitlistRewardTiers unlocks milestones progressively', () => {

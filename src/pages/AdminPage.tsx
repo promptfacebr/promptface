@@ -10,7 +10,12 @@ import {
   adminDeleteCategory,
   adminDeleteNotice,
   adminDeleteScenario,
+  adminExtendWaitlistInvite,
+  adminListWaitlist,
+  adminPrepareWaitlistEmailResend,
   adminReleaseWaitlistBatch,
+  adminReleaseWaitlistOne,
+  adminRemoveWaitlist,
   sendWaitlistEmail,
   adminSetWaitlistLeadpageEnabled,
   adminSetSignupWaitlistOnly,
@@ -22,7 +27,9 @@ import {
   getAdminOverview,
   uploadSiteImage,
   type AdminOverview,
+  type AdminWaitlistRow,
 } from '../lib/db';
+import { deriveWaitlistOrigin, WAITLIST_GOAL_OPTIONS } from '../components/waitlistUtils';
 import { useToast } from '../context/ToastContext';
 import { notifyCreditsChanged } from '../shared/creditsEvents';
 import type { CategoryItem, PlanDefinition, ScenarioItem } from '../shared/catalog';
@@ -43,6 +50,86 @@ type AdminTab =
   | 'avisos'
   | 'moderacao'
   | 'manutencao';
+
+const WAITLIST_PAGE_SIZE = 25;
+
+function waitlistFeatureLabel(feature: string): string {
+  if (feature === 'generation') return 'Geração';
+  if (feature === 'payments') return 'Pagamentos';
+  if (feature === 'general') return 'Geral';
+  return feature;
+}
+
+function waitlistGoalLabel(goal: string | null): string {
+  if (!goal) return '—';
+  return WAITLIST_GOAL_OPTIONS.find((o) => o.id === goal)?.label ?? goal;
+}
+
+function waitlistStatusLabel(status: string): string {
+  if (status === 'waiting') return 'Aguardando';
+  if (status === 'invited') return 'Convidado';
+  if (status === 'activated') return 'Ativado';
+  if (status === 'expired') return 'Expirado';
+  return status;
+}
+
+function waitlistStatusBadge(status: string): string {
+  if (status === 'waiting')
+    return 'bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-300';
+  if (status === 'invited')
+    return 'bg-sky-100 text-sky-900 dark:bg-sky-500/15 dark:text-sky-300';
+  if (status === 'activated')
+    return 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-300';
+  return 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-[#A1A1AA]';
+}
+
+function waitlistOriginLabel(kind: string): string {
+  if (kind === 'whatsapp') return 'WhatsApp';
+  if (kind === 'invite') return 'Convite';
+  if (kind === 'utm') return 'UTM / campanha';
+  return 'Direto';
+}
+
+function waitlistOriginBadge(kind: string): string {
+  if (kind === 'whatsapp')
+    return 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-300';
+  if (kind === 'invite')
+    return 'bg-violet-100 text-violet-900 dark:bg-violet-500/15 dark:text-violet-300';
+  if (kind === 'utm') return 'bg-sky-100 text-sky-900 dark:bg-sky-500/15 dark:text-sky-300';
+  return 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-[#A1A1AA]';
+}
+
+/** Selo de origem de uma pessoa da fila (WhatsApp / Direto / Convite / UTM + detalhe). */
+function WaitlistOriginCell({ row }: { row: AdminWaitlistRow }) {
+  const origin = deriveWaitlistOrigin({
+    utmSource: row.utmSource,
+    utmMedium: row.utmMedium,
+    utmCampaign: row.utmCampaign,
+    referredByCode: row.referredByCode,
+  });
+  return (
+    <span className="flex flex-col gap-0.5">
+      <span
+        className={`inline-flex w-fit px-2 py-0.5 rounded-full text-[11px] font-semibold ${waitlistOriginBadge(origin.kind)}`}
+      >
+        {origin.label}
+      </span>
+      {origin.detail && (
+        <span className="text-[11px] text-slate-500 dark:text-[#A1A1AA]">{origin.detail}</span>
+      )}
+    </span>
+  );
+}
+
+function formatWaitlistDate(iso: string | null): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 export function AdminPage() {
   const { refreshConfig, config } = useAuth();
@@ -127,6 +214,109 @@ export function AdminPage() {
   useEffect(() => {
     setSignupGated(config.signupWaitlistOnly);
   }, [config.signupWaitlistOnly]);
+
+  // Lista de espera — tabela completa + prévia do lote (migração 21)
+  const [waitlistSearch, setWaitlistSearch] = useState('');
+  const [waitlistSearchDebounced, setWaitlistSearchDebounced] = useState('');
+  const [waitlistStatusFilter, setWaitlistStatusFilter] = useState<
+    'all' | 'waiting' | 'invited' | 'activated' | 'expired'
+  >('all');
+  const [waitlistFeatureFilter, setWaitlistFeatureFilter] = useState<
+    'all' | 'generation' | 'payments' | 'general'
+  >('all');
+  const [waitlistSourceFilter, setWaitlistSourceFilter] = useState<
+    'all' | 'whatsapp' | 'invite' | 'utm' | 'direct'
+  >('all');
+  const [waitlistPage, setWaitlistPage] = useState(0);
+  const [waitlistRows, setWaitlistRows] = useState<AdminWaitlistRow[]>([]);
+  const [waitlistTotal, setWaitlistTotal] = useState(0);
+  const [loadingWaitlist, setLoadingWaitlist] = useState(false);
+  const [releasePreview, setReleasePreview] = useState<AdminWaitlistRow[]>([]);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [waitlistRefreshKey, setWaitlistRefreshKey] = useState(0);
+  const [pendingRowKey, setPendingRowKey] = useState<string | null>(null);
+  const [confirmRemoveKey, setConfirmRemoveKey] = useState<string | null>(null);
+  const [exportingFullCsv, setExportingFullCsv] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setWaitlistSearchDebounced(waitlistSearch), 300);
+    return () => clearTimeout(timer);
+  }, [waitlistSearch]);
+
+  useEffect(() => {
+    if (tab !== 'lista-espera') return;
+    let cancelled = false;
+    setLoadingWaitlist(true);
+    adminListWaitlist({
+      status: waitlistStatusFilter === 'all' ? null : waitlistStatusFilter,
+      feature: waitlistFeatureFilter === 'all' ? null : waitlistFeatureFilter,
+      source: waitlistSourceFilter === 'all' ? null : waitlistSourceFilter,
+      search: waitlistSearchDebounced.trim() || null,
+      limit: WAITLIST_PAGE_SIZE,
+      offset: waitlistPage * WAITLIST_PAGE_SIZE,
+    })
+      .then(({ rows, total }) => {
+        if (cancelled) return;
+        // A página passou do fim (ex.: depois de remover o último da
+        // página): volta para a 1ª e o efeito recarrega.
+        if (rows.length === 0 && waitlistPage > 0 && total > 0) {
+          setWaitlistPage(0);
+          return;
+        }
+        setWaitlistRows(rows);
+        setWaitlistTotal(total);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          addToast({
+            title: 'Erro ao listar a fila',
+            description:
+              err instanceof Error ? err.message : 'Não foi possível carregar as pessoas da fila.',
+            variant: 'error',
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingWaitlist(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    tab,
+    waitlistStatusFilter,
+    waitlistFeatureFilter,
+    waitlistSourceFilter,
+    waitlistSearchDebounced,
+    waitlistPage,
+    waitlistRefreshKey,
+  ]);
+
+  // Prévia de quem entra no próximo lote (primeiros 5 por prioridade).
+  const releaseLimitNumber = Math.max(1, Math.min(500, Number(releaseLimit) || 50));
+  useEffect(() => {
+    if (tab !== 'lista-espera') return;
+    let cancelled = false;
+    setLoadingPreview(true);
+    adminListWaitlist({
+      status: 'waiting',
+      feature: releaseFeatureFilter === 'all' ? null : releaseFeatureFilter,
+      limit: 5,
+      offset: 0,
+    })
+      .then(({ rows }) => {
+        if (!cancelled) setReleasePreview(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setReleasePreview([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPreview(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, releaseFeatureFilter, releaseLimit, waitlistRefreshKey]);
   const [pendingDeleteTarget, setPendingDeleteTarget] = useState<
     | { type: 'scenario'; item: ScenarioItem }
     | { type: 'category'; item: CategoryItem }
@@ -448,6 +638,202 @@ export function AdminPage() {
       });
     } finally {
       setReleasingBatch(false);
+    }
+  };
+
+  const refreshWaitlist = async () => {
+    setWaitlistRefreshKey((k) => k + 1);
+    await loadAdmin();
+  };
+
+  const handleReleaseOne = async (row: AdminWaitlistRow) => {
+    const key = `${row.email}|${row.feature}|release`;
+    setPendingRowKey(key);
+    try {
+      const invite = await adminReleaseWaitlistOne(row.email, row.feature);
+      let emailMsg = '';
+      if (invite.accessToken) {
+        const result = await sendWaitlistEmail({
+          kind: 'invited',
+          email: invite.email,
+          feature: invite.feature,
+          token: invite.accessToken,
+          referralCode: invite.referralCode,
+          referralsCount: invite.referralsCount,
+          inviteExpiresAt: invite.inviteExpiresAt,
+        });
+        emailMsg =
+          result.sent || result.alreadySent
+            ? ' E-mail de liberação enviado.'
+            : ' E-mail de liberação falhou — reenvie pelo botão na tabela.';
+      }
+      setLastReleased([invite]);
+      setFeedback(`${invite.email} liberado (48h para ativar).${emailMsg}`);
+      await refreshWaitlist();
+    } catch (err) {
+      addToast({
+        title: 'Erro ao liberar',
+        description: err instanceof Error ? err.message : 'Não foi possível liberar este convidado.',
+        variant: 'error',
+      });
+    } finally {
+      setPendingRowKey(null);
+    }
+  };
+
+  const handleResendWaitlistEmail = async (
+    row: AdminWaitlistRow,
+    kind: 'joined' | 'invited'
+  ) => {
+    const key = `${row.email}|${row.feature}|resend-${kind}`;
+    setPendingRowKey(key);
+    try {
+      const prep = await adminPrepareWaitlistEmailResend(row.email, row.feature, kind);
+      const result = await sendWaitlistEmail({
+        kind,
+        email: prep.email,
+        feature: prep.feature,
+        token: prep.accessToken,
+        queuePosition: prep.queuePosition,
+        referralCode: prep.referralCode,
+        referralsCount: prep.referralsCount,
+        inviteExpiresAt: prep.inviteExpiresAt,
+      });
+      setFeedback(
+        result.sent
+          ? `E-mail ${kind === 'joined' ? 'de entrada na fila' : 'de liberação'} reenviado para ${prep.email}. O link do painel mudou — o antigo deixou de valer.`
+          : 'Não foi possível enviar o e-mail agora — tente de novo em instantes.'
+      );
+      await refreshWaitlist();
+    } catch (err) {
+      addToast({
+        title: 'Erro ao reenviar o e-mail',
+        description:
+          err instanceof Error ? err.message : 'Não foi possível reenviar o e-mail.',
+        variant: 'error',
+      });
+    } finally {
+      setPendingRowKey(null);
+    }
+  };
+
+  const handleExtendInvite = async (row: AdminWaitlistRow) => {
+    const key = `${row.email}|${row.feature}|extend`;
+    setPendingRowKey(key);
+    try {
+      const newExpiry = await adminExtendWaitlistInvite(row.email, row.feature, 48);
+      setFeedback(
+        `Prazo de ${row.email} prorrogado por 48h — agora expira em ${formatWaitlistDate(newExpiry)}.`
+      );
+      await refreshWaitlist();
+    } catch (err) {
+      addToast({
+        title: 'Erro ao prorrogar',
+        description:
+          err instanceof Error ? err.message : 'Não foi possível prorrogar o convite.',
+        variant: 'error',
+      });
+    } finally {
+      setPendingRowKey(null);
+    }
+  };
+
+  const handleRemoveWaitlist = async (row: AdminWaitlistRow) => {
+    const key = `${row.email}|${row.feature}`;
+    setPendingRowKey(`${key}|remove`);
+    try {
+      const removed = await adminRemoveWaitlist(row.email, row.feature);
+      setFeedback(
+        removed
+          ? `${row.email} removido da fila.`
+          : `${row.email} já não estava na fila.`
+      );
+      setConfirmRemoveKey(null);
+      await refreshWaitlist();
+    } catch (err) {
+      addToast({
+        title: 'Erro ao remover',
+        description:
+          err instanceof Error ? err.message : 'Não foi possível remover da fila.',
+        variant: 'error',
+      });
+    } finally {
+      setPendingRowKey(null);
+    }
+  };
+
+  const exportFullWaitlistCsv = async () => {
+    setExportingFullCsv(true);
+    try {
+      const all: AdminWaitlistRow[] = [];
+      const pageSize = 100;
+      for (let offset = 0; offset < 10000; offset += pageSize) {
+        const { rows, total } = await adminListWaitlist({
+          status: waitlistStatusFilter === 'all' ? null : waitlistStatusFilter,
+          feature: waitlistFeatureFilter === 'all' ? null : waitlistFeatureFilter,
+          source: waitlistSourceFilter === 'all' ? null : waitlistSourceFilter,
+          search: waitlistSearchDebounced.trim() || null,
+          limit: pageSize,
+          offset,
+        });
+        all.push(...rows);
+        if (rows.length === 0 || all.length >= total) break;
+      }
+      if (all.length === 0) {
+        setFeedback('Nada para exportar com esses filtros.');
+        return;
+      }
+      const esc = (v: string | number | null) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const header =
+        'email,feature,status,queue_position,priority_score,referral_code,referred_by_code,origin,utm_source,utm_medium,utm_campaign,goal,whatsapp,notify_whatsapp,referrals_count,joined_email_sent_at,invited_email_sent_at,created_at,invited_at,invite_expires_at';
+      const lines = all.map((r) =>
+        [
+          r.email,
+          r.feature,
+          r.status,
+          r.queuePosition,
+          r.priorityScore,
+          r.referralCode,
+          r.referredByCode,
+          deriveWaitlistOrigin({
+            utmSource: r.utmSource,
+            utmMedium: r.utmMedium,
+            utmCampaign: r.utmCampaign,
+            referredByCode: r.referredByCode,
+          }).kind,
+          r.utmSource,
+          r.utmMedium,
+          r.utmCampaign,
+          r.goal,
+          r.whatsapp,
+          r.notifyWhatsapp ? 'sim' : 'nao',
+          r.referralsCount,
+          r.joinedEmailSentAt,
+          r.invitedEmailSentAt,
+          r.createdAt,
+          r.invitedAt,
+          r.inviteExpiresAt,
+        ]
+          .map(esc)
+          .join(',')
+      );
+      const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `promptface-fila-completa-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setFeedback(`${all.length} ${all.length === 1 ? 'pessoa exportada' : 'pessoas exportadas'} em CSV.`);
+    } catch (err) {
+      addToast({
+        title: 'Erro ao exportar o CSV',
+        description:
+          err instanceof Error ? err.message : 'Não foi possível exportar a fila.',
+        variant: 'error',
+      });
+    } finally {
+      setExportingFullCsv(false);
     }
   };
 
@@ -1354,13 +1740,30 @@ export function AdminPage() {
 
       {tab === 'lista-espera' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {[
-              { label: 'Aguardando', val: String(data.waitlistSummary.waiting) },
-              { label: 'Convidados', val: String(data.waitlistSummary.invited) },
-              { label: 'Ativados', val: String(data.waitlistSummary.activated) },
-              { label: 'Expirados', val: String(data.waitlistSummary.expired) },
-            ].map((kpi) => (
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+            {(() => {
+              const total =
+                data.waitlistSummary.waiting +
+                data.waitlistSummary.invited +
+                data.waitlistSummary.activated +
+                data.waitlistSummary.expired;
+              const released =
+                data.waitlistSummary.invited +
+                data.waitlistSummary.activated +
+                data.waitlistSummary.expired;
+              const activationRate =
+                released > 0
+                  ? Math.round((data.waitlistSummary.activated / released) * 100)
+                  : 0;
+              return [
+                { label: 'Aguardando', val: String(data.waitlistSummary.waiting) },
+                { label: 'Convidados', val: String(data.waitlistSummary.invited) },
+                { label: 'Ativados', val: String(data.waitlistSummary.activated) },
+                { label: 'Expirados', val: String(data.waitlistSummary.expired) },
+                { label: 'Total na fila', val: String(total) },
+                { label: 'Taxa de ativação', val: `${activationRate}%` },
+              ];
+            })().map((kpi) => (
               <div
                 key={kpi.label}
                 className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-4 shadow-sm dark:shadow-none"
@@ -1389,15 +1792,22 @@ export function AdminPage() {
             </div>
           )}
 
-          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none">
-            <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
-              Liberar próximo lote
-            </h2>
-            <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-              Libera os próximos da fila por prioridade (maior pontuação, depois os mais antigos).
-              Quem for liberado tem 48h para entrar e ativar — e resgata o bônus das indicações
-              (+10 créditos com 3 amigos, +20 com 5).
-            </p>
+          <div className="rounded-2xl border border-violet-300/70 bg-violet-50/70 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/10 p-6 space-y-4 shadow-sm dark:shadow-none">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+                  Liberar próximo lote
+                </h2>
+                <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                  Libera os próximos da fila por prioridade (maior pontuação, depois os mais antigos).
+                  Quem for liberado tem 48h para entrar e ativar — e resgata o bônus das indicações
+                  (+10 créditos com 3 amigos, +20 com 5).
+                </p>
+              </div>
+              <span className="inline-flex shrink-0 px-2.5 py-1 rounded-full bg-violet-600/10 text-violet-800 dark:text-[#C4B5FD] text-xs font-semibold">
+                {data.waitlistSummary.waiting} aguardando
+              </span>
+            </div>
             <div className="flex flex-wrap items-end gap-3">
               <div>
                 <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">
@@ -1447,78 +1857,558 @@ export function AdminPage() {
                 </button>
               )}
             </div>
+            <div className="rounded-xl border border-violet-200/70 bg-white/80 dark:border-white/10 dark:bg-[#17171F]/70 p-4">
+              <p className="text-xs font-semibold text-slate-950 dark:text-white">
+                Quem entra neste lote
+              </p>
+              {loadingPreview ? (
+                <p className="mt-2 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                  Carregando prévia…
+                </p>
+              ) : releasePreview.length === 0 ? (
+                <p className="mt-2 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                  Ninguém aguardando nesta fila.
+                </p>
+              ) : (
+                <ul className="mt-2 space-y-1.5">
+                  {releasePreview.map((r) => (
+                    <li
+                      key={`${r.email}|${r.feature}`}
+                      className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                    >
+                      <span className="text-slate-950 dark:text-white">{r.email}</span>
+                      <span className="flex items-center gap-2 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                        <span>
+                          #{r.queuePosition ?? '—'} · {r.priorityScore} pts
+                        </span>
+                        <WaitlistOriginCell row={r} />
+                      </span>
+                    </li>
+                  ))}
+                  {releaseLimitNumber > releasePreview.length && (
+                    <li className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+                      + {releaseLimitNumber - releasePreview.length}{' '}
+                      {releaseLimitNumber - releasePreview.length === 1
+                        ? 'pessoa neste lote'
+                        : 'pessoas neste lote'}
+                    </li>
+                  )}
+                </ul>
+              )}
+            </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none">
+          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-5 shadow-sm dark:shadow-none">
             <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
-              Origens que mais convertem
+              Origens e conversão
             </h2>
-            {data.waitlistSummary.topSources.length === 0 ? (
+            {data.waitlistSummary.byOrigin.length === 0 ? (
               <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
                 Nenhuma inscrição com origem registrada ainda.
               </p>
             ) : (
-              <ul className="space-y-2 text-sm">
-                {data.waitlistSummary.topSources.map((t) => (
-                  <li
-                    key={t.source}
-                    className="flex items-center justify-between gap-3 text-slate-950 dark:text-white"
-                  >
-                    <span>{t.source}</span>
-                    <span className="font-mono-num text-xs text-slate-700 dark:text-[#A1A1AA]">
-                      {t.count}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <div className="space-y-4">
+                {data.waitlistSummary.byOrigin.map((o) => {
+                  const total = o.waiting + o.invited + o.activated + o.expired;
+                  const released = o.invited + o.activated + o.expired;
+                  const conversion =
+                    released > 0 ? Math.round((o.activated / released) * 100) : 0;
+                  const max = Math.max(total, 1);
+                  return (
+                    <div key={o.origin} className="space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <span className="flex items-center gap-2">
+                          <span
+                            className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${waitlistOriginBadge(o.origin)}`}
+                          >
+                            {waitlistOriginLabel(o.origin)}
+                          </span>
+                          <strong className="text-slate-950 dark:text-white">
+                            {total} {total === 1 ? 'pessoa' : 'pessoas'}
+                          </strong>
+                        </span>
+                        <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+                          {conversion}% dos liberados ativaram
+                        </span>
+                      </div>
+                      <div
+                        className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10"
+                        role="img"
+                        aria-label={`${o.waiting} aguardando, ${o.invited} convidados, ${o.activated} ativados, ${o.expired} expirados`}
+                      >
+                        <div
+                          className="bg-amber-400"
+                          style={{ width: `${(o.waiting / max) * 100}%` }}
+                        />
+                        <div
+                          className="bg-sky-400"
+                          style={{ width: `${(o.invited / max) * 100}%` }}
+                        />
+                        <div
+                          className="bg-emerald-500"
+                          style={{ width: `${(o.activated / max) * 100}%` }}
+                        />
+                        <div
+                          className="bg-slate-400"
+                          style={{ width: `${(o.expired / max) * 100}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-slate-700 dark:text-[#A1A1AA]">
+                        {o.waiting} aguardando · {o.invited} convidados · {o.activated} ativados
+                        {' · '}
+                        {o.expired} expirados
+                      </p>
+                    </div>
+                  );
+                })}
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-700 dark:text-[#A1A1AA]">
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block w-2.5 h-2.5 rounded-full bg-amber-400" />
+                    Aguardando
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block w-2.5 h-2.5 rounded-full bg-sky-400" />
+                    Convidados
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                    Ativados
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="inline-block w-2.5 h-2.5 rounded-full bg-slate-400" />
+                    Expirados
+                  </span>
+                </div>
+              </div>
             )}
+
+            <div className="border-t border-slate-200 dark:border-white/10 pt-4">
+              <h3 className="text-sm font-semibold text-slate-950 dark:text-white">
+                Origens que mais trazem gente
+              </h3>
+              {data.waitlistSummary.topSources.length === 0 ? (
+                <p className="mt-2 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                  Nenhuma inscrição com origem registrada ainda.
+                </p>
+              ) : (
+                <ul className="mt-3 space-y-2 text-sm">
+                  {data.waitlistSummary.topSources.map((t) => {
+                    const max = Math.max(
+                      ...data.waitlistSummary.topSources.map((s) => s.count),
+                      1
+                    );
+                    return (
+                      <li key={t.source} className="space-y-1">
+                        <span className="flex items-center justify-between gap-3 text-slate-950 dark:text-white">
+                          <span>{t.source}</span>
+                          <span className="font-mono-num text-xs text-slate-700 dark:text-[#A1A1AA]">
+                            {t.count}
+                          </span>
+                        </span>
+                        <span className="block h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+                          <span
+                            className="block h-full rounded-full bg-gradient-to-r from-[#A855F7] to-[#EC4899]"
+                            style={{ width: `${(t.count / max) * 100}%` }}
+                          />
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-slate-200 dark:border-white/10 pt-4 text-center">
+              {[
+                {
+                  label: 'e-mails "entrou na fila" enviados',
+                  val: data.waitlistSummary.emailStats.joinedSent,
+                },
+                {
+                  label: 'e-mails de liberação enviados',
+                  val: data.waitlistSummary.emailStats.invitedSent,
+                },
+                {
+                  label: 'sem e-mail de entrada',
+                  val: data.waitlistSummary.emailStats.joinedPending,
+                },
+                {
+                  label: 'convidados sem e-mail de liberação',
+                  val: data.waitlistSummary.emailStats.invitedPending,
+                },
+              ].map((s) => (
+                <div key={s.label}>
+                  <p className="font-display text-xl font-bold text-slate-950 dark:text-white">
+                    {s.val}
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-tight text-slate-700 dark:text-[#A1A1AA]">
+                    {s.label}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-3 shadow-sm dark:shadow-none">
+          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-5 shadow-sm dark:shadow-none">
             <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
-              Leadpage na raiz (/)
+              Controles gerais
             </h2>
-            <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-              Quando ligada, visitantes deslogados veem a Leadpage de pré-lançamento na raiz
-              em vez da Home completa. Desligue no dia do lançamento oficial — sem mexer no código.
-            </p>
-            <label className="flex items-center gap-3 text-sm text-slate-950 dark:text-white cursor-pointer">
-              <input
-                type="checkbox"
-                checked={leadpageEnabled}
-                disabled={savingLeadpage}
-                onChange={(e) => void handleToggleLeadpage(e.target.checked)}
-                className="w-5 h-5 accent-[#7C3AED]"
-              />
-              <span>{leadpageEnabled ? 'Leadpage ativa' : 'Leadpage desligada'}</span>
-              {savingLeadpage && <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">Salvando...</span>}
-            </label>
-            <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-              A chave já está salva no banco; ela passa a valer quando o modo Leadpage estiver
-              no código do site (ainda não chegou no GitHub).
-            </p>
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold text-slate-950 dark:text-white">
+                Leadpage na raiz (/)
+              </h3>
+              <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+                Quando ligada, visitantes deslogados veem a Leadpage de pré-lançamento na raiz
+                em vez da Home completa. Desligue no dia do lançamento oficial — sem mexer no código.
+              </p>
+              <label className="flex items-center gap-3 text-sm text-slate-950 dark:text-white cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={leadpageEnabled}
+                  disabled={savingLeadpage}
+                  onChange={(e) => void handleToggleLeadpage(e.target.checked)}
+                  className="w-5 h-5 accent-[#7C3AED]"
+                />
+                <span>{leadpageEnabled ? 'Leadpage ativa' : 'Leadpage desligada'}</span>
+                {savingLeadpage && <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">Salvando...</span>}
+              </label>
+              <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+                A chave já está salva no banco; ela passa a valer quando o modo Leadpage estiver
+                no código do site (ainda não chegou no GitHub).
+              </p>
+            </div>
+            <div className="space-y-3 border-t border-slate-200 dark:border-white/10 pt-5">
+              <h3 className="text-sm font-semibold text-slate-950 dark:text-white">
+                Cadastro só para convidados
+              </h3>
+              <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+                Enquanto ligado, só e-mails liberados na fila (status convidado, dentro das
+                48h) conseguem criar conta — o resto vê o aviso no /login. Desligue no
+                lançamento oficial para abrir o cadastro para todos.
+              </p>
+              <label className="flex items-center gap-3 text-sm text-slate-950 dark:text-white cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={signupGated}
+                  disabled={savingSignupGate}
+                  onChange={(e) => void handleToggleSignupGate(e.target.checked)}
+                  className="w-5 h-5 accent-[#7C3AED]"
+                />
+                <span>{signupGated ? 'Cadastro travado (só convidados)' : 'Cadastro aberto'}</span>
+                {savingSignupGate && <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">Salvando...</span>}
+              </label>
+            </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-3 shadow-sm dark:shadow-none">
-            <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
-              Cadastro só para convidados
-            </h2>
-            <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-              Enquanto ligado, só e-mails liberados na fila (status convidado, dentro das
-              48h) conseguem criar conta — o resto vê o aviso no /login. Desligue no
-              lançamento oficial para abrir o cadastro para todos.
-            </p>
-            <label className="flex items-center gap-3 text-sm text-slate-950 dark:text-white cursor-pointer">
+              <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+                Pessoas na fila
+              </h2>
+              <button
+                type="button"
+                disabled={exportingFullCsv || waitlistTotal === 0}
+                onClick={() => void exportFullWaitlistCsv()}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white disabled:opacity-60"
+              >
+                {exportingFullCsv
+                  ? 'Exportando…'
+                  : `Exportar CSV completo (${waitlistTotal})`}
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-3">
               <input
-                type="checkbox"
-                checked={signupGated}
-                disabled={savingSignupGate}
-                onChange={(e) => void handleToggleSignupGate(e.target.checked)}
-                className="w-5 h-5 accent-[#7C3AED]"
+                type="search"
+                value={waitlistSearch}
+                onChange={(e) => {
+                  setWaitlistSearch(e.target.value);
+                  setWaitlistPage(0);
+                }}
+                placeholder="Buscar por e-mail…"
+                aria-label="Buscar por e-mail"
+                className="min-w-52 flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 placeholder:text-slate-400 dark:bg-[#08080C] dark:border-white/15 dark:text-white dark:placeholder:text-[#71717A]"
               />
-              <span>{signupGated ? 'Cadastro travado (só convidados)' : 'Cadastro aberto'}</span>
-              {savingSignupGate && <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">Salvando...</span>}
-            </label>
+              <select
+                value={waitlistStatusFilter}
+                onChange={(e) => {
+                  setWaitlistStatusFilter(
+                    e.target.value as 'all' | 'waiting' | 'invited' | 'activated' | 'expired'
+                  );
+                  setWaitlistPage(0);
+                }}
+                aria-label="Filtrar por status"
+                className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+              >
+                <option value="all">Todos os status</option>
+                <option value="waiting">Aguardando</option>
+                <option value="invited">Convidados</option>
+                <option value="activated">Ativados</option>
+                <option value="expired">Expirados</option>
+              </select>
+              <select
+                value={waitlistFeatureFilter}
+                onChange={(e) => {
+                  setWaitlistFeatureFilter(
+                    e.target.value as 'all' | 'generation' | 'payments' | 'general'
+                  );
+                  setWaitlistPage(0);
+                }}
+                aria-label="Filtrar por fila"
+                className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+              >
+                <option value="all">Todas as filas</option>
+                <option value="generation">Geração</option>
+                <option value="payments">Pagamentos</option>
+                <option value="general">Geral</option>
+              </select>
+              <select
+                value={waitlistSourceFilter}
+                onChange={(e) => {
+                  setWaitlistSourceFilter(
+                    e.target.value as 'all' | 'whatsapp' | 'invite' | 'utm' | 'direct'
+                  );
+                  setWaitlistPage(0);
+                }}
+                aria-label="Filtrar por origem"
+                className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+              >
+                <option value="all">Todas as origens</option>
+                <option value="whatsapp">WhatsApp</option>
+                <option value="invite">Convite</option>
+                <option value="utm">UTM / campanha</option>
+                <option value="direct">Direto</option>
+              </select>
+            </div>
+            <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+              {loadingWaitlist
+                ? 'Carregando…'
+                : `${waitlistTotal} ${waitlistTotal === 1 ? 'pessoa' : 'pessoas'} · página ${waitlistPage + 1} de ${Math.max(1, Math.ceil(waitlistTotal / WAITLIST_PAGE_SIZE))}`}
+            </p>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[1080px] text-left text-sm">
+                <thead className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                  <tr>
+                    <th className="py-3 px-4">E-mail</th>
+                    <th className="py-3 px-4">Pos.</th>
+                    <th className="py-3 px-4">Pontos</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4">Fila</th>
+                    <th className="py-3 px-4">Origem</th>
+                    <th className="py-3 px-4">Indicado por</th>
+                    <th className="py-3 px-4">Objetivo</th>
+                    <th className="py-3 px-4">WhatsApp</th>
+                    <th className="py-3 px-4">E-mails</th>
+                    <th className="py-3 px-4">Expira em</th>
+                    <th className="py-3 px-4">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-white/5">
+                  {loadingWaitlist ? (
+                    <tr>
+                      <td colSpan={12} className="py-6 px-4 text-center text-xs text-slate-700 dark:text-[#A1A1AA]">
+                        Carregando pessoas da fila…
+                      </td>
+                    </tr>
+                  ) : waitlistRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={12} className="py-6 px-4 text-center text-xs text-slate-700 dark:text-[#A1A1AA]">
+                        Ninguém na fila com esses filtros.
+                      </td>
+                    </tr>
+                  ) : (
+                    waitlistRows.map((row) => {
+                      const rowKey = `${row.email}|${row.feature}`;
+                      const expired =
+                        row.status === 'invited' &&
+                        row.inviteExpiresAt !== null &&
+                        new Date(row.inviteExpiresAt).getTime() < Date.now();
+                      return (
+                        <tr key={rowKey}>
+                          <td className="py-2.5 px-4 text-slate-950 dark:text-white break-all">
+                            {row.email}
+                          </td>
+                          <td className="py-2.5 px-4 text-xs text-slate-950 dark:text-white">
+                            {row.queuePosition ?? '—'}
+                          </td>
+                          <td className="py-2.5 px-4 text-xs text-slate-950 dark:text-white">
+                            {row.priorityScore}
+                          </td>
+                          <td className="py-2.5 px-4">
+                            <span
+                              className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${waitlistStatusBadge(row.status)}`}
+                            >
+                              {waitlistStatusLabel(row.status)}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                            {waitlistFeatureLabel(row.feature)}
+                          </td>
+                          <td className="py-2.5 px-4">
+                            <WaitlistOriginCell row={row} />
+                          </td>
+                          <td className="py-2.5 px-4 text-xs font-mono-num text-slate-700 dark:text-[#A1A1AA]">
+                            {row.referredByCode ?? '—'}
+                          </td>
+                          <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                            {waitlistGoalLabel(row.goal)}
+                          </td>
+                          <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                            <span className="flex flex-col gap-0.5">
+                              <span>{row.whatsapp ?? '—'}</span>
+                              {row.notifyWhatsapp && (
+                                <span className="inline-flex w-fit px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-300 text-[11px] font-semibold">
+                                  Aviso autorizado
+                                </span>
+                              )}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-4 text-[11px] leading-relaxed">
+                            <span className="flex flex-col gap-0.5">
+                              <span
+                                className={
+                                  row.joinedEmailSentAt
+                                    ? 'text-emerald-700 dark:text-emerald-300'
+                                    : 'text-slate-500 dark:text-[#A1A1AA]'
+                                }
+                              >
+                                {row.joinedEmailSentAt ? '✓ Entrada enviada' : '○ Entrada pendente'}
+                              </span>
+                              <span
+                                className={
+                                  row.invitedEmailSentAt
+                                    ? 'text-emerald-700 dark:text-emerald-300'
+                                    : 'text-slate-500 dark:text-[#A1A1AA]'
+                                }
+                              >
+                                {row.invitedEmailSentAt
+                                  ? '✓ Liberação enviada'
+                                  : row.status === 'invited'
+                                    ? '○ Liberação pendente'
+                                    : '—'}
+                              </span>
+                            </span>
+                          </td>
+                          <td
+                            className={`py-2.5 px-4 text-xs ${
+                              expired
+                                ? 'font-semibold text-red-600 dark:text-red-400'
+                                : 'text-slate-700 dark:text-[#A1A1AA]'
+                            }`}
+                          >
+                            {row.status === 'invited'
+                              ? `${expired ? 'Expirou em ' : ''}${formatWaitlistDate(row.inviteExpiresAt)}`
+                              : '—'}
+                          </td>
+                          <td className="py-2.5 px-4">
+                            <span className="flex flex-col items-start gap-1">
+                              {row.status === 'waiting' && (
+                                <button
+                                  type="button"
+                                  disabled={pendingRowKey !== null}
+                                  onClick={() => void handleReleaseOne(row)}
+                                  className="text-xs font-semibold text-violet-700 hover:underline disabled:opacity-50 dark:text-[#A855F7]"
+                                >
+                                  {pendingRowKey === `${rowKey}|release`
+                                    ? 'Liberando…'
+                                    : 'Liberar'}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={pendingRowKey !== null}
+                                onClick={() => void handleResendWaitlistEmail(row, 'joined')}
+                                className="text-xs font-semibold text-slate-700 hover:underline disabled:opacity-50 dark:text-[#D4D4D8]"
+                              >
+                                {pendingRowKey === `${rowKey}|resend-joined`
+                                  ? 'Enviando…'
+                                  : 'Reenviar e-mail 1'}
+                              </button>
+                              {row.status === 'invited' && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={pendingRowKey !== null}
+                                    onClick={() => void handleResendWaitlistEmail(row, 'invited')}
+                                    className="text-xs font-semibold text-slate-700 hover:underline disabled:opacity-50 dark:text-[#D4D4D8]"
+                                  >
+                                    {pendingRowKey === `${rowKey}|resend-invited`
+                                      ? 'Enviando…'
+                                      : 'Reenviar e-mail 2'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={pendingRowKey !== null}
+                                    onClick={() => void handleExtendInvite(row)}
+                                    className="text-xs font-semibold text-slate-700 hover:underline disabled:opacity-50 dark:text-[#D4D4D8]"
+                                  >
+                                    {pendingRowKey === `${rowKey}|extend`
+                                      ? 'Prorrogando…'
+                                      : '+48h'}
+                                  </button>
+                                </>
+                              )}
+                              {confirmRemoveKey === rowKey ? (
+                                <span className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={pendingRowKey !== null}
+                                    onClick={() => void handleRemoveWaitlist(row)}
+                                    className="text-xs font-semibold text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"
+                                  >
+                                    Confirmar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmRemoveKey(null)}
+                                    className="text-xs text-slate-500 hover:underline dark:text-[#A1A1AA]"
+                                  >
+                                    Cancelar
+                                  </button>
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={pendingRowKey !== null}
+                                  onClick={() => setConfirmRemoveKey(rowKey)}
+                                  className="text-xs font-semibold text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"
+                                >
+                                  Remover
+                                </button>
+                              )}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                disabled={waitlistPage === 0 || loadingWaitlist}
+                onClick={() => setWaitlistPage((p) => Math.max(0, p - 1))}
+                className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white disabled:opacity-50"
+              >
+                ← Anterior
+              </button>
+              <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+                Página {waitlistPage + 1} de{' '}
+                {Math.max(1, Math.ceil(waitlistTotal / WAITLIST_PAGE_SIZE))}
+              </span>
+              <button
+                type="button"
+                disabled={
+                  loadingWaitlist ||
+                  waitlistPage + 1 >= Math.ceil(waitlistTotal / WAITLIST_PAGE_SIZE)
+                }
+                onClick={() => setWaitlistPage((p) => p + 1)}
+                className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white disabled:opacity-50"
+              >
+                Próxima →
+              </button>
+            </div>
           </div>
 
           {lastReleased.length > 0 && (

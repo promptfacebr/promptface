@@ -191,6 +191,21 @@ export interface WaitlistFeatureSummary {
   activated: number;
 }
 
+export interface WaitlistOriginSummary {
+  origin: string;
+  waiting: number;
+  invited: number;
+  activated: number;
+  expired: number;
+}
+
+export interface WaitlistEmailStats {
+  joinedSent: number;
+  invitedSent: number;
+  joinedPending: number;
+  invitedPending: number;
+}
+
 export interface WaitlistSummary {
   waiting: number;
   invited: number;
@@ -198,6 +213,44 @@ export interface WaitlistSummary {
   expired: number;
   topSources: WaitlistTopSource[];
   byFeature: WaitlistFeatureSummary[];
+  /** Funil por origem (migração 21): whatsapp / utm / invite / direct. */
+  byOrigin: WaitlistOriginSummary[];
+  /** E-mails da fila enviados x pendentes (migração 21). */
+  emailStats: WaitlistEmailStats;
+}
+
+/** Uma linha da fila no painel admin (migração 21: admin_list_waitlist). */
+export interface AdminWaitlistRow {
+  email: string;
+  feature: string;
+  status: string;
+  priorityScore: number;
+  referralsCount: number;
+  queuePosition: number | null;
+  referralCode: string;
+  referredByCode: string | null;
+  utmSource: string | null;
+  utmMedium: string | null;
+  utmCampaign: string | null;
+  goal: string | null;
+  whatsapp: string | null;
+  /** Autorizou o aviso da liberação também no WhatsApp (migração 19). */
+  notifyWhatsapp: boolean;
+  joinedEmailSentAt: string | null;
+  invitedEmailSentAt: string | null;
+  createdAt: string;
+  invitedAt: string | null;
+  inviteExpiresAt: string | null;
+}
+
+export interface AdminWaitlistListFilters {
+  status?: string | null;
+  feature?: string | null;
+  /** whatsapp | utm | invite | direct (regra do deriveWaitlistOrigin). */
+  source?: string | null;
+  search?: string | null;
+  limit?: number;
+  offset?: number;
 }
 
 export interface PriorityWaitlistResult {
@@ -1361,6 +1414,22 @@ export async function updateWaitlistPreferences(
   return priorityWaitlistFromRow(data as Row);
 }
 
+function releasedWaitlistInviteFromRow(row: Row): ReleasedWaitlistInvite {
+  return {
+    email: asString(row.email),
+    feature: asString(row.feature, 'general'),
+    referralCode: asString(row.referral_code),
+    referralsCount: asNumber(row.referrals_count),
+    goal: asString(row.goal) || null,
+    whatsapp: asString(row.whatsapp) || null,
+    notifyWhatsapp: row.notify_whatsapp === true,
+    priorityScore: asNumber(row.priority_score),
+    invitedAt: asString(row.invited_at) || null,
+    inviteExpiresAt: asString(row.invite_expires_at) || null,
+    accessToken: asString(row.access_token) || null,
+  };
+}
+
 /**
  * Liberar o próximo lote da fila (só admin, migração 14): os próximos
  * `limit` registros 'waiting' por prioridade viram 'invited' (48h).
@@ -1380,19 +1449,154 @@ export async function adminReleaseWaitlistBatch(
     p_feature_filter: featureFilter ?? null,
   });
   if (error) throw toError(error, 'Não foi possível liberar o lote.');
-  return ((data ?? []) as Row[]).map((row) => ({
+  return ((data ?? []) as Row[]).map(releasedWaitlistInviteFromRow);
+}
+
+function adminWaitlistRowFromRow(row: Row): AdminWaitlistRow {
+  return {
     email: asString(row.email),
     feature: asString(row.feature, 'general'),
-    referralCode: asString(row.referral_code),
+    status: asString(row.status, 'waiting'),
+    priorityScore: asNumber(row.priority_score),
     referralsCount: asNumber(row.referrals_count),
+    queuePosition: row.queue_position == null ? null : asNumber(row.queue_position),
+    referralCode: asString(row.referral_code),
+    referredByCode: asString(row.referred_by_code) || null,
+    utmSource: asString(row.utm_source) || null,
+    utmMedium: asString(row.utm_medium) || null,
+    utmCampaign: asString(row.utm_campaign) || null,
     goal: asString(row.goal) || null,
     whatsapp: asString(row.whatsapp) || null,
     notifyWhatsapp: row.notify_whatsapp === true,
-    priorityScore: asNumber(row.priority_score),
+    joinedEmailSentAt: asString(row.joined_email_sent_at) || null,
+    invitedEmailSentAt: asString(row.invited_email_sent_at) || null,
+    createdAt: asString(row.created_at),
     invitedAt: asString(row.invited_at) || null,
     inviteExpiresAt: asString(row.invite_expires_at) || null,
-    accessToken: asString(row.access_token) || null,
-  }));
+  };
+}
+
+/**
+ * Listar TODAS as pessoas da fila (só admin, migração 21): paginação de
+ * 25 por vez, com filtros por status, fila, origem e busca por e-mail.
+ * Quando a migração 21 ainda não foi aplicada, a RPC não existe e o
+ * erro é lançado — a tabela do admin mostra o erro em vez de zeros.
+ */
+export async function adminListWaitlist(
+  filters: AdminWaitlistListFilters = {}
+): Promise<{ rows: AdminWaitlistRow[]; total: number }> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('admin_list_waitlist', {
+    p_status: filters.status ?? null,
+    p_feature: filters.feature ?? null,
+    p_source: filters.source ?? null,
+    p_search: filters.search ?? null,
+    p_limit: filters.limit ?? 25,
+    p_offset: filters.offset ?? 0,
+  });
+  if (error) throw toError(error, 'Não foi possível listar a fila.');
+  const rows = ((data ?? []) as Row[]).map(adminWaitlistRowFromRow);
+  // total_count vem em cada linha; sem linhas, o total é 0 (ou a página
+  // passou do fim — o admin volta para a 1ª página nesse caso).
+  const total = rows.length > 0 ? asNumber((data as Row[])[0].total_count) : 0;
+  return { rows, total };
+}
+
+/**
+ * Liberar UMA pessoa da fila (só admin, migração 21): mesma lógica do
+ * lote (status invited, 48h, token do painel rotacionado) e devolve o
+ * token novo em `accessToken` para o e-mail de "vaga abriu".
+ */
+export async function adminReleaseWaitlistOne(
+  email: string,
+  feature: string
+): Promise<ReleasedWaitlistInvite> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('admin_release_waitlist_one', {
+    p_email: email,
+    p_feature: feature,
+  });
+  if (error) throw toError(error, 'Não foi possível liberar este convidado.');
+  const row = (Array.isArray(data) ? data[0] : data) as Row | undefined;
+  if (!row) throw new Error('Cadastro não encontrado na lista de espera.');
+  return releasedWaitlistInviteFromRow(row);
+}
+
+/**
+ * Prorrogar o prazo do convite (só admin, migração 21): o prazo passa a
+ * ser agora + `hours` (padrão 48h). Só vale para quem está convidado.
+ * Devolve o novo prazo em ISO.
+ */
+export async function adminExtendWaitlistInvite(
+  email: string,
+  feature: string,
+  hours = 48
+): Promise<string | null> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('admin_extend_waitlist_invite', {
+    p_email: email,
+    p_feature: feature,
+    p_hours: hours,
+  });
+  if (error) throw toError(error, 'Não foi possível prorrogar o convite.');
+  return asString(data as string) || null;
+}
+
+/**
+ * Remover uma pessoa da fila (só admin, migração 21). Se ela entrou por
+ * indicação, quem indicou perde 1 indicação e os 10 pontos. Devolve
+ * false quando o cadastro já não existia.
+ */
+export async function adminRemoveWaitlist(email: string, feature: string): Promise<boolean> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('admin_remove_waitlist', {
+    p_email: email,
+    p_feature: feature,
+  });
+  if (error) throw toError(error, 'Não foi possível remover da fila.');
+  return data === true;
+}
+
+export interface WaitlistEmailResendPrep {
+  email: string;
+  feature: string;
+  /** Token NOVO do painel, rotacionado na preparação (migração 21). */
+  accessToken: string;
+  queuePosition: number | null;
+  referralCode: string;
+  referralsCount: number;
+  inviteExpiresAt: string | null;
+}
+
+/**
+ * Preparar o reenvio de um dos 2 e-mails da fila (só admin, migração
+ * 21): limpa o carimbo do tipo pedido e rotaciona o token do painel,
+ * devolvendo o token novo — o frontend então chama sendWaitlistEmail,
+ * que envia e carimba de novo. E-mail de liberação só para convidados.
+ */
+export async function adminPrepareWaitlistEmailResend(
+  email: string,
+  feature: string,
+  kind: WaitlistEmailKind
+): Promise<WaitlistEmailResendPrep> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('admin_prepare_waitlist_email_resend', {
+    p_email: email,
+    p_feature: feature,
+    p_kind: kind,
+  });
+  if (error) throw toError(error, 'Não foi possível preparar o reenvio do e-mail.');
+  const row = (Array.isArray(data) ? data[0] : data) as Row | undefined;
+  if (!row) throw new Error('Cadastro não encontrado na lista de espera.');
+  return {
+    email: asString(row.email),
+    feature: asString(row.feature, 'general'),
+    accessToken: asString(row.access_token),
+    queuePosition: row.queue_position == null ? null : asNumber(row.queue_position),
+    referralCode: asString(row.referral_code),
+    referralsCount: asNumber(row.referrals_count),
+    inviteExpiresAt: asString(row.invite_expires_at) || null,
+  };
 }
 
 export type WaitlistEmailKind = 'joined' | 'invited';
@@ -1661,6 +1865,8 @@ export async function getAdminOverview(): Promise<AdminOverview> {
     expired: 0,
     topSources: [],
     byFeature: [],
+    byOrigin: [],
+    emailStats: { joinedSent: 0, invitedSent: 0, joinedPending: 0, invitedPending: 0 },
   };
   try {
     const { data: summaryData } = await supabase.rpc('admin_waitlist_summary');
@@ -1677,6 +1883,19 @@ export async function getAdminOverview(): Promise<AdminOverview> {
           invited?: number;
           activated?: number;
         }[];
+        byOrigin?: {
+          origin?: string;
+          waiting?: number;
+          invited?: number;
+          activated?: number;
+          expired?: number;
+        }[];
+        emailStats?: {
+          joinedSent?: number;
+          invitedSent?: number;
+          joinedPending?: number;
+          invitedPending?: number;
+        };
       };
       waitlistSummary = {
         waiting: asNumber(s.waiting),
@@ -1693,6 +1912,19 @@ export async function getAdminOverview(): Promise<AdminOverview> {
           invited: asNumber(t.invited),
           activated: asNumber(t.activated),
         })),
+        byOrigin: (s.byOrigin ?? []).map((t) => ({
+          origin: String(t.origin ?? 'direct'),
+          waiting: asNumber(t.waiting),
+          invited: asNumber(t.invited),
+          activated: asNumber(t.activated),
+          expired: asNumber(t.expired),
+        })),
+        emailStats: {
+          joinedSent: asNumber(s.emailStats?.joinedSent),
+          invitedSent: asNumber(s.emailStats?.invitedSent),
+          joinedPending: asNumber(s.emailStats?.joinedPending),
+          invitedPending: asNumber(s.emailStats?.invitedPending),
+        },
       };
     }
   } catch {

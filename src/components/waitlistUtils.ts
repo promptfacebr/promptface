@@ -88,9 +88,77 @@ export function buildWaitlistReferralLink(origin: string, code: string): string 
   return `${cleanOrigin}/?fila=${encodeURIComponent(code)}`;
 }
 
+/**
+ * Marca o link de convite compartilhado no WhatsApp com
+ * utm_source=whatsapp&utm_medium=referral, para o admin distinguir
+ * quem chegou pelo WhatsApp de quem colou o link copiado (direto).
+ * O botão "copiar link" continua usando buildWaitlistReferralLink sem
+ * marcação — só os compartilhamentos novos no WhatsApp carregam a tag;
+ * links de WhatsApp já enviados antes seguem chegando como "direto".
+ */
 export function buildWaitlistWhatsAppUrl(referralLink: string): string {
-  const text = `Entrei na lista de espera prioritária do PromptFace (fotos realistas com IA preservando o rosto). Entre pelo meu link para garantir sua vaga na primeira onda: ${referralLink}`;
+  const tagged = tagWaitlistLinkWithWhatsapp(referralLink);
+  const text = `Entrei na lista de espera prioritária do PromptFace (fotos realistas com IA preservando o rosto). Entre pelo meu link para garantir sua vaga na primeira onda: ${tagged}`;
   return `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+}
+
+function tagWaitlistLinkWithWhatsapp(link: string): string {
+  try {
+    const url = new URL(link);
+    url.searchParams.set('utm_source', 'whatsapp');
+    url.searchParams.set('utm_medium', 'referral');
+    return url.toString();
+  } catch {
+    const sep = link.includes('?') ? '&' : '?';
+    return `${link}${sep}utm_source=whatsapp&utm_medium=referral`;
+  }
+}
+
+export type WaitlistOriginKind = 'whatsapp' | 'utm' | 'invite' | 'direct';
+
+export interface WaitlistOrigin {
+  kind: WaitlistOriginKind;
+  /** Rótulo curto: WhatsApp, a origem UTM, Convite ou Direto. */
+  label: string;
+  /** Detalhe: meio/campanha da UTM ou o código de quem indicou. */
+  detail: string | null;
+}
+
+/**
+ * Origem de uma pessoa da fila, a partir do que foi salvo no join
+ * (utm_source/medium/campaign + referred_by_code). Regra — nesta ordem:
+ * utm_source=whatsapp → WhatsApp; outro utm_source → UTM (mostra a
+ * origem e o meio/campanha); código de indicação → Convite; nada → Direto.
+ * É a mesma regra do admin_waitlist_summary no SQL (migração 21).
+ */
+export function deriveWaitlistOrigin(input: {
+  utmSource?: string | null;
+  utmMedium?: string | null;
+  utmCampaign?: string | null;
+  referredByCode?: string | null;
+}): WaitlistOrigin {
+  const source = input.utmSource?.trim() ?? '';
+  const medium = input.utmMedium?.trim() ?? '';
+  const campaign = input.utmCampaign?.trim() ?? '';
+  const referredBy = input.referredByCode?.trim() ?? '';
+  if (source.toLowerCase() === 'whatsapp') {
+    return {
+      kind: 'whatsapp',
+      label: 'WhatsApp',
+      detail: referredBy ? `indicado por ${referredBy}` : null,
+    };
+  }
+  if (source) {
+    return {
+      kind: 'utm',
+      label: source,
+      detail: [medium, campaign].filter(Boolean).join(' · ') || null,
+    };
+  }
+  if (referredBy) {
+    return { kind: 'invite', label: 'Convite', detail: `indicado por ${referredBy}` };
+  }
+  return { kind: 'direct', label: 'Direto', detail: null };
 }
 
 export function getWaitlistRewardTiers(referralsCount: number): WaitlistRewardTier[] {
