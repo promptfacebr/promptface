@@ -5,6 +5,7 @@ import {
   Archive,
   Check,
   CheckSquare,
+  Clapperboard,
   Columns2,
   Copy,
   Download,
@@ -1037,7 +1038,7 @@ export function MySpacePage() {
 
   return (
     <div
-      className={`mx-auto max-w-6xl px-4 sm:px-6 py-10 sm:py-14 space-y-8 ${
+      className={`mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8 ${
         selectedIds.length > 0 ? 'pb-32' : ''
       }`}
     >
@@ -1053,7 +1054,7 @@ export function MySpacePage() {
             <p className="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
               Área pessoal · {user?.email}
             </p>
-            <h1 className="mt-0.5 font-display text-3xl font-bold text-slate-950 dark:text-white">
+            <h1 className="mt-0.5 font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-950 dark:text-white">
               Meu Espaço
             </h1>
             <p className="mt-0.5 text-xs text-slate-700 dark:text-[#A1A1AA]">
@@ -1087,7 +1088,7 @@ export function MySpacePage() {
           )}
           <Link
             to="/criar"
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white"
+            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 transition"
           >
             Nova foto
           </Link>
@@ -1102,6 +1103,36 @@ export function MySpacePage() {
         </div>
       </div>
 
+      {/* Vídeo com seu rosto — em breve (anúncio visual, sem funcionalidade) */}
+      <section
+        aria-label="Vídeo com seu rosto — em breve"
+        className="relative overflow-hidden rounded-2xl border border-[#8B5CF6]/30 bg-gradient-to-r from-[#17171F] via-[#1B1030] to-[#17171F] p-5 sm:p-6"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-[#7C3AED]/25 blur-3xl"
+        />
+        <div className="relative flex flex-col sm:flex-row sm:items-center gap-4">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#7C3AED]/20 text-[#C4B5FD]">
+            <Clapperboard className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-base sm:text-lg font-semibold text-white">
+                Vídeo com seu rosto — em breve
+              </h2>
+              <span className="rounded-full bg-[#7C3AED] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-white">
+                Em breve
+              </span>
+            </div>
+            <p className="mt-1 text-sm text-[#A1A1AA]">
+              Suas fotos vão ganhar movimento: anime qualquer foto com o seu rosto
+              preservado, sem gravar nada. Chega na Fase 3.
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Guia interativo na primeira visita */}
       <MySpaceOnboardingTour
         open={tourOpen}
@@ -1111,7 +1142,7 @@ export function MySpacePage() {
       />
 
       {/* Tabs */}
-      <div role="tablist" aria-label="Abas do Meu Espaço" className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-white/10 pb-4">
+      <div role="tablist" aria-label="Abas do Meu Espaço" className="flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 dark:border-white/10 dark:bg-[#121219]">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -1122,8 +1153,8 @@ export function MySpacePage() {
             onClick={() => switchTab(tab.id)}
             className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
               activeTab === tab.id
-                ? 'bg-[#7C3AED] text-white'
-                : 'bg-white text-slate-700 border border-slate-300 hover:text-slate-950 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:border-white/10 dark:hover:text-white'
+                ? 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-[#7C3AED]/25'
+                : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5'
             }`}
           >
             {tab.label}
@@ -1187,9 +1218,99 @@ export function MySpacePage() {
               activeExtraFilters > 0 ||
               (tourOpen && tourStep === 0);
             const isBatchVisible = showBatchBar || selectedIds.length > 0;
+            const projects: { id: string; name: string; count: number; coverUrl: string | null }[] = [
+              {
+                id: 'all',
+                name: 'Todas as fotografias',
+                count: generations.length,
+                coverUrl: generations[0] ? getMediaUrl(generations[0].url) : null,
+              },
+              ...folders.map((folder) => {
+                const first = generations.find((g) => g.folderId === folder.id);
+                return {
+                  id: folder.id,
+                  name: folder.name,
+                  count: folderCounts.byFolderId[folder.id] || 0,
+                  coverUrl: first ? getMediaUrl(first.url) : null,
+                };
+              }),
+              {
+                id: 'unfiled',
+                name: 'Sem pasta',
+                count: folderCounts.unfiled,
+                coverUrl: (() => {
+                  const first = generations.find((g) => !g.folderId);
+                  return first ? getMediaUrl(first.url) : null;
+                })(),
+              },
+            ];
 
             return (
             <div className="space-y-4">
+              {/* Projetos — painel estilo estúdio (filtra a galeria pela pasta) */}
+              <section aria-label="Projetos" className="space-y-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h2 className="font-display text-sm font-semibold text-slate-950 dark:text-white">
+                    Projetos
+                  </h2>
+                  <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+                    {projects.length} {projects.length === 1 ? 'projeto' : 'projetos'}
+                  </p>
+                </div>
+                <div className="flex gap-3 overflow-x-auto pb-1 [scrollbar-width:thin]">
+                  {projects.map((project) => {
+                    const isActive = folderFilter === project.id;
+                    return (
+                      <button
+                        key={project.id}
+                        type="button"
+                        aria-pressed={isActive}
+                        onClick={() => setFolderFilter(project.id)}
+                        className={`group w-44 shrink-0 overflow-hidden rounded-2xl border text-left transition-all sm:w-52 ${
+                          isActive
+                            ? 'border-[#8B5CF6] shadow-lg shadow-[#7C3AED]/15 ring-2 ring-[#8B5CF6]/40'
+                            : 'border-slate-300 hover:border-violet-400 dark:border-white/10 dark:hover:border-[#8B5CF6]/60'
+                        }`}
+                      >
+                        <div className="relative aspect-[16/10] overflow-hidden bg-gradient-to-br from-[#1B1030] via-[#17171F] to-[#08080C]">
+                          {project.coverUrl ? (
+                            <ImageWithFallback
+                              src={project.coverUrl}
+                              alt=""
+                              className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.04]"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center">
+                              <FolderOpen className="h-7 w-7 text-[#8B5CF6]/60" aria-hidden="true" />
+                            </div>
+                          )}
+                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08080C]/70 via-transparent to-transparent" />
+                          <span className="absolute bottom-2 left-2.5 rounded-full bg-[#08080C]/80 px-2 py-0.5 text-[11px] font-medium text-white">
+                            {project.count} {project.count === 1 ? 'foto' : 'fotos'}
+                          </span>
+                        </div>
+                        <div className="pf-card-surface px-3 py-2.5">
+                          <p className="truncate text-xs font-semibold text-slate-950 dark:text-white">
+                            {project.name}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowOrganizePanel(true);
+                      setShowNewFolderForm(true);
+                    }}
+                    className="flex w-44 shrink-0 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 text-slate-700 transition-colors hover:border-[#8B5CF6] hover:text-violet-700 sm:w-52 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6] dark:hover:text-white"
+                  >
+                    <Plus className="h-5 w-5" aria-hidden="true" />
+                    <span className="text-xs font-medium">Novo projeto</span>
+                  </button>
+                </div>
+              </section>
+
               <div className="flex flex-col md:flex-row md:items-center gap-2.5 rounded-2xl transition-all">
                 <div data-myspace-tour="search" className="relative flex-1 min-w-0 rounded-xl">
                   <Search className="w-4 h-4 text-slate-500 dark:text-[#A1A1AA] absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
@@ -1199,7 +1320,7 @@ export function MySpacePage() {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Buscar por nome, pasta, tag ou prompt"
                     aria-label="Buscar fotografias por nome, pasta, tag ou prompt"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 placeholder:text-slate-500 dark:bg-[#17171F] dark:border-white/15 dark:text-white"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 placeholder:text-slate-500 focus:border-[#8B5CF6] focus:outline-none focus:ring-2 focus:ring-[#8B5CF6]/30 dark:bg-[#17171F] dark:border-white/15 dark:text-white"
                   />
                 </div>
 
@@ -1864,13 +1985,13 @@ export function MySpacePage() {
                     return (
                       <article
                         key={item.id}
-                        className={`rounded-2xl border pf-card-surface overflow-hidden flex flex-col transition-colors shadow-sm dark:shadow-none ${
+                        className={`rounded-2xl border pf-card-surface overflow-hidden flex flex-col transition-all shadow-sm hover:shadow-lg hover:shadow-[#7C3AED]/10 dark:shadow-none ${
                           isSelected
                             ? 'border-violet-700 ring-1 ring-violet-600/40 dark:border-[#8B5CF6] dark:ring-[#8B5CF6]/50'
                             : 'border-slate-300 hover:border-slate-400 dark:border-white/10 dark:hover:border-white/20'
                         }`}
                       >
-                        <div className="relative aspect-[3/4] overflow-hidden bg-[#08080C] group">
+                        <div className="relative aspect-[5/6] overflow-hidden bg-[#08080C] group">
                           <button
                             type="button"
                             onClick={() => {
@@ -1884,7 +2005,7 @@ export function MySpacePage() {
                               src={getMediaUrl(item.url)}
                               alt={item.scenarioTitle}
                               showSkeleton
-                              className={`w-full h-full object-cover object-center transition-all duration-200 group-hover:scale-[1.02] ${activeFilter.cssClass}`}
+                              className={`w-full h-full object-cover object-top transition-all duration-200 group-hover:scale-[1.02] ${activeFilter.cssClass}`}
                             />
                           </button>
                           <button
@@ -1976,6 +2097,18 @@ export function MySpacePage() {
                               <Info className="w-3 h-3" aria-hidden="true" />
                               <span>EXIF</span>
                             </button>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {(item.model === 'gemini-nano-banana-2.1' ||
+                              item.model === 'gemini-nano-banana-pro') && (
+                              <span className="inline-flex items-center rounded-full bg-[#7C3AED]/15 px-2 py-0.5 text-[11px] font-semibold text-violet-800 dark:text-[#C4B5FD]">
+                                {getPreferredAiModelOption(item.model).shortLabel}
+                              </span>
+                            )}
+                            <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-white/5 dark:text-[#A1A1AA]">
+                              {item.costCredits} créditos
+                            </span>
                           </div>
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
