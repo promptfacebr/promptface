@@ -2327,7 +2327,19 @@ export async function describeScene(
         .slice(0, 50),
     },
   });
-  if (error) throw toError(error, 'Não foi possível descrever a foto.');
+  if (error) {
+    // A função devolve o motivo real no corpo ({ error: "..." }) — o
+    // supabase-js o guarda em `context`. Sem ele, a mensagem que chega
+    // é só o genérico "non-2xx" e ninguém sabe o que falhou.
+    const context = (error as { context?: unknown }).context;
+    const serverError =
+      context && typeof context === 'object' && 'error' in context
+        ? String((context as { error?: unknown }).error ?? '')
+        : typeof context === 'string'
+          ? context
+          : '';
+    throw new Error(serverError !== '' ? serverError : 'Não foi possível descrever a foto.');
+  }
   const result = (data ?? {}) as Partial<SceneDescription>;
   const title = asString(result.title, '');
   const description = asString(result.description, '');

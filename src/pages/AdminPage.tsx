@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Wrench, Power, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -132,11 +132,12 @@ function formatWaitlistDate(iso: string | null): string {
 }
 
 // Criação de cenários em massa — status de cada foto da leva.
-type BulkScenarioStatus = 'enviando' | 'descrevendo' | 'pronto' | 'erro';
+type BulkScenarioStatus = 'enviando' | 'descrevendo' | 'tentando' | 'pronto' | 'erro';
 
 function bulkScenarioStatusLabel(status: BulkScenarioStatus): string {
   if (status === 'enviando') return 'Enviando…';
   if (status === 'descrevendo') return 'Descrevendo…';
+  if (status === 'tentando') return 'Tentando de novo…';
   if (status === 'pronto') return 'Pronto';
   return 'Erro';
 }
@@ -144,6 +145,7 @@ function bulkScenarioStatusLabel(status: BulkScenarioStatus): string {
 function bulkScenarioStatusClass(status: BulkScenarioStatus): string {
   if (status === 'pronto') return 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-300';
   if (status === 'erro') return 'bg-red-100 text-red-900 dark:bg-red-500/15 dark:text-red-300';
+  if (status === 'tentando') return 'bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-300';
   if (status === 'descrevendo') return 'bg-violet-100 text-violet-900 dark:bg-[#7C3AED]/20 dark:text-[#C4B5FD]';
   return 'bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-[#A1A1AA]';
 }
@@ -227,14 +229,23 @@ export function AdminPage() {
     error: string | null;
   }
   const BULK_MAX_PHOTOS = 10;
-  const BULK_CONCURRENCY = 2;
+  // O plano gratuito do Gemini aceita ~10 descrições por minuto: uma foto
+  // por vez, com 7s entre o início de cada descrição, fica dentro do limite.
+  const BULK_DESCRIBE_GAP_MS = 7000;
+  // Quando uma descrição falha, tenta de novo sozinha 1 vez após 20s.
+  const BULK_RETRY_DELAY_MS = 20000;
+  const BULK_MAX_DESCRIBE_ATTEMPTS = 2;
   const [bulkDrafts, setBulkDrafts] = useState<BulkScenarioDraft[]>([]);
   const [bulkProcessing, setBulkProcessing] = useState(false);
   const [bulkSaving, setBulkSaving] = useState(false);
   const [bulkSaveProgress, setBulkSaveProgress] = useState('');
   const [bulkExpandedId, setBulkExpandedId] = useState<string | null>(null);
   const [confirmClearBulk, setConfirmClearBulk] = useState(false);
+  const bulkLastDescribeStartRef = useRef(0);
   const bulkReadyCount = bulkDrafts.filter((d) => d.status === 'pronto').length;
+  const bulkDoneCount = bulkDrafts.filter(
+    (d) => d.status === 'pronto' || d.status === 'erro',
+  ).length;
 
   // Categorias — formulário criar/editar
   const [categoryForm, setCategoryForm] = useState({ name: '', description: '', image: '' });
@@ -599,28 +610,60 @@ export function AdminPage() {
     setBulkDrafts((prev) => prev.map((d) => (d.id === id ? { ...d, ...patch } : d)));
   };
 
+  const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+  // Espera o intervalo entre descrições antes de chamar a IA de novo —
+  // é o que mantém a leva dentro do limite gratuito do Gemini.
+  const throttledDescribeScene = async (imageUrl: string) => {
+    const elapsed = Date.now() - bulkLastDescribeStartRef.current;
+    if (elapsed < BULK_DESCRIBE_GAP_MS) await sleep(BULK_DESCRIBE_GAP_MS - elapsed);
+    bulkLastDescribeStartRef.current = Date.now();
+    return describeScene(imageUrl, bulkCategories());
+  };
+
+  // Mensagem curta para a lista: o erro técnico do navegador não ajuda ninguém.
+  const friendlyBulkError = (err: unknown): string => {
+    const message = err instanceof Error ? err.message : '';
+    if (message.includes('non-2xx')) return 'A IA não respondeu dessa vez.';
+    return message !== '' ? message : 'Não foi possível descrever a foto.';
+  };
+
   const processBulkPhoto = async (draft: BulkScenarioDraft) => {
     try {
       const url = await uploadSiteImage(draft.file, 'cenario-foto');
       updateBulkDraft(draft.id, { imageUrl: url, status: 'descrevendo' });
-      const scene = await describeScene(url, bulkCategories());
-      updateBulkDraft(draft.id, {
-        title: scene.title,
-        description: scene.description,
-        outfit: scene.outfit,
-        environment: scene.environment,
-        pose: scene.pose,
-        lighting: scene.lighting,
-        style: scene.style,
-        // A IA sugere a categoria; se não sugeriu nada, mantém a atual.
-        categoryId: scene.categoryId !== '' ? scene.categoryId : draft.categoryId,
-        status: 'pronto',
-        error: null,
-      });
+      let lastError: unknown = null;
+      for (let attempt = 1; attempt <= BULK_MAX_DESCRIBE_ATTEMPTS; attempt++) {
+        try {
+          const scene = await throttledDescribeScene(url);
+          updateBulkDraft(draft.id, {
+            title: scene.title,
+            description: scene.description,
+            outfit: scene.outfit,
+            environment: scene.environment,
+            pose: scene.pose,
+            lighting: scene.lighting,
+            style: scene.style,
+            // A IA sugere a categoria; se não sugeriu nada, mantém a atual.
+            categoryId: scene.categoryId !== '' ? scene.categoryId : draft.categoryId,
+            status: 'pronto',
+            error: null,
+          });
+          return;
+        } catch (err) {
+          lastError = err;
+          if (attempt < BULK_MAX_DESCRIBE_ATTEMPTS) {
+            updateBulkDraft(draft.id, { status: 'tentando', error: null });
+            await sleep(BULK_RETRY_DELAY_MS);
+            updateBulkDraft(draft.id, { status: 'descrevendo' });
+          }
+        }
+      }
+      updateBulkDraft(draft.id, { status: 'erro', error: friendlyBulkError(lastError) });
     } catch (err) {
       updateBulkDraft(draft.id, {
         status: 'erro',
-        error: err instanceof Error ? err.message : 'Não foi possível descrever a foto.',
+        error: friendlyBulkError(err),
       });
     }
   };
@@ -656,16 +699,12 @@ export function AdminPage() {
     setBulkDrafts((prev) => [...prev, ...drafts]);
     setBulkProcessing(true);
     try {
-      // Descreve 2 fotos por vez para não estourar o ritmo da IA.
-      const queue = [...drafts];
-      const workers = Array.from({ length: BULK_CONCURRENCY }, async () => {
-        while (queue.length > 0) {
-          const next = queue.shift();
-          if (!next) break;
-          await processBulkPhoto(next);
-        }
-      });
-      await Promise.all(workers);
+      // Uma foto por vez, com pausa entre as descrições: o plano gratuito
+      // do Gemini aceita ~10 descrições por minuto — mandar 2 juntas
+      // fazia algumas caírem no limite e falharem.
+      for (const draft of drafts) {
+        await processBulkPhoto(draft);
+      }
     } finally {
       setBulkProcessing(false);
     }
@@ -1498,7 +1537,9 @@ export function AdminPage() {
                     <p className="text-xs text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
                       Escolha até {BULK_MAX_PHOTOS} fotos — a IA descreve cada uma (título,
                       descrição, roupa, ambiente, pose, luz, estilo e categoria) e você revisa
-                      tudo antes de adicionar ao site. O rosto das fotos nunca é descrito.
+                      tudo antes de adicionar ao site. O rosto das fotos nunca é descrito. A
+                      IA descreve uma foto por vez, com uma pausa entre elas, para não bater
+                      no limite gratuito — 10 fotos levam cerca de 2 minutos.
                     </p>
                   </div>
                   <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#7C3AED] text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#6D28D9] cursor-pointer whitespace-nowrap disabled:opacity-60">
@@ -1527,6 +1568,22 @@ export function AdminPage() {
                       {bulkDrafts.length} {bulkDrafts.length === 1 ? 'foto' : 'fotos'} ·{' '}
                       {bulkReadyCount} {bulkReadyCount === 1 ? 'pronta' : 'prontas'} para adicionar
                     </p>
+                    {bulkProcessing && (
+                      <div className="space-y-1.5">
+                        <p className="text-xs font-medium text-violet-700 dark:text-[#C4B5FD]">
+                          Descrevendo {bulkDoneCount} de {bulkDrafts.length}… uma por vez, com uma
+                          pausa entre elas.
+                        </p>
+                        <div className="h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[#7C3AED] transition-all duration-500 animate-pulse"
+                            style={{
+                              width: `${Math.round((bulkDoneCount / bulkDrafts.length) * 100)}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
                     <ul className="space-y-3">
                       {bulkDrafts.map((d) => (
                         <li
@@ -1541,7 +1598,7 @@ export function AdminPage() {
                                 className="w-14 h-[4.5rem] shrink-0 object-cover rounded-lg border border-slate-300 dark:border-white/15"
                               />
                             ) : (
-                              <div className="w-14 h-[4.5rem] shrink-0 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 flex items-center justify-center">
+                              <div className="w-14 h-[4.5rem] shrink-0 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 flex items-center justify-center animate-pulse">
                                 <ButtonSpinner size="xs" />
                               </div>
                             )}
@@ -1584,8 +1641,15 @@ export function AdminPage() {
                               </div>
                               <div className="flex flex-wrap items-center gap-2 text-xs">
                                 <span
-                                  className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${bulkScenarioStatusClass(d.status)}`}
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${bulkScenarioStatusClass(d.status)} ${
+                                    d.status === 'enviando' || d.status === 'descrevendo' || d.status === 'tentando'
+                                      ? 'animate-pulse'
+                                      : ''
+                                  }`}
                                 >
+                                  {(d.status === 'enviando' || d.status === 'descrevendo' || d.status === 'tentando') && (
+                                    <ButtonSpinner size="xs" />
+                                  )}
                                   {bulkScenarioStatusLabel(d.status)}
                                 </span>
                                 <span className="text-slate-500 dark:text-[#A1A1AA] truncate max-w-56">
