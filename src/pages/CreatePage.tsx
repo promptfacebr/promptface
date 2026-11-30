@@ -563,14 +563,14 @@ export function CreatePage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-12 pb-24 sm:pb-24 lg:pb-12 space-y-6 sm:space-y-8">
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-24 sm:pb-24 lg:pb-12 space-y-6 sm:space-y-8">
       {/* Studio Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-2 border-b border-slate-200 dark:border-white/10">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
             Estúdio de geração
           </p>
-          <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold text-slate-950 dark:text-white">
+          <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
             Criar nova fotografia
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-[#A1A1AA]">
@@ -593,7 +593,7 @@ export function CreatePage() {
             <span>Como usar</span>
           </button>
 
-          <div className="inline-flex items-center gap-3 rounded-xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] px-4 py-2.5 shadow-sm dark:shadow-none">
+          <div className="inline-flex items-center gap-3 rounded-xl border border-slate-300 bg-white dark:border-[#8B5CF6]/30 dark:bg-[#17171F] px-4 py-2.5 shadow-sm dark:shadow-none">
             <span className="text-xs text-slate-600 dark:text-[#A1A1AA]">Seu saldo</span>
             <span className="text-sm font-bold text-slate-950 dark:text-white font-mono-num">
               {user?.credits ?? 0} créditos
@@ -713,14 +713,14 @@ export function CreatePage() {
           onClick={() => handleModeSwitch('preset')}
           className={`text-left flex items-start gap-3.5 px-4 py-3.5 rounded-xl transition-all ${
             mode === 'preset'
-              ? 'bg-white border border-violet-500/60 shadow-sm dark:bg-[#1C1C28] dark:border-[#8B5CF6]/70 dark:shadow-none'
+              ? 'bg-white border border-violet-500/60 shadow-md shadow-[#7C3AED]/10 dark:bg-[#1C1C28] dark:border-[#8B5CF6]/70 dark:shadow-none'
               : 'border border-transparent hover:bg-white/60 dark:hover:bg-white/5'
           }`}
         >
           <span
             className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
               mode === 'preset'
-                ? 'bg-[#7C3AED] text-white'
+                ? 'bg-gradient-to-br from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-[#7C3AED]/30'
                 : 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-[#A1A1AA]'
             }`}
           >
@@ -746,14 +746,14 @@ export function CreatePage() {
           onClick={() => handleModeSwitch('free')}
           className={`text-left flex items-start gap-3.5 px-4 py-3.5 rounded-xl transition-all ${
             mode === 'free'
-              ? 'bg-white border border-violet-500/60 shadow-sm dark:bg-[#1C1C28] dark:border-[#8B5CF6]/70 dark:shadow-none'
+              ? 'bg-white border border-violet-500/60 shadow-md shadow-[#7C3AED]/10 dark:bg-[#1C1C28] dark:border-[#8B5CF6]/70 dark:shadow-none'
               : 'border border-transparent hover:bg-white/60 dark:hover:bg-white/5'
           }`}
         >
           <span
             className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
               mode === 'free'
-                ? 'bg-[#7C3AED] text-white'
+                ? 'bg-gradient-to-br from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-[#7C3AED]/30'
                 : 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-[#A1A1AA]'
             }`}
           >
@@ -776,7 +776,7 @@ export function CreatePage() {
       {/* Loading Animation State */}
       {generating ? (
         <div className="rounded-2xl border border-violet-500/50 bg-white dark:bg-[#17171F] p-10 sm:p-14 text-center space-y-6 shadow-sm dark:shadow-none">
-          <div className="mx-auto max-w-sm aspect-[3/4] rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10" />
+          <div className="mx-auto max-w-sm aspect-[5/6] rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10" />
           <div className="space-y-2">
             <p className="font-display text-lg font-semibold text-slate-950 dark:text-white">
               {LOADING_MESSAGES[loadingMsgIdx]}
@@ -1237,7 +1237,7 @@ export function CreatePage() {
           </div>
 
           {/* Right Confirmation Panel */}
-          <aside className="lg:col-span-5 lg:sticky lg:top-24 rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 sm:p-6 space-y-5 shadow-sm dark:shadow-none">
+          <aside className="lg:col-span-5 lg:sticky lg:top-24 rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 sm:p-6 space-y-5 shadow-sm hover:shadow-lg hover:shadow-[#7C3AED]/10 transition-shadow dark:shadow-none">
             <div>
               <h2 className="font-display text-lg font-semibold text-slate-950 dark:text-white">
                 Resumo antes de confirmar

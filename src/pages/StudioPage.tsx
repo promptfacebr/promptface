@@ -579,7 +579,7 @@ export function StudioPage() {
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10 sm:py-14 pb-24 lg:pb-14 space-y-8">
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14 pb-24 lg:pb-14 space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -593,11 +593,12 @@ export function StudioPage() {
               </span>
             )}
           </div>
-          <h1 className="mt-2 font-display text-3xl sm:text-4xl font-bold text-slate-950 dark:text-white">
+          <h1 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-950 dark:text-white">
             PromptFace Studio
           </h1>
         </div>
-        <div className="text-sm text-slate-700 dark:text-[#A1A1AA] font-mono-num text-left sm:text-right">
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-[#8B5CF6]/30 dark:bg-[#17171F] dark:shadow-none">
+          <div className="text-sm text-slate-700 dark:text-[#A1A1AA] font-mono-num text-left sm:text-right">
           <p>
             Saldo:{' '}
             <strong className="text-slate-950 dark:text-white">
@@ -622,13 +623,14 @@ export function StudioPage() {
               </strong>
             </p>
           )}
+          </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left: Canvas & Actions */}
         <div className="lg:col-span-7 space-y-4">
-          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] overflow-hidden relative shadow-sm dark:shadow-none">
+          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] overflow-hidden relative shadow-sm hover:shadow-lg hover:shadow-[#7C3AED]/10 transition-shadow dark:shadow-none">
             {editing ? (
               <div
                 role="status"
@@ -772,7 +774,7 @@ export function StudioPage() {
 
         {/* Right: Studio Controls & History */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 sm:p-6 space-y-5 shadow-sm dark:shadow-none">
+          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 sm:p-6 space-y-5 shadow-sm hover:shadow-lg hover:shadow-[#7C3AED]/10 transition-shadow dark:shadow-none">
             {/* No mobile vive no bottom sheet; no desktop fica inline. */}
             <div className="hidden lg:block">
               <div className="space-y-1.5">
@@ -807,7 +809,7 @@ export function StudioPage() {
                     }}
                     className={`flex flex-col items-center justify-center gap-1 px-2 py-2 rounded-lg text-[11px] font-semibold transition-colors ${
                       active
-                        ? 'bg-white text-violet-900 shadow-sm dark:bg-[#1E1E2B] dark:text-white'
+                        ? 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-[#7C3AED]/25'
                         : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
                     }`}
                   >
@@ -970,7 +972,7 @@ export function StudioPage() {
                     !instruction.trim() ||
                     (user?.credits ?? 0) < CREDIT_COSTS.studio_edit
                   }
-                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-45"
+                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-45 shadow-lg shadow-[#7C3AED]/25"
                 >
                   {editing && <ButtonSpinner size="sm" />}
                   <span>
@@ -1153,7 +1155,7 @@ export function StudioPage() {
                         (user?.credits ?? 0) < CREDIT_COSTS.studio_edit
                       }
                       onClick={handleRequestUpscale2k}
-                      className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-45"
+                      className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-45 shadow-lg shadow-[#7C3AED]/25"
                     >
                       <Maximize2 className="w-4 h-4" aria-hidden="true" />
                       <span>Aplicar Super Nitidez 2K ({CREDIT_COSTS.studio_edit} créditos)</span>
@@ -1185,7 +1187,7 @@ export function StudioPage() {
 
           {/* Version history — no mobile vive no bottom sheet. */}
           {selectedGen && (
-            <div className="hidden lg:block rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none">
+            <div className="hidden lg:block rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm hover:shadow-lg hover:shadow-[#7C3AED]/10 transition-shadow dark:shadow-none">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <History
