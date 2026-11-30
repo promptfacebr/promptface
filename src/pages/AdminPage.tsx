@@ -229,9 +229,12 @@ export function AdminPage() {
     error: string | null;
   }
   const BULK_MAX_PHOTOS = 10;
-  // O plano gratuito do Gemini aceita ~10 descrições por minuto: uma foto
-  // por vez, com 7s entre o início de cada descrição, fica dentro do limite.
-  const BULK_DESCRIBE_GAP_MS = 7000;
+  // Limite CONFIRMADO nos logs da função (30/11/2026 ~13:45): o plano
+  // gratuito do Gemini permite 5 descrições por minuto (429
+  // RESOURCE_EXHAUSTED, "limit: 5") — e o modelo ainda devolve 503
+  // quando está sobrecarregado. Uma foto por vez, com 13s entre o
+  // início de cada descrição, fica dentro do limite.
+  const BULK_DESCRIBE_GAP_MS = 13000;
   // Quando uma descrição falha, tenta de novo sozinha 1 vez após 20s.
   const BULK_RETRY_DELAY_MS = 20000;
   const BULK_MAX_DESCRIBE_ATTEMPTS = 2;
@@ -700,8 +703,9 @@ export function AdminPage() {
     setBulkProcessing(true);
     try {
       // Uma foto por vez, com pausa entre as descrições: o plano gratuito
-      // do Gemini aceita ~10 descrições por minuto — mandar 2 juntas
-      // fazia algumas caírem no limite e falharem.
+      // do Gemini aceita 5 descrições por minuto — mandar 2 juntas
+      // fazia algumas caírem no limite (429) ou no modelo sobrecarregado
+      // (503) e falharem.
       for (const draft of drafts) {
         await processBulkPhoto(draft);
       }
@@ -1539,7 +1543,7 @@ export function AdminPage() {
                       descrição, roupa, ambiente, pose, luz, estilo e categoria) e você revisa
                       tudo antes de adicionar ao site. O rosto das fotos nunca é descrito. A
                       IA descreve uma foto por vez, com uma pausa entre elas, para não bater
-                      no limite gratuito — 10 fotos levam cerca de 2 minutos.
+                      no limite gratuito — 10 fotos levam cerca de 3 minutos.
                     </p>
                   </div>
                   <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#7C3AED] text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#6D28D9] cursor-pointer whitespace-nowrap disabled:opacity-60">
