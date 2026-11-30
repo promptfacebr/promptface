@@ -901,7 +901,7 @@ export function WaitlistLeadPage() {
                   idx >= 4 ? 'hidden sm:flex' : 'flex'
                 }`}
               >
-                <div className="relative aspect-[4/3] overflow-hidden bg-slate-900">
+                <div className="relative aspect-[5/6] overflow-hidden bg-slate-900">
                   <ImageWithFallback
                     src={scenario.image}
                     alt={scenario.title}
