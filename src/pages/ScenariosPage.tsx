@@ -70,7 +70,7 @@ export function ScenariosPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-6 sm:py-14 space-y-5 sm:space-y-8">
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-14 space-y-5 sm:space-y-8">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 sm:gap-6">
         <div className="space-y-1.5 sm:space-y-2 max-w-2xl">
           <p className="text-xs font-medium uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
@@ -98,7 +98,7 @@ export function ScenariosPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar cenário (ex.: Dubai, CEO, Paris)"
-            className="w-full min-h-[44px] pl-10 pr-9 py-2.5 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 placeholder:text-slate-500 dark:bg-[#17171F] dark:border-white/15 dark:text-white dark:placeholder:text-[#A1A1AA]/70 focus:outline-none focus:border-[#8B5CF6]"
+            className="w-full min-h-[44px] pl-10 pr-9 py-2.5 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 placeholder:text-slate-500 dark:bg-[#17171F] dark:border-white/15 dark:text-white dark:placeholder:text-[#A1A1AA]/70 focus:outline-none focus:border-[#8B5CF6] focus:ring-2 focus:ring-[#8B5CF6]/30"
           />
           {query && (
             <button
@@ -168,7 +168,7 @@ export function ScenariosPage() {
           onClick={() => handleCategorySelect('all')}
           className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
             selectedCategory === 'all'
-              ? 'bg-[#7C3AED] text-white'
+              ? 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-[#7C3AED]/25'
               : 'bg-white text-slate-800 border border-slate-300 hover:text-slate-950 hover:border-slate-500 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:border-white/10 dark:hover:text-white'
           }`}
         >
@@ -186,7 +186,7 @@ export function ScenariosPage() {
               onClick={() => handleCategorySelect(cat.id)}
               className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                 active
-                  ? 'bg-[#7C3AED] text-white'
+                  ? 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-[#7C3AED]/25'
                   : 'bg-white text-slate-800 border border-slate-300 hover:text-slate-950 hover:border-slate-500 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:border-white/10 dark:hover:text-white'
               }`}
             >
@@ -238,7 +238,7 @@ export function ScenariosPage() {
           {filtered.map((scenario) => (
             <article
               key={scenario.id}
-              className="group rounded-2xl border border-slate-300 pf-card-surface dark:border-white/10 overflow-hidden flex flex-col"
+              className="group rounded-2xl border border-slate-300 pf-card-surface dark:border-white/10 overflow-hidden flex flex-col transition-shadow hover:shadow-lg hover:shadow-[#7C3AED]/10 hover:border-slate-400 dark:hover:border-white/20"
             >
               <div className="relative aspect-[5/6] overflow-hidden bg-slate-900">
                 <ImageWithFallback
@@ -319,7 +319,7 @@ export function ScenariosPage() {
                 onClick={() => handleCategorySelect('all')}
                 className={`w-full min-h-[46px] px-4 py-2.5 rounded-xl flex items-center justify-between gap-3 text-left text-sm font-medium transition-colors ${
                   selectedCategory === 'all'
-                    ? 'bg-[#7C3AED] text-white'
+                    ? 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-[#7C3AED]/25'
                     : 'bg-slate-50 text-slate-900 hover:bg-slate-100 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/10'
                 }`}
               >
@@ -346,7 +346,7 @@ export function ScenariosPage() {
                     onClick={() => handleCategorySelect(cat.id)}
                     className={`w-full min-h-[46px] px-4 py-2.5 rounded-xl flex items-center justify-between gap-3 text-left text-sm font-medium transition-colors ${
                       active
-                        ? 'bg-[#7C3AED] text-white'
+                        ? 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-[#7C3AED]/25'
                         : 'bg-slate-50 text-slate-900 hover:bg-slate-100 dark:bg-white/[0.04] dark:text-white dark:hover:bg-white/10'
                     }`}
                   >

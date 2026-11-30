@@ -233,7 +233,7 @@ export function PlansPage() {
         className="pointer-events-none absolute -top-24 left-1/2 w-[820px] h-[420px] rounded-full bg-[radial-gradient(circle_at_center,rgba(124,58,237,0.1)_0%,rgba(168,85,247,0.03)_48%,transparent_72%)] dark:bg-[radial-gradient(circle_at_center,rgba(124,58,237,0.2)_0%,rgba(168,85,247,0.06)_48%,transparent_72%)] blur-3xl pf-hero-glow"
       />
 
-      <div className="relative mx-auto max-w-6xl px-4 sm:px-6 py-10 sm:py-14 space-y-12">
+      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-12">
         {/* Cabeçalho */}
         <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl space-y-3">
@@ -363,7 +363,7 @@ export function PlansPage() {
                 className={`rounded-2xl p-6 sm:p-7 flex flex-col justify-between border transition-colors ${
                   isHighlighted
                     ? 'border-violet-700 bg-gradient-to-b from-violet-50 via-white to-white dark:border-[#7C3AED] dark:from-[#201833] dark:via-[#17171F] dark:to-[#17171F] shadow-xl shadow-[#7C3AED]/15'
-                    : 'border-slate-300 dark:border-white/10 pf-card-surface'
+                    : 'border-slate-300 dark:border-white/10 pf-card-surface hover:shadow-lg hover:shadow-[#7C3AED]/10'
                 }`}
               >
                 <div>

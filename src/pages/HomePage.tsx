@@ -53,7 +53,7 @@ export function HomePage() {
       />
 
       {/* HERO SECTION */}
-      <section className="relative mx-auto max-w-6xl px-4 sm:px-6 pt-8 pb-14 lg:pt-14 lg:pb-24">
+      <section className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-8 pb-14 lg:pt-14 lg:pb-24">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           <motion.div
             initial={{ opacity: 0, y: 14 }}
@@ -106,7 +106,7 @@ export function HomePage() {
               {heroImages.map((item) => (
                 <figure
                   key={item.id}
-                  className="group relative aspect-[3/4] rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-900 dark:bg-[#17171F]"
+                  className="group relative aspect-[5/6] rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-900 dark:bg-[#17171F]"
                 >
                   <ImageWithFallback
                     key={item.image}
@@ -135,12 +135,12 @@ export function HomePage() {
       </section>
 
       {/* HOW IT WORKS */}
-      <section className="mx-auto max-w-6xl px-4 sm:px-6 py-16 border-t border-slate-300 dark:border-white/10">
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 border-t border-slate-300 dark:border-white/10">
         <div className="max-w-2xl">
           <p className="text-xs font-medium uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
             Como funciona
           </p>
-          <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold text-slate-950 dark:text-white text-balance">
+          <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white text-balance">
             Do seu celular para qualquer cenário em três passos
           </h2>
         </div>
@@ -162,7 +162,7 @@ export function HomePage() {
           ].map((item) => (
             <div
               key={item.step}
-              className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface p-6 space-y-3 hover:border-violet-600/50 dark:hover:border-[#7C3AED]/40 transition-colors"
+              className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface p-6 space-y-3 hover:border-violet-600/50 hover:shadow-lg hover:shadow-[#7C3AED]/10 dark:hover:border-[#7C3AED]/40 transition-all"
             >
               <h3 className="font-display text-lg font-semibold text-slate-950 dark:text-white">{item.step}</h3>
               <p className="text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed">{item.desc}</p>
@@ -172,13 +172,13 @@ export function HomePage() {
       </section>
 
       {/* EXPLORE CATEGORIES */}
-      <section className="mx-auto max-w-6xl px-4 sm:px-6 py-16 border-t border-slate-300 dark:border-white/10">
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 border-t border-slate-300 dark:border-white/10">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
               Explore possibilidades
             </p>
-            <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold text-slate-950 dark:text-white">
+            <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
               {categories.length} {categories.length === 1 ? 'categoria' : 'categorias'} com {activeScenarios.length} cenários prontos
             </h2>
           </div>
@@ -198,7 +198,7 @@ export function HomePage() {
               <Link
                 key={cat.id}
                 to={`/cenarios?categoria=${cat.id}`}
-                className="group relative aspect-[4/3] rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-900 dark:bg-[#17171F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+                className="group relative aspect-[4/3] rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-900 dark:bg-[#17171F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] transition-shadow hover:shadow-lg hover:shadow-[#7C3AED]/10"
               >
                 <ImageWithFallback
                   src={cat.image}
@@ -224,13 +224,13 @@ export function HomePage() {
       </section>
 
       {/* POPULAR SCENARIOS */}
-      <section className="mx-auto max-w-6xl px-4 sm:px-6 py-16 border-t border-slate-300 dark:border-white/10">
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 border-t border-slate-300 dark:border-white/10">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
               Cenários populares
             </p>
-            <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold text-slate-950 dark:text-white">
+            <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
               Prontos para personalizar com seu rosto
             </h2>
           </div>
@@ -246,7 +246,7 @@ export function HomePage() {
           {popularScenarios.map((scenario) => (
             <article
               key={scenario.id}
-              className="group rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface overflow-hidden flex flex-col hover:border-slate-400 dark:hover:border-white/20 transition-colors"
+              className="group rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface overflow-hidden flex flex-col hover:border-slate-400 hover:shadow-lg hover:shadow-[#7C3AED]/10 dark:hover:border-white/20 transition-all"
             >
               <div className="relative aspect-[5/6] overflow-hidden bg-slate-900">
                 <ImageWithFallback
@@ -284,12 +284,12 @@ export function HomePage() {
       </section>
 
       {/* BEFORE / AFTER EXAMPLES */}
-      <section id="exemplos" className="mx-auto max-w-6xl px-4 sm:px-6 py-16 border-t border-slate-300 dark:border-white/10">
+      <section id="exemplos" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 border-t border-slate-300 dark:border-white/10">
         <div className="max-w-2xl">
           <p className="text-xs font-medium uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
             Exemplos de resultados
           </p>
-          <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold text-slate-950 dark:text-white text-balance">
+          <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white text-balance">
             Arraste o controle para comparar selfie e resultado
           </h2>
           <p className="mt-2 text-sm text-slate-700 dark:text-[#A1A1AA]">
@@ -303,12 +303,12 @@ export function HomePage() {
       </section>
 
       {/* PLANS AND PRICING */}
-      <section id="planos" className="mx-auto max-w-6xl px-4 sm:px-6 py-16 border-t border-slate-300 dark:border-white/10">
+      <section id="planos" className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 border-t border-slate-300 dark:border-white/10">
         <div className="max-w-2xl">
           <p className="text-xs font-medium uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
             Planos e assinaturas
           </p>
-          <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold text-slate-950 dark:text-white text-balance">
+          <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white text-balance">
             Comece com 1 foto grátis no cadastro
           </h2>
           <p className="mt-2 text-sm text-slate-700 dark:text-[#A1A1AA]">
@@ -373,7 +373,7 @@ export function HomePage() {
             return (
               <div
                 key={plan.id}
-                className={`rounded-2xl p-6 sm:p-8 flex flex-col justify-between border pf-card-surface ${
+                className={`rounded-2xl p-6 sm:p-8 flex flex-col justify-between border pf-card-surface transition-shadow hover:shadow-lg hover:shadow-[#7C3AED]/10 ${
                   plan.highlighted
                     ? 'border-violet-700 dark:border-[#7C3AED] shadow-xl shadow-[#7C3AED]/15'
                     : 'border-slate-300 dark:border-white/10'
@@ -476,7 +476,7 @@ export function HomePage() {
           <p className="text-xs font-medium uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
             Dúvidas frequentes
           </p>
-          <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold text-slate-950 dark:text-white">
+          <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
             Perguntas e respostas sobre o PromptFace
           </h2>
         </div>
