@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   ArrowUp,
+  CalendarDays,
   Camera,
   Check,
   ChevronDown,
@@ -12,7 +13,6 @@ import {
   Moon,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
@@ -860,7 +860,7 @@ export function WaitlistLeadPage() {
                 {activeScenarios.length} cenários prontos em {categoryCount} categorias
               </h2>
               <p className="mt-2 inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-violet-700 dark:text-[#C4B5FD]">
-                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                <CalendarDays className="w-3.5 h-3.5" aria-hidden="true" />
                 Cenários novos todos os dias
               </p>
             </div>
