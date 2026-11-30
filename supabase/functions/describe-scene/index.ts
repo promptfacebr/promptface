@@ -144,6 +144,9 @@ serve(async (req) => {
       .map((c) => ({ id: c.id.trim(), name: c.name.trim() }))
       .slice(0, 50);
 
+    // reasoning_effort só existe nos modelos de raciocínio da OpenAI
+    // (GPT-6); Groq/OpenRouter rejeitam ou ignoram o parâmetro.
+    const isReasoningModel = model.startsWith('gpt-6');
     const chatRes = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
@@ -167,7 +170,7 @@ serve(async (req) => {
         // e NÃO aceita temperature diferente do padrão, então não passa.
         // Esforço baixo basta p/ descrever e gasta menos tokens.
         max_completion_tokens: 1024,
-        reasoning_effort: 'low',
+        ...(isReasoningModel ? { reasoning_effort: 'low' } : {}),
       }),
     });
     if (!chatRes.ok) {
