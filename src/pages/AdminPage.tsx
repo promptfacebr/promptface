@@ -2188,18 +2188,18 @@ export function AdminPage() {
               <table className="w-full min-w-[1080px] text-left text-sm">
                 <thead className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-[#A1A1AA]">
                   <tr>
-                    <th className="py-3 px-4">E-mail</th>
-                    <th className="py-3 px-4">Pos.</th>
-                    <th className="py-3 px-4">Pontos</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Fila</th>
-                    <th className="py-3 px-4">Origem</th>
-                    <th className="py-3 px-4">Indicado por</th>
-                    <th className="py-3 px-4">Objetivo</th>
-                    <th className="py-3 px-4">WhatsApp</th>
-                    <th className="py-3 px-4">E-mails</th>
-                    <th className="py-3 px-4">Expira em</th>
-                    <th className="py-3 px-4">Ações</th>
+                    <th className="py-3 px-4 whitespace-nowrap">E-mail</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Pos.</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Pontos</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Status</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Fila</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Origem</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Indicado por</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Objetivo</th>
+                    <th className="py-3 px-4 whitespace-nowrap">WhatsApp</th>
+                    <th className="py-3 px-4 whitespace-nowrap">E-mails</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Expira em</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Ações</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-white/5">
@@ -2224,8 +2224,13 @@ export function AdminPage() {
                         new Date(row.inviteExpiresAt).getTime() < Date.now();
                       return (
                         <tr key={rowKey}>
-                          <td className="py-2.5 px-4 text-slate-950 dark:text-white break-all">
-                            {row.email}
+                          <td className="py-2.5 px-4 text-slate-950 dark:text-white">
+                            <span
+                              className="block max-w-[190px] truncate"
+                              title={row.email}
+                            >
+                              {row.email}
+                            </span>
                           </td>
                           <td className="py-2.5 px-4 text-xs text-slate-950 dark:text-white">
                             {row.queuePosition ?? '—'}
@@ -2249,12 +2254,12 @@ export function AdminPage() {
                           <td className="py-2.5 px-4 text-xs font-mono-num text-slate-700 dark:text-[#A1A1AA]">
                             {row.referredByCode ?? '—'}
                           </td>
-                          <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                          <td className="py-2.5 px-4 text-xs whitespace-nowrap text-slate-700 dark:text-[#A1A1AA]">
                             {waitlistGoalLabel(row.goal)}
                           </td>
                           <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
                             <span className="flex flex-col gap-0.5">
-                              <span>{row.whatsapp ?? '—'}</span>
+                              <span className="whitespace-nowrap">{row.whatsapp ?? '—'}</span>
                               {row.notifyWhatsapp && (
                                 <span className="inline-flex w-fit px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-300 text-[11px] font-semibold">
                                   Aviso autorizado
@@ -2267,8 +2272,8 @@ export function AdminPage() {
                               <span
                                 className={
                                   row.joinedEmailSentAt
-                                    ? 'text-emerald-700 dark:text-emerald-300'
-                                    : 'text-slate-500 dark:text-[#A1A1AA]'
+                                    ? 'whitespace-nowrap text-emerald-700 dark:text-emerald-300'
+                                    : 'whitespace-nowrap text-slate-500 dark:text-[#A1A1AA]'
                                 }
                               >
                                 {row.joinedEmailSentAt ? '✓ Entrada enviada' : '○ Entrada pendente'}
@@ -2276,8 +2281,8 @@ export function AdminPage() {
                               <span
                                 className={
                                   row.invitedEmailSentAt
-                                    ? 'text-emerald-700 dark:text-emerald-300'
-                                    : 'text-slate-500 dark:text-[#A1A1AA]'
+                                    ? 'whitespace-nowrap text-emerald-700 dark:text-emerald-300'
+                                    : 'whitespace-nowrap text-slate-500 dark:text-[#A1A1AA]'
                                 }
                               >
                                 {row.invitedEmailSentAt
@@ -2289,7 +2294,7 @@ export function AdminPage() {
                             </span>
                           </td>
                           <td
-                            className={`py-2.5 px-4 text-xs ${
+                            className={`py-2.5 px-4 text-xs whitespace-nowrap ${
                               expired
                                 ? 'font-semibold text-red-600 dark:text-red-400'
                                 : 'text-slate-700 dark:text-[#A1A1AA]'
@@ -2300,13 +2305,13 @@ export function AdminPage() {
                               : '—'}
                           </td>
                           <td className="py-2.5 px-4">
-                            <span className="flex flex-col items-start gap-1">
+                            <span className="flex min-w-[136px] flex-col items-stretch gap-1.5">
                               {row.status === 'waiting' && (
                                 <button
                                   type="button"
                                   disabled={pendingRowKey !== null}
                                   onClick={() => void handleReleaseOne(row)}
-                                  className="text-xs font-semibold text-violet-700 hover:underline disabled:opacity-50 dark:text-[#A855F7]"
+                                  className="inline-flex items-center justify-center whitespace-nowrap rounded-lg bg-violet-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
                                 >
                                   {pendingRowKey === `${rowKey}|release`
                                     ? 'Liberando…'
@@ -2317,7 +2322,7 @@ export function AdminPage() {
                                 type="button"
                                 disabled={pendingRowKey !== null}
                                 onClick={() => void handleResendWaitlistEmail(row, 'joined')}
-                                className="text-xs font-semibold text-slate-700 hover:underline disabled:opacity-50 dark:text-[#D4D4D8]"
+                                className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-slate-400 hover:text-slate-950 disabled:opacity-50 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:border-white/30 dark:hover:text-white"
                               >
                                 {pendingRowKey === `${rowKey}|resend-joined`
                                   ? 'Enviando…'
@@ -2329,7 +2334,7 @@ export function AdminPage() {
                                     type="button"
                                     disabled={pendingRowKey !== null}
                                     onClick={() => void handleResendWaitlistEmail(row, 'invited')}
-                                    className="text-xs font-semibold text-slate-700 hover:underline disabled:opacity-50 dark:text-[#D4D4D8]"
+                                    className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-slate-400 hover:text-slate-950 disabled:opacity-50 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:border-white/30 dark:hover:text-white"
                                   >
                                     {pendingRowKey === `${rowKey}|resend-invited`
                                       ? 'Enviando…'
@@ -2339,7 +2344,7 @@ export function AdminPage() {
                                     type="button"
                                     disabled={pendingRowKey !== null}
                                     onClick={() => void handleExtendInvite(row)}
-                                    className="text-xs font-semibold text-slate-700 hover:underline disabled:opacity-50 dark:text-[#D4D4D8]"
+                                    className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-slate-400 hover:text-slate-950 disabled:opacity-50 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:border-white/30 dark:hover:text-white"
                                   >
                                     {pendingRowKey === `${rowKey}|extend`
                                       ? 'Prorrogando…'
@@ -2353,14 +2358,14 @@ export function AdminPage() {
                                     type="button"
                                     disabled={pendingRowKey !== null}
                                     onClick={() => void handleRemoveWaitlist(row)}
-                                    className="text-xs font-semibold text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"
+                                    className="inline-flex items-center justify-center whitespace-nowrap rounded-lg bg-red-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-red-700 disabled:opacity-50"
                                   >
                                     Confirmar
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setConfirmRemoveKey(null)}
-                                    className="text-xs text-slate-500 hover:underline dark:text-[#A1A1AA]"
+                                    className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-slate-400 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:border-white/30 dark:hover:text-white"
                                   >
                                     Cancelar
                                   </button>
@@ -2370,7 +2375,7 @@ export function AdminPage() {
                                   type="button"
                                   disabled={pendingRowKey !== null}
                                   onClick={() => setConfirmRemoveKey(rowKey)}
-                                  className="text-xs font-semibold text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"
+                                  className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-red-300 px-2.5 py-1.5 text-[11px] font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-500/40 dark:text-red-400 dark:hover:bg-red-500/10"
                                 >
                                   Remover
                                 </button>
