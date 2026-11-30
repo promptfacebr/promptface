@@ -508,7 +508,10 @@ export function AdminPage() {
     setDescribingScene(true);
     try {
       const url = await uploadSiteImage(file, 'cenario-foto');
-      const scene = await describeScene(url);
+      const scene = await describeScene(
+        url,
+        (data?.categories ?? []).map((c) => ({ id: c.id, name: c.name })),
+      );
       setScenarioForm((f) => ({
         ...f,
         image: url,
@@ -519,9 +522,15 @@ export function AdminPage() {
         pose: scene.pose,
         lighting: scene.lighting,
         style: scene.style,
+        // A IA sugere a categoria; se não sugeriu nada, mantém a atual.
+        categoryId: scene.categoryId !== '' ? scene.categoryId : f.categoryId,
       }));
       setEditingScenarioId(null);
-      setFeedback('Campos preenchidos pela IA a partir da foto — revise antes de salvar.');
+      setFeedback(
+        scene.categoryId !== ''
+          ? 'Campos preenchidos pela IA a partir da foto, incluindo a categoria sugerida — revise antes de salvar.'
+          : 'Campos preenchidos pela IA a partir da foto — revise antes de salvar.',
+      );
     } catch (err) {
       addToast({
         title: 'Erro ao descrever a foto',

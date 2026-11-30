@@ -2309,12 +2309,23 @@ export interface SceneDescription {
   pose: string;
   lighting: string;
   style: string;
+  /** Id da categoria sugerida pela IA (vazio quando nenhuma combina). */
+  categoryId: string;
 }
 
-export async function describeScene(imageUrl: string): Promise<SceneDescription> {
+export async function describeScene(
+  imageUrl: string,
+  categories?: Array<{ id: string; name: string }>,
+): Promise<SceneDescription> {
   const supabase = getSupabase();
   const { data, error } = await supabase.functions.invoke('describe-scene', {
-    body: { imageUrl },
+    body: {
+      imageUrl,
+      categories: (categories ?? [])
+        .filter((c) => c.id.trim() !== '' && c.name.trim() !== '')
+        .map((c) => ({ id: c.id.trim(), name: c.name.trim() }))
+        .slice(0, 50),
+    },
   });
   if (error) throw toError(error, 'Não foi possível descrever a foto.');
   const result = (data ?? {}) as Partial<SceneDescription>;
@@ -2331,6 +2342,7 @@ export async function describeScene(imageUrl: string): Promise<SceneDescription>
     pose: asString(result.pose, ''),
     lighting: asString(result.lighting, ''),
     style: asString(result.style, ''),
+    categoryId: asString(result.categoryId, ''),
   };
 }
 

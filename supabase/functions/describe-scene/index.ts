@@ -20,7 +20,17 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-const SYSTEM_PROMPT = `Você descreve fotos de cena para um catálogo de fotografia com IA. Descreva APENAS a cena: roupa, ambiente, pose, iluminação e estilo fotográfico. NUNCA descreva o rosto, a identidade, a idade, o nome ou qualquer traço da pessoa da foto — a pessoa da foto é só um exemplo, e o rosto de quem vai gerar a foto sempre vem da foto de referência do cliente. Responda SOMENTE com JSON, em português, neste formato exato: {"title": "título curto do cenário", "description": "1 frase descrevendo a cena", "outfit": "roupa", "environment": "ambiente", "pose": "pose", "lighting": "iluminação", "style": "estilo fotográfico"}.`;
+const SYSTEM_PROMPT_BASE = `Você descreve fotos de cena para um catálogo de fotografia com IA. Descreva APENAS a cena: roupa, ambiente, pose, iluminação e estilo fotográfico. NUNCA descreva o rosto, a identidade, a idade, o nome ou qualquer traço da pessoa da foto — a pessoa da foto é só um exemplo, e o rosto de quem vai gerar a foto sempre vem da foto de referência do cliente. Responda SOMENTE com JSON, em português, neste formato exato: {"title": "título curto do cenário", "description": "1 frase descrevendo a cena", "outfit": "roupa", "environment": "ambiente", "pose": "pose", "lighting": "iluminação", "style": "estilo fotográfico", "categoryId": "id da categoria escolhida (ou vazio)"}.`;
+
+// A IA também sugere a categoria do cenário: o painel manda a lista de
+// categorias existentes (id + nome) e ela devolve o id da que mais
+// combina com a cena — ou vazio, se nenhuma combinar. A sugestão só
+// pré-seleciona o campo no painel; quem salva decide (pode trocar).
+function buildSystemPrompt(categories: Array<{ id: string; name: string }>): string {
+  if (categories.length === 0) return SYSTEM_PROMPT_BASE;
+  const list = categories.map((c) => `{"id": ${JSON.stringify(c.id)}, "name": ${JSON.stringify(c.name)}}`).join(', ');
+  return `${SYSTEM_PROMPT_BASE} Escolha também a categoria que melhor combina com a cena desta lista (use o id exato, sem inventar outro): [${list}]. Se nenhuma combinar bem, devolva "categoryId" vazio.`;
+}
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -98,6 +108,22 @@ serve(async (req) => {
     }
     const mimeType = imageRes.headers.get('content-type') || 'image/jpeg';
 
+    // Categorias vindas do painel (id + nome) — só entram no prompt;
+    // a resposta só vale se o id devolvido for um dos enviados.
+    const rawCategories = Array.isArray(body.categories) ? body.categories : [];
+    const categories = rawCategories
+      .filter(
+        (c): c is { id: string; name: string } =>
+          typeof c === 'object' &&
+          c !== null &&
+          typeof (c as { id?: unknown }).id === 'string' &&
+          ((c as { id: string }).id).trim() !== '' &&
+          typeof (c as { name?: unknown }).name === 'string' &&
+          ((c as { name: string }).name).trim() !== '',
+      )
+      .map((c) => ({ id: c.id.trim(), name: c.name.trim() }))
+      .slice(0, 50);
+
     const geminiRes = await fetch(`${GEMINI_URL}?key=${apiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -105,7 +131,7 @@ serve(async (req) => {
         contents: [
           {
             parts: [
-              { text: SYSTEM_PROMPT },
+              { text: buildSystemPrompt(categories) },
               { inline_data: { mime_type: mimeType, data: toBase64(imageBytes) } },
             ],
           },
@@ -137,6 +163,10 @@ serve(async (req) => {
       pose: asText(parsed.pose),
       lighting: asText(parsed.lighting),
       style: asText(parsed.style),
+      // Só vale o id que veio na lista enviada — qualquer outro é descartado.
+      categoryId: categories.some((c) => c.id === asText(parsed.categoryId))
+        ? asText(parsed.categoryId)
+        : '',
     };
     if (!result.title || !result.description) {
       return jsonResponse({ error: 'A IA não devolveu título e descrição. Tente de novo.' }, 502);
