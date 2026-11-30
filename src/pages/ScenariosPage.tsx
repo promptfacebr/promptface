@@ -240,7 +240,7 @@ export function ScenariosPage() {
               key={scenario.id}
               className="group rounded-2xl border border-slate-300 pf-card-surface dark:border-white/10 overflow-hidden flex flex-col"
             >
-              <div className="relative aspect-[4/3] overflow-hidden bg-slate-900">
+              <div className="relative aspect-[5/6] overflow-hidden bg-slate-900">
                 <ImageWithFallback
                   src={scenario.image}
                   alt={scenario.title}

@@ -248,7 +248,7 @@ export function HomePage() {
               key={scenario.id}
               className="group rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface overflow-hidden flex flex-col hover:border-slate-400 dark:hover:border-white/20 transition-colors"
             >
-              <div className="relative aspect-[4/3] overflow-hidden bg-slate-900">
+              <div className="relative aspect-[5/6] overflow-hidden bg-slate-900">
                 <ImageWithFallback
                   src={scenario.image}
                   alt={scenario.title}
