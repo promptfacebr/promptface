@@ -60,6 +60,14 @@ export interface BeforeAfterPair {
 export const LOGO_P_LINE_URL =
   'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/logo-p-line.png';
 
+/**
+ * Moeda de crédito com o "P" neon (enviada pela JR em 01/12/2026, reduzida
+ * para 256 px em WebP, ~8 KB), hospedada no bucket público site-images.
+ * Usada no lugar do ícone genérico de moedas no card de créditos da sidebar.
+ */
+export const CREDIT_COIN_P_URL =
+  'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/credit-coin-p.webp';
+
 export const HERO_SHOWCASE_IMAGES = [
   {
     id: 'hero-deserto',
