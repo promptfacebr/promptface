@@ -129,9 +129,80 @@
   animation: pf-fade-in-up 0.45s ease-out both;
 }
 
+/* Entrada suave dos cards de galeria e Meu Espaço com opacidade e escala.
+   Usa backwards para liberar transform após concluir, preservando hover:scale-[1.02]. */
+@keyframes pf-card-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.pf-card-enter {
+  animation: pf-card-enter 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes pf-check-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.65);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pf-check-draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pf-success-glow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45), 0 0 0 0 rgba(139, 92, 246, 0.25);
+  }
+  65% {
+    box-shadow: 0 0 0 10px rgba(16, 185, 129, 0), 0 0 24px 2px rgba(139, 92, 246, 0.22);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0), 0 0 0 0 rgba(139, 92, 246, 0);
+  }
+}
+
+.pf-check-pop {
+  animation: pf-check-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.pf-check-draw {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 0;
+  animation: pf-check-draw 0.36s ease-out 0.1s both;
+}
+
+.pf-success-glow {
+  animation: pf-success-glow 1.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .pf-fade-in-up {
-    animation: none;
+  .pf-fade-in-up,
+  .pf-card-enter,
+  .pf-check-pop,
+  .pf-check-draw,
+  .pf-success-glow {
+    animation: none !important;
   }
 }
 

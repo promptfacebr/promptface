@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Upload, Trash2, CheckCircle2, ShieldAlert, ArrowRight, Cpu } from 'lucide-react';
+import { Upload, Trash2, ShieldAlert, ArrowRight, Cpu, Clock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
@@ -25,11 +25,16 @@ import {
   DEFAULT_ABSTRACT_AVATARS,
   resolveProfileAvatarDisplay,
 } from '../shared/defaultAvatars';
+import {
+  hasVisualProfileChanges,
+  type VisualProfileSyncStatus,
+} from '../shared/generationStatus';
 import { ButtonSpinner } from '../components/ButtonSpinner';
 import { ExpandableTextField } from '../components/ExpandableTextField';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { MediaCardSkeletonGrid } from '../components/CardSkeleton';
 import { ProfileAvatar } from '../components/ProfileAvatar';
+import { AnimatedCheckmark, TaskSuccessFeedback } from '../components/TaskSuccessFeedback';
 
 const EMPTY_PROFILE: VisualProfileData = {
   eyeColor: '',
@@ -63,12 +68,17 @@ export function VisualProfilePage() {
     ...EMPTY_PROFILE,
     preferredModel: normalizePreferredAiModel(user?.preferredModel),
   }));
+  const [baselineProfile, setBaselineProfile] = useState<VisualProfileData | null>(null);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [uploadSuccessPulse, setUploadSuccessPulse] = useState(false);
   const [deletingFaceId, setDeletingFaceId] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [hasExplicitSave, setHasExplicitSave] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string; title?: string } | null>(null);
 
   // O Pro custa 20 créditos por foto: sem saldo para 1 foto Pro, ele nem
   // aparece como escolha — e quem já tinha ele salvo volta para 'auto'.
@@ -97,6 +107,19 @@ export function VisualProfilePage() {
     getMediaUrl,
   });
 
+  const isDirty = hasVisualProfileChanges(profile, baselineProfile);
+  const syncStatus: VisualProfileSyncStatus = loading
+    ? 'loading'
+    : savingProfile
+      ? 'saving'
+      : saveFailed
+        ? 'error'
+        : isDirty
+          ? 'dirty'
+          : hasExplicitSave || baselineProfile !== null
+            ? 'saved'
+            : 'idle';
+
   const loadData = async () => {
     try {
       const [{ profile: savedProfile, preferredModel }, loadedFaces] = await Promise.all([
@@ -106,11 +129,13 @@ export function VisualProfilePage() {
       const resolvedModel = normalizePreferredAiModel(
         savedProfile?.preferredModel ?? preferredModel ?? user?.preferredModel
       );
-      setProfile({
+      const hydrated: VisualProfileData = {
         ...EMPTY_PROFILE,
         ...(savedProfile || {}),
         preferredModel: resolvedModel,
-      });
+      };
+      setProfile(hydrated);
+      setBaselineProfile(hydrated);
       setFaces(loadedFaces);
     } finally {
       setLoading(false);
@@ -137,12 +162,16 @@ export function VisualProfilePage() {
     }
 
     setUploading(true);
+    setUploadSuccessPulse(false);
     try {
       const face = await uploadFace(file, consentAccepted);
       setFaces((prev) => [face, ...prev]);
+      setUploadSuccessPulse(true);
+      window.setTimeout(() => setUploadSuccessPulse(false), 1800);
       setFeedback({
         type: 'ok',
-        text: 'Foto de referência salva com segurança e privada na sua conta.',
+        title: 'Foto de referência enviada!',
+        text: 'Sua foto de referência foi validada e salva de forma privada na sua conta.',
       });
     } catch (err) {
       setFeedback({
@@ -160,7 +189,11 @@ export function VisualProfilePage() {
     try {
       await deleteFace(id);
       setFaces((prev) => prev.filter((f) => f.id !== id));
-      setFeedback({ type: 'ok', text: 'Foto removida permanentemente dos nossos servidores.' });
+      setFeedback({
+        type: 'ok',
+        title: 'Foto removida',
+        text: 'Foto removida permanentemente dos nossos servidores.',
+      });
     } catch (err) {
       setFeedback({
         type: 'err',
@@ -174,6 +207,7 @@ export function VisualProfilePage() {
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingProfile(true);
+    setSaveFailed(false);
     setFeedback(null);
     try {
       // Salva o modelo efetivo (não o bruto): se o Pro estava salvo mas o
@@ -182,12 +216,18 @@ export function VisualProfilePage() {
       const profileToSave = { ...profile, preferredModel: effectivePreferredModel };
       await saveVisualProfile(profileToSave);
       await refreshUser();
-      setProfile((prev) => ({ ...prev, preferredModel: effectivePreferredModel }));
+      setProfile(profileToSave);
+      setBaselineProfile(profileToSave);
+      setHasExplicitSave(true);
+      setLastSavedAt(
+        new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      );
       setFeedback({
         type: 'ok',
+        title: 'Perfil Visual salvo com sucesso!',
         text: proWasCoerced
-          ? `Perfil Visual atualizado com sucesso (${selectedModelOption.label}). O PromptFace Ultra HD precisa de pelo menos ${CREDIT_COSTS.generate_pro} créditos, então a qualidade voltou para Automático até você recarregar.`
-          : `Perfil Visual atualizado com sucesso (${selectedModelOption.label}).`,
+          ? `Preferência definida para ${selectedModelOption.label}. O PromptFace Ultra HD precisa de pelo menos ${CREDIT_COSTS.generate_pro} créditos, então a qualidade voltou para Automático até você recarregar.`
+          : `Preferência definida para ${selectedModelOption.label}. Suas características foram sincronizadas.`,
       });
       addToast({
         variant: 'success',
@@ -197,6 +237,7 @@ export function VisualProfilePage() {
           : `Qualidade preferida definida para ${selectedModelOption.label}.`,
       });
     } catch (err) {
+      setSaveFailed(true);
       setFeedback({
         type: 'err',
         text:
@@ -243,21 +284,22 @@ export function VisualProfilePage() {
       </div>
 
       {feedback && (
-        <div
-          role="status"
-          className={`rounded-xl px-4 py-3 text-sm border flex items-center gap-2.5 ${
-            feedback.type === 'ok'
-              ? 'bg-emerald-50 border-emerald-600/45 text-emerald-950 dark:bg-emerald-950/40 dark:border-emerald-500/40 dark:text-emerald-200'
-              : 'bg-red-50 border-red-600/45 text-red-950 dark:bg-red-950/40 dark:border-red-500/40 dark:text-red-200'
-          }`}
-        >
-          {feedback.type === 'ok' ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-          ) : (
+        feedback.type === 'ok' ? (
+          <TaskSuccessFeedback
+            title={feedback.title || 'Atualização concluída'}
+            description={feedback.text}
+            onDismiss={() => setFeedback(null)}
+            testId="visual-profile-success-feedback"
+          />
+        ) : (
+          <div
+            role="status"
+            className="rounded-xl px-4 py-3 text-sm border flex items-center gap-2.5 bg-red-50 border-red-600/45 text-red-950 dark:bg-red-950/40 dark:border-red-500/40 dark:text-red-200"
+          >
             <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
-          )}
-          <span>{feedback.text}</span>
-        </div>
+            <span>{feedback.text}</span>
+          </div>
+        )
       )}
 
       {/* Photo Upload + Guidelines */}
@@ -295,20 +337,28 @@ export function VisualProfilePage() {
             </label>
 
             <label
-              className={`flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${
-                consentAccepted
-                  ? 'border-violet-700/70 hover:border-violet-700 bg-violet-50/70 dark:border-[#7C3AED]/70 dark:hover:border-[#8B5CF6] dark:bg-[#08080C]/60 cursor-pointer'
-                  : 'border-slate-300 bg-slate-100/60 dark:border-white/10 dark:bg-[#08080C]/30 opacity-75 cursor-not-allowed'
+              className={`flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed p-8 text-center transition-all ${
+                uploadSuccessPulse
+                  ? 'pf-success-glow border-emerald-500 bg-emerald-50/70 dark:border-emerald-400 dark:bg-emerald-950/30 cursor-pointer'
+                  : consentAccepted
+                    ? 'border-violet-700/70 hover:border-violet-700 bg-violet-50/70 dark:border-[#7C3AED]/70 dark:hover:border-[#8B5CF6] dark:bg-[#08080C]/60 cursor-pointer'
+                    : 'border-slate-300 bg-slate-100/60 dark:border-white/10 dark:bg-[#08080C]/30 opacity-75 cursor-not-allowed'
               }`}
             >
               {uploading ? (
                 <ButtonSpinner size="md" className="w-6 h-6 text-violet-700 dark:text-[#8B5CF6]" />
+              ) : uploadSuccessPulse ? (
+                <AnimatedCheckmark />
               ) : (
                 <Upload className="w-6 h-6 text-violet-700 dark:text-[#8B5CF6]" aria-hidden="true" />
               )}
               <div>
                 <p className="text-sm font-medium text-slate-950 dark:text-white">
-                  {uploading ? 'Validando e salvando foto...' : 'Selecionar foto do meu rosto'}
+                  {uploading
+                    ? 'Validando e salvando foto...'
+                    : uploadSuccessPulse
+                      ? 'Foto adicionada com sucesso!'
+                      : 'Selecionar foto do meu rosto'}
                 </p>
                 <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA]">JPG, PNG ou WebP até 6 MB</p>
               </div>
@@ -419,13 +469,97 @@ export function VisualProfilePage() {
 
       {/* Optional Visual Profile Attributes */}
       <section className="rounded-2xl border border-slate-300 pf-card-surface dark:border-white/10 p-6 sm:p-8">
-        <h2 className="font-display text-lg font-semibold text-slate-950 dark:text-white">
-          Características visuais opcionais
-        </h2>
-        <p className="mt-1 text-sm text-slate-700 dark:text-[#A1A1AA]">
-          Esses campos complementam suas fotos de referência para manter consistência entre cenários.
-        </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-slate-950 dark:text-white">
+              Características visuais opcionais
+            </h2>
+            <p className="mt-1 text-sm text-slate-700 dark:text-[#A1A1AA]">
+              Esses campos complementam suas fotos de referência para manter consistência entre cenários.
+            </p>
+          </div>
 
+          {!loading && (
+            <div
+              data-testid="visual-profile-sync-status"
+              role="status"
+              aria-live="polite"
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all ${
+                syncStatus === 'saving'
+                  ? 'border-violet-500/45 bg-violet-50 text-violet-900 dark:border-[#8B5CF6]/45 dark:bg-[#7C3AED]/15 dark:text-[#DDD6FE]'
+                  : syncStatus === 'dirty'
+                    ? 'border-amber-500/45 bg-amber-50 text-amber-900 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-200'
+                    : syncStatus === 'error'
+                      ? 'border-red-500/45 bg-red-50 text-red-900 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-200'
+                      : 'border-emerald-600/40 bg-emerald-50 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200'
+              }`}
+            >
+              {syncStatus === 'saving' ? (
+                <>
+                  <ButtonSpinner size="xs" />
+                  <span>Salvando alterações...</span>
+                </>
+              ) : syncStatus === 'dirty' ? (
+                <>
+                  <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Alterações não salvas</span>
+                </>
+              ) : syncStatus === 'error' ? (
+                <>
+                  <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Erro ao salvar</span>
+                </>
+              ) : (
+                <>
+                  <AnimatedCheckmark size="sm" />
+                  <span>
+                    {lastSavedAt ? `Salvo às ${lastSavedAt}` : 'Salvo'}
+                  </span>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
+        {loading ? (
+          <div
+            data-testid="visual-profile-form-skeleton"
+            className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4"
+            aria-label="Carregando características visuais..."
+          >
+            <div className="sm:col-span-2 rounded-xl border border-slate-200 dark:border-white/10 p-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-4">
+                <div className="h-3.5 w-44 skeleton-text" />
+                <div className="h-3.5 w-24 skeleton-text" />
+              </div>
+              <div className="h-2.5 w-full rounded-full skeleton-violet" />
+              <div className="h-3 w-56 skeleton-text" />
+            </div>
+
+            {Array.from({ length: 7 }).map((_, idx) => (
+              <div key={idx} className="space-y-2">
+                <div
+                  className="h-3 w-28 skeleton-text"
+                  style={{ animationDelay: `${idx * 60}ms` }}
+                />
+                <div
+                  className="h-10 w-full rounded-xl skeleton-violet"
+                  style={{ animationDelay: `${idx * 60 + 40}ms` }}
+                />
+              </div>
+            ))}
+
+            <div className="sm:col-span-2 space-y-2">
+              <div className="h-3 w-40 skeleton-text" />
+              <div className="h-20 w-full rounded-xl skeleton-violet" />
+            </div>
+
+            <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              <div className="h-24 rounded-xl skeleton-violet" />
+              <div className="h-24 rounded-xl skeleton-violet" style={{ animationDelay: '90ms' }} />
+            </div>
+          </div>
+        ) : (
         <form onSubmit={handleSaveProfile} className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-[#08080C] px-4 py-3.5 space-y-2">
             <div className="flex items-center justify-between gap-3 text-xs">
@@ -489,9 +623,10 @@ export function VisualProfilePage() {
                 id={`vp-${field.key}`}
                 type="text"
                 value={profile[field.key as keyof VisualProfileData] || ''}
-                onChange={(e) =>
-                  setProfile((prev) => ({ ...prev, [field.key]: e.target.value }))
-                }
+                onChange={(e) => {
+                  setSaveFailed(false);
+                  setProfile((prev) => ({ ...prev, [field.key]: e.target.value }));
+                }}
                 placeholder={field.placeholder}
                 className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 placeholder:text-slate-500 dark:bg-[#08080C] dark:border-white/15 dark:text-white dark:placeholder:text-[#A1A1AA]/50 focus:outline-none focus:border-[#8B5CF6]"
               />
@@ -503,9 +638,10 @@ export function VisualProfilePage() {
               id="vp-otherCharacteristics"
               label="Outras características visuais"
               value={profile.otherCharacteristics || ''}
-              onChange={(value) =>
-                setProfile((prev) => ({ ...prev, otherCharacteristics: value }))
-              }
+              onChange={(value) => {
+                setSaveFailed(false);
+                setProfile((prev) => ({ ...prev, otherCharacteristics: value }));
+              }}
               placeholder="Ex.: Tatuagem discreta no antebraço"
               defaultRows={2}
               expandedRows={5}
@@ -551,6 +687,7 @@ export function VisualProfilePage() {
                     aria-disabled={disabled}
                     onClick={() => {
                       if (disabled) return;
+                      setSaveFailed(false);
                       setProfile((prev) => ({
                         ...prev,
                         preferredModel: modelOption.id,
@@ -593,7 +730,13 @@ export function VisualProfilePage() {
             </div>
           </div>
 
-          <div className="sm:col-span-2 pt-2 flex justify-end">
+          <div className="sm:col-span-2 pt-2 flex flex-wrap items-center justify-end gap-3">
+            {syncStatus === 'saved' && hasExplicitSave && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                <AnimatedCheckmark size="sm" />
+                <span>Salvo com sucesso</span>
+              </span>
+            )}
             <button
               type="submit"
               disabled={savingProfile}
@@ -604,6 +747,7 @@ export function VisualProfilePage() {
             </button>
           </div>
         </form>
+        )}
       </section>
     </div>
   );

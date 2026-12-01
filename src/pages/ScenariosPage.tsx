@@ -235,10 +235,11 @@ export function ScenariosPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filtered.map((scenario) => (
+          {filtered.map((scenario, idx) => (
             <article
               key={scenario.id}
-              className="group rounded-2xl border border-slate-300 pf-card-surface dark:border-white/10 overflow-hidden flex flex-col transition-shadow hover:shadow-lg hover:shadow-[#7C3AED]/10 hover:border-slate-400 dark:hover:border-white/20"
+              style={{ animationDelay: `${Math.min(idx, 11) * 35}ms` }}
+              className="pf-card-enter group rounded-2xl border border-slate-300 pf-card-surface dark:border-white/10 overflow-hidden flex flex-col shadow-sm transition-all duration-200 ease-out hover:scale-[1.02] hover:shadow-xl hover:shadow-[#7C3AED]/15 hover:border-violet-500/40 dark:hover:border-[#8B5CF6]/45 dark:hover:shadow-[#8B5CF6]/20"
             >
               <div className="relative aspect-[5/6] overflow-hidden bg-slate-900">
                 <ImageWithFallback

@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, Clock, Download, ImagePlus, Trash2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ChevronDown, Clock, Download, ImagePlus, Trash2 } from 'lucide-react';
 import { ImageWithFallback } from './ImageWithFallback';
 import { ButtonSpinner } from './ButtonSpinner';
+import { Tooltip } from './Tooltip';
+import { resolveHistoryGenerationStatus } from '../shared/generationStatus';
 
 export interface ActivityHistoryItem {
   id: string;
   scenarioTitle: string;
   url: string;
   costCredits: number;
+  status?: string;
   createdAt: string;
 }
 
@@ -109,40 +112,80 @@ export function MySpaceActivityHistory({
         </div>
       ) : (
         <ul className="divide-y divide-slate-200 dark:divide-white/10">
-          {recentFive.map((item) => {
+          {recentFive.map((item, idx) => {
             const isDownloading = downloadingId === item.id;
             const isDeleting = deletingPhotoId === item.id;
             const confirming = confirmDeleteId === item.id;
+            const statusMeta = resolveHistoryGenerationStatus(item.status);
+            const staggerMs = Math.min(idx, 5) * 45;
+
+            const statusChipClass =
+              statusMeta.kind === 'processing'
+                ? 'border-amber-500/45 bg-amber-50 text-amber-900 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-200'
+                : statusMeta.kind === 'failed'
+                  ? 'border-red-500/45 bg-red-50 text-red-900 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-200'
+                  : 'border-emerald-600/40 bg-emerald-50 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200';
 
             return (
               <li
                 key={item.id}
-                className="py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                style={{ animationDelay: `${staggerMs}ms` }}
+                className="pf-card-enter py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => onOpen?.(item)}
-                    aria-label={`Visualizar ${item.scenarioTitle}`}
-                    className="w-12 h-14 rounded-xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-[#08080C] shrink-0 hover:border-violet-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
-                  >
-                    <ImageWithFallback
-                      src={getMediaUrl(item.url)}
-                      alt={item.scenarioTitle}
-                      showSkeleton
-                      className="w-full h-full object-cover"
-                    />
-                  </button>
-
-                  <div className="min-w-0">
+                  <Tooltip content="Abrir foto em tamanho completo" side="top" align="start">
                     <button
                       type="button"
                       onClick={() => onOpen?.(item)}
-                      className="text-left text-sm font-semibold text-slate-950 dark:text-white hover:text-violet-700 dark:hover:text-[#A855F7] truncate block max-w-full transition-colors"
+                      aria-label={`Visualizar ${item.scenarioTitle}`}
+                      className="relative w-12 h-14 rounded-xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-100 dark:bg-[#08080C] shrink-0 hover:border-violet-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
                     >
-                      {item.scenarioTitle}
+                      <ImageWithFallback
+                        src={getMediaUrl(item.url)}
+                        alt={item.scenarioTitle}
+                        showSkeleton
+                        className="w-full h-full object-cover"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={`absolute bottom-1 right-1 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-[#08080C] ${
+                          statusMeta.kind === 'processing'
+                            ? 'bg-amber-500 animate-pulse'
+                            : statusMeta.kind === 'failed'
+                              ? 'bg-red-500'
+                              : 'bg-emerald-500'
+                        }`}
+                      />
                     </button>
-                    <p className="text-xs text-slate-600 dark:text-[#A1A1AA] font-mono-num mt-0.5">
+                  </Tooltip>
+
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onOpen?.(item)}
+                        className="text-left text-sm font-semibold text-slate-950 dark:text-white hover:text-violet-700 dark:hover:text-[#A855F7] truncate max-w-full transition-colors"
+                      >
+                        {item.scenarioTitle}
+                      </button>
+
+                      <Tooltip content={statusMeta.description} side="top">
+                        <span
+                          data-testid={`history-status-chip-${item.id}`}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap ${statusChipClass}`}
+                        >
+                          {statusMeta.kind === 'processing' ? (
+                            <ButtonSpinner size="xs" />
+                          ) : statusMeta.kind === 'failed' ? (
+                            <AlertCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          )}
+                          <span>{statusMeta.label}</span>
+                        </span>
+                      </Tooltip>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-[#A1A1AA] font-mono-num">
                       {new Date(item.createdAt).toLocaleString('pt-BR', {
                         day: '2-digit',
                         month: 'short',
@@ -155,20 +198,22 @@ export function MySpaceActivityHistory({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                  <button
-                    type="button"
-                    disabled={isDownloading || isDeleting}
-                    onClick={() => onDownload(item)}
-                    aria-label={`Baixar ${item.scenarioTitle}`}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-violet-700 bg-white text-xs font-semibold text-violet-950 hover:bg-violet-50 disabled:opacity-50 dark:border-[#7C3AED]/70 dark:bg-transparent dark:text-white dark:hover:bg-[#7C3AED]/20 transition-colors"
-                  >
-                    {isDownloading ? (
-                      <ButtonSpinner size="sm" />
-                    ) : (
-                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                    )}
-                    <span>{isDownloading ? 'Baixando...' : 'Baixar'}</span>
-                  </button>
+                  <Tooltip content="Baixar esta foto em alta qualidade">
+                    <button
+                      type="button"
+                      disabled={isDownloading || isDeleting}
+                      onClick={() => onDownload(item)}
+                      aria-label={`Baixar ${item.scenarioTitle}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-violet-700 bg-white text-xs font-semibold text-violet-950 hover:bg-violet-50 disabled:opacity-50 dark:border-[#7C3AED]/70 dark:bg-transparent dark:text-white dark:hover:bg-[#7C3AED]/20 transition-colors"
+                    >
+                      {isDownloading ? (
+                        <ButtonSpinner size="sm" />
+                      ) : (
+                        <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
+                      <span>{isDownloading ? 'Baixando...' : 'Baixar'}</span>
+                    </button>
+                  </Tooltip>
 
                   {confirming ? (
                     <div className="inline-flex items-center gap-1.5">
@@ -194,20 +239,22 @@ export function MySpaceActivityHistory({
                       </button>
                     </div>
                   ) : (
-                    <button
-                      type="button"
-                      disabled={isDeleting}
-                      onClick={() => setConfirmDeleteId(item.id)}
-                      aria-label={`Deletar ${item.scenarioTitle}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:border-red-500 hover:text-red-700 disabled:opacity-50 dark:border-white/15 dark:bg-[#0D0D14] dark:text-[#A1A1AA] dark:hover:border-red-500/60 dark:hover:text-red-400 transition-colors"
-                    >
-                      {isDeleting ? (
-                        <ButtonSpinner size="sm" />
-                      ) : (
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      )}
-                      <span>Deletar</span>
-                    </button>
+                    <Tooltip content="Excluir foto permanentemente" align="end">
+                      <button
+                        type="button"
+                        disabled={isDeleting}
+                        onClick={() => setConfirmDeleteId(item.id)}
+                        aria-label={`Deletar ${item.scenarioTitle}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:border-red-500 hover:text-red-700 disabled:opacity-50 dark:border-white/15 dark:bg-[#0D0D14] dark:text-[#A1A1AA] dark:hover:border-red-500/60 dark:hover:text-red-400 transition-colors"
+                      >
+                        {isDeleting ? (
+                          <ButtonSpinner size="sm" />
+                        ) : (
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span>{isDeleting ? 'Excluindo...' : 'Deletar'}</span>
+                      </button>
+                    </Tooltip>
                   )}
                 </div>
               </li>

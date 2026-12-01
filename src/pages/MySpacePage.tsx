@@ -62,6 +62,7 @@ import { FloatingBatchToolbar } from '../components/FloatingBatchToolbar';
 import { MySpaceOnboardingTour } from '../components/MySpaceOnboardingTour';
 import { ButtonSpinner } from '../components/ButtonSpinner';
 import { ProfileAvatar } from '../components/ProfileAvatar';
+import { Tooltip } from '../components/Tooltip';
 import { resolveProfileAvatarDisplay } from '../shared/defaultAvatars';
 import type { VisualProfileData } from '../shared/rules';
 import { getPreferredAiModelOption } from '../shared/aiModels';
@@ -1112,14 +1113,18 @@ export function MySpacePage() {
       {/* Fila — números reais das gerações */}
       {!loading && (
         <div className="flex flex-wrap items-center gap-2" aria-label="Status das gerações">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 dark:border-white/15 dark:bg-[#17171F] dark:text-white">
-            <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-            Geradas: {completedCount} de {generations.length}
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 dark:border-white/15 dark:bg-[#17171F] dark:text-white">
-            <History className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
-            Em andamento: {pendingCount}
-          </span>
+          <Tooltip content="Total de fotografias já finalizadas e disponíveis na sua galeria" side="bottom" align="start">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 dark:border-white/15 dark:bg-[#17171F] dark:text-white">
+              <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              Geradas: {completedCount} de {generations.length}
+            </span>
+          </Tooltip>
+          <Tooltip content="Criações que ainda estão sendo processadas em fila" side="bottom">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 dark:border-white/15 dark:bg-[#17171F] dark:text-white">
+              <History className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+              Em andamento: {pendingCount}
+            </span>
+          </Tooltip>
         </div>
       )}
 
@@ -1992,13 +1997,14 @@ export function MySpacePage() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 items-start">
-                  {filteredPhotos.map((item) => {
+                  {filteredPhotos.map((item, idx) => {
                     const isSelected = selectedIds.includes(item.id);
                     const activeFilterId = appliedFilters[item.id] ?? 'original';
                     const activeFilter = getArtisticFilter(activeFilterId);
                     const isExifOpen = expandedExifIds.includes(item.id);
                     const isTagEditorOpen = editingTagsPhotoId === item.id;
                     const itemTags = item.tags ?? [];
+                    const staggerMs = Math.min(idx, 11) * 40;
                     const exif = formatPhotoExifMetadata({
                       scenarioTitle: item.scenarioTitle,
                       categoryName: item.categoryName,
@@ -2016,10 +2022,11 @@ export function MySpacePage() {
                     return (
                       <article
                         key={item.id}
-                        className={`rounded-2xl border pf-card-surface overflow-hidden flex flex-col transition-all shadow-sm hover:shadow-lg hover:shadow-[#7C3AED]/10 dark:shadow-none ${
+                        style={{ animationDelay: `${staggerMs}ms` }}
+                        className={`pf-card-enter rounded-2xl border pf-card-surface overflow-hidden flex flex-col transition-all duration-200 ease-out shadow-sm hover:scale-[1.02] hover:shadow-xl hover:shadow-[#7C3AED]/15 dark:shadow-none dark:hover:shadow-[#8B5CF6]/20 ${
                           isSelected
                             ? 'border-violet-700 ring-1 ring-violet-600/40 dark:border-[#8B5CF6] dark:ring-[#8B5CF6]/50'
-                            : 'border-slate-300 hover:border-slate-400 dark:border-white/10 dark:hover:border-white/20'
+                            : 'border-slate-300 hover:border-violet-500/45 dark:border-white/10 dark:hover:border-[#8B5CF6]/45'
                         }`}
                       >
                         <div className="relative aspect-[5/6] overflow-hidden bg-[#08080C] group">
@@ -2039,58 +2046,73 @@ export function MySpacePage() {
                               className={`w-full h-full object-cover object-top transition-all duration-200 group-hover:scale-[1.02] ${activeFilter.cssClass}`}
                             />
                           </button>
-                          <button
-                            type="button"
-                            role="checkbox"
-                            aria-checked={isSelected}
-                            aria-label={`Selecionar ${item.scenarioTitle}`}
-                            onClick={() => toggleSelectPhoto(item.id)}
-                            className={`absolute top-2.5 left-2.5 p-2 rounded-lg transition-colors ${
-                              isSelected
-                                ? 'bg-[#7C3AED] text-white'
-                                : 'bg-[#08080C]/80 text-white hover:bg-[#7C3AED]/80'
-                            }`}
+                          <Tooltip
+                            content={isSelected ? 'Remover da seleção em lote' : 'Selecionar para ações em lote'}
+                            side="bottom"
+                            align="start"
+                            className="absolute top-2.5 left-2.5 z-10"
                           >
-                            {isSelected ? (
-                              <CheckSquare className="w-4 h-4" aria-hidden="true" />
-                            ) : (
-                              <Square className="w-4 h-4" aria-hidden="true" />
-                            )}
-                          </button>
-                          <div className="absolute top-2.5 right-2.5 flex gap-1.5">
                             <button
                               type="button"
-                              onClick={() => {
-                                setCompareLightboxFilter(false);
-                                setLightboxItem(item);
-                              }}
-                              aria-label={`Ampliar ${item.scenarioTitle}`}
-                              className="p-2 rounded-lg bg-[#08080C]/80 text-white hover:bg-[#7C3AED]"
+                              role="checkbox"
+                              aria-checked={isSelected}
+                              aria-label={`Selecionar ${item.scenarioTitle}`}
+                              onClick={() => toggleSelectPhoto(item.id)}
+                              className={`p-2 rounded-lg transition-colors ${
+                                isSelected
+                                  ? 'bg-[#7C3AED] text-white'
+                                  : 'bg-[#08080C]/80 text-white hover:bg-[#7C3AED]/80'
+                              }`}
                             >
-                              <Maximize2 className="w-4 h-4" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={togglingFavoriteId === item.id}
-                              aria-pressed={item.favorite}
-                              onClick={() => handleToggleFavorite(item.id)}
-                              aria-label={
-                                item.favorite
-                                  ? `Remover dos favoritos: ${item.scenarioTitle}`
-                                  : `Favoritar ${item.scenarioTitle}`
-                              }
-                              className="p-2 rounded-lg bg-[#08080C]/80 text-white hover:bg-[#EC4899] disabled:opacity-60"
-                            >
-                              {togglingFavoriteId === item.id ? (
-                                <ButtonSpinner size="md" />
+                              {isSelected ? (
+                                <CheckSquare className="w-4 h-4" aria-hidden="true" />
                               ) : (
-                                <Heart
-                                  className={`w-4 h-4 ${
-                                    item.favorite ? 'fill-[#EC4899] text-[#EC4899]' : ''
-                                  }`}
-                                />
+                                <Square className="w-4 h-4" aria-hidden="true" />
                               )}
                             </button>
+                          </Tooltip>
+                          <div className="absolute top-2.5 right-2.5 z-10 flex gap-1.5">
+                            <Tooltip content="Abrir em resolução completa" side="bottom" align="end">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCompareLightboxFilter(false);
+                                  setLightboxItem(item);
+                                }}
+                                aria-label={`Ampliar ${item.scenarioTitle}`}
+                                className="p-2 rounded-lg bg-[#08080C]/80 text-white hover:bg-[#7C3AED]"
+                              >
+                                <Maximize2 className="w-4 h-4" />
+                              </button>
+                            </Tooltip>
+                            <Tooltip
+                              content={item.favorite ? 'Remover dos favoritos' : 'Salvar nos favoritos'}
+                              side="bottom"
+                              align="end"
+                            >
+                              <button
+                                type="button"
+                                disabled={togglingFavoriteId === item.id}
+                                aria-pressed={item.favorite}
+                                onClick={() => handleToggleFavorite(item.id)}
+                                aria-label={
+                                  item.favorite
+                                    ? `Remover dos favoritos: ${item.scenarioTitle}`
+                                    : `Favoritar ${item.scenarioTitle}`
+                                }
+                                className="p-2 rounded-lg bg-[#08080C]/80 text-white hover:bg-[#EC4899] disabled:opacity-60"
+                              >
+                                {togglingFavoriteId === item.id ? (
+                                  <ButtonSpinner size="md" />
+                                ) : (
+                                  <Heart
+                                    className={`w-4 h-4 ${
+                                      item.favorite ? 'fill-[#EC4899] text-[#EC4899]' : ''
+                                    }`}
+                                  />
+                                )}
+                              </button>
+                            </Tooltip>
                           </div>
                           <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
                             <span className="text-[11px] text-white/90 bg-[#08080C]/80 px-2 py-0.5 rounded">
@@ -2114,20 +2136,22 @@ export function MySpacePage() {
                                 {item.scenarioTitle}
                               </h2>
                             </div>
-                            <button
-                              type="button"
-                              aria-expanded={isExifOpen}
-                              aria-label={`Metadados EXIF: ${item.scenarioTitle}`}
-                              onClick={() => toggleExifPanel(item.id)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-medium shrink-0 transition-colors ${
-                                isExifOpen
-                                  ? 'bg-violet-100 border-violet-700 text-violet-950 dark:bg-[#7C3AED]/20 dark:border-[#8B5CF6] dark:text-white'
-                                  : 'bg-slate-50 border-slate-300 text-slate-700 hover:text-slate-950 dark:bg-[#08080C] dark:border-white/10 dark:text-[#A1A1AA] dark:hover:text-white'
-                              }`}
-                            >
-                              <Info className="w-3 h-3" aria-hidden="true" />
-                              <span>EXIF</span>
-                            </button>
+                            <Tooltip content="Ver prompt, modelo e metadados da foto" side="top" align="end">
+                              <button
+                                type="button"
+                                aria-expanded={isExifOpen}
+                                aria-label={`Metadados EXIF: ${item.scenarioTitle}`}
+                                onClick={() => toggleExifPanel(item.id)}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-medium shrink-0 transition-colors ${
+                                  isExifOpen
+                                    ? 'bg-violet-100 border-violet-700 text-violet-950 dark:bg-[#7C3AED]/20 dark:border-[#8B5CF6] dark:text-white'
+                                    : 'bg-slate-50 border-slate-300 text-slate-700 hover:text-slate-950 dark:bg-[#08080C] dark:border-white/10 dark:text-[#A1A1AA] dark:hover:text-white'
+                                }`}
+                              >
+                                <Info className="w-3 h-3" aria-hidden="true" />
+                                <span>EXIF</span>
+                              </button>
+                            </Tooltip>
                           </div>
 
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -2341,50 +2365,58 @@ export function MySpacePage() {
 
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                             <div className="flex items-center gap-3">
-                              <Link
-                                to={`/studio?foto=${item.id}`}
-                                className="inline-flex items-center gap-1.5 text-xs font-medium text-violet-700 dark:text-[#8B5CF6] hover:underline"
-                              >
-                                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                                Studio
-                              </Link>
-                              <Link
-                                to={buildRecreateUrl(item)}
-                                aria-label={`Recriar ${item.scenarioTitle}`}
-                                className="inline-flex items-center gap-1 text-xs text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white"
-                              >
-                                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                                Recriar
-                              </Link>
+                              <Tooltip content="Abrir esta foto no Studio para editar com IA ou ajustar luz" side="top" align="start">
+                                <Link
+                                  to={`/studio?foto=${item.id}`}
+                                  className="inline-flex items-center gap-1.5 text-xs font-medium text-violet-700 dark:text-[#8B5CF6] hover:underline"
+                                >
+                                  <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                                  Studio
+                                </Link>
+                              </Tooltip>
+                              <Tooltip content="Gerar novamente usando este mesmo cenário ou prompt" side="top">
+                                <Link
+                                  to={buildRecreateUrl(item)}
+                                  aria-label={`Recriar ${item.scenarioTitle}`}
+                                  className="inline-flex items-center gap-1 text-xs text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                                  Recriar
+                                </Link>
+                              </Tooltip>
                             </div>
                             <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => void handleDownloadImage(item)}
-                                disabled={downloadingId === item.id}
-                                aria-label={`Download ${item.scenarioTitle}`}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-violet-700 text-xs font-medium text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED]/70 dark:text-white dark:hover:bg-[#7C3AED]/20 disabled:opacity-50 transition-colors"
-                              >
-                                {downloadingId === item.id ? (
-                                  <ButtonSpinner size="sm" />
-                                ) : (
-                                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                                )}
-                                <span>{downloadingId === item.id ? 'Baixando...' : 'Download'}</span>
-                              </button>
-                              <button
-                                type="button"
-                                disabled={deletingPhotoId === item.id}
-                                onClick={() => handleDeleteGeneration(item.id)}
-                                aria-label={`Excluir ${item.scenarioTitle}`}
-                                className="p-2 rounded-lg border border-slate-300 text-slate-700 hover:text-red-700 dark:border-white/10 dark:text-[#A1A1AA] dark:hover:text-red-400 disabled:opacity-50"
-                              >
-                                {deletingPhotoId === item.id ? (
-                                  <ButtonSpinner size="sm" />
-                                ) : (
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                )}
-                              </button>
+                              <Tooltip content="Baixar foto com o filtro e formato escolhidos" side="top" align="end">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDownloadImage(item)}
+                                  disabled={downloadingId === item.id}
+                                  aria-label={`Download ${item.scenarioTitle}`}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-violet-700 text-xs font-medium text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED]/70 dark:text-white dark:hover:bg-[#7C3AED]/20 disabled:opacity-50 transition-colors"
+                                >
+                                  {downloadingId === item.id ? (
+                                    <ButtonSpinner size="sm" />
+                                  ) : (
+                                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                                  )}
+                                  <span>{downloadingId === item.id ? 'Baixando...' : 'Download'}</span>
+                                </button>
+                              </Tooltip>
+                              <Tooltip content="Excluir foto do Meu Espaço" side="top" align="end">
+                                <button
+                                  type="button"
+                                  disabled={deletingPhotoId === item.id}
+                                  onClick={() => handleDeleteGeneration(item.id)}
+                                  aria-label={`Excluir ${item.scenarioTitle}`}
+                                  className="p-2 rounded-lg border border-slate-300 text-slate-700 hover:text-red-700 dark:border-white/10 dark:text-[#A1A1AA] dark:hover:text-red-400 disabled:opacity-50"
+                                >
+                                  {deletingPhotoId === item.id ? (
+                                    <ButtonSpinner size="sm" />
+                                  ) : (
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              </Tooltip>
                             </div>
                           </div>
                         </div>

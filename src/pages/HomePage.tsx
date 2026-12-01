@@ -248,7 +248,7 @@ export function HomePage() {
           {popularScenarios.map((scenario) => (
             <article
               key={scenario.id}
-              className="group rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface overflow-hidden flex flex-col hover:border-slate-400 hover:shadow-lg hover:shadow-[#7C3AED]/10 dark:hover:border-white/20 transition-all"
+              className="group rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface overflow-hidden flex flex-col shadow-sm transition-all duration-200 ease-out hover:scale-[1.02] hover:shadow-xl hover:shadow-[#7C3AED]/15 hover:border-violet-500/40 dark:hover:border-[#8B5CF6]/45 dark:hover:shadow-[#8B5CF6]/20"
             >
               <div className="relative aspect-[5/6] overflow-hidden bg-slate-900">
                 <ImageWithFallback

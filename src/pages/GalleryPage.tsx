@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, Heart, Images, MessageCircle, Share2 } from 'lucide-react';
+import { Heart, Images, MessageCircle, Share2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
@@ -10,6 +10,8 @@ import {
 } from '../lib/db';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { MediaCardSkeletonGrid } from '../components/CardSkeleton';
+import { ButtonSpinner } from '../components/ButtonSpinner';
+import { AnimatedCheckmark } from '../components/TaskSuccessFeedback';
 import { buildWhatsAppShareUrl } from '../shared/socialShare';
 
 /**
@@ -161,8 +163,9 @@ export function GalleryPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {items.map((item) => {
+          {items.map((item, idx) => {
             const liking = likingIds.includes(item.id);
+            const staggerMs = Math.min(idx, 11) * 45;
             const whatsappUrl = buildWhatsAppShareUrl({
               scenarioTitle: item.scenarioTitle,
               categoryName: item.categoryName,
@@ -171,14 +174,15 @@ export function GalleryPage() {
             return (
               <article
                 key={item.id}
-                className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface overflow-hidden"
+                style={{ animationDelay: `${staggerMs}ms` }}
+                className="pf-card-enter group rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface overflow-hidden shadow-sm transition-all duration-200 ease-out hover:scale-[1.02] hover:shadow-xl hover:shadow-[#7C3AED]/15 hover:border-violet-500/40 dark:hover:border-[#8B5CF6]/45 dark:hover:shadow-[#8B5CF6]/20"
               >
                 <div className="aspect-[3/4] w-full overflow-hidden bg-slate-900">
                   <ImageWithFallback
                     src={item.imageUrl}
                     alt={`Foto "${item.scenarioTitle}" criada por ${item.authorName}`}
                     showSkeleton
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                   />
                 </div>
                 <div className="p-4">
@@ -205,10 +209,14 @@ export function GalleryPage() {
                           : 'border-slate-300 bg-slate-100 text-slate-800 hover:text-slate-950 dark:border-white/15 dark:bg-[#08080C] dark:text-[#A1A1AA] dark:hover:text-white'
                       }`}
                     >
-                      <Heart
-                        className={`w-4 h-4 ${item.likedByMe ? 'fill-[#EC4899] text-[#EC4899]' : ''}`}
-                        aria-hidden="true"
-                      />
+                      {liking ? (
+                        <ButtonSpinner size="xs" />
+                      ) : (
+                        <Heart
+                          className={`w-4 h-4 ${item.likedByMe ? 'fill-[#EC4899] text-[#EC4899]' : ''}`}
+                          aria-hidden="true"
+                        />
+                      )}
                       <span className="font-mono-num">{item.likesCount}</span>
                     </button>
                     <button
@@ -217,7 +225,7 @@ export function GalleryPage() {
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-slate-100 text-xs font-medium text-slate-800 hover:text-slate-950 dark:border-white/15 dark:bg-[#08080C] dark:text-[#A1A1AA] dark:hover:text-white"
                     >
                       {copiedId === item.id ? (
-                        <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                        <AnimatedCheckmark size="sm" />
                       ) : (
                         <Share2 className="w-4 h-4" aria-hidden="true" />
                       )}

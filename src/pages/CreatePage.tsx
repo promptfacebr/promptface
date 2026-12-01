@@ -55,6 +55,12 @@ import {
   formatShortCreationDate,
   type CreateLibraryFilter,
 } from '../shared/createLibrary';
+import {
+  getInitialCreateDraftState,
+  useCreateDraftPersistence,
+} from '../shared/useCreateDraft';
+import { computeGenerationProgress } from '../shared/generationStatus';
+import { AnimatedCheckmark } from '../components/TaskSuccessFeedback';
 
 interface FaceSummary {
   id: string;
@@ -81,17 +87,32 @@ export function CreatePage() {
   }, []);
 
   const { categories, scenarios } = useCatalog();
-  const initialPromptParam = searchParams.get('prompt') || '';
-  const initialMode =
-    searchParams.get('modo') === 'livre' || (initialPromptParam && !searchParams.get('cenario'))
-      ? 'free'
-      : 'preset';
-  const initialScenarioId = searchParams.get('cenario') || scenarios[0]?.id || 'luxo-1';
+  const initialDraft = useMemo(
+    () =>
+      getInitialCreateDraftState({
+        urlParams: {
+          cenario: searchParams.get('cenario'),
+          modo: searchParams.get('modo'),
+          prompt: searchParams.get('prompt'),
+          formato: searchParams.get('formato'),
+        },
+        validScenarioIds: scenarios.filter((s) => s.active !== false).map((s) => s.id),
+        fallbackScenarioId: scenarios[0]?.id || 'luxo-1',
+        defaultLighting: CUSTOMIZATION_OPTIONS.lighting[0],
+        defaultStyle: CUSTOMIZATION_OPTIONS.styles[0],
+        validAspectRatios: CUSTOMIZATION_OPTIONS.aspectRatios.map((r) => r.id),
+      }),
+    // Only evaluate initial snapshot once at mount from URL + localStorage
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
 
-  const [mode, setMode] = useState<'preset' | 'free'>(initialMode);
-  const [dockKind, setDockKind] = useState<CreateDockKind>(initialMode);
-  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
-  const [selectedScenarioId, setSelectedScenarioId] = useState(initialScenarioId);
+  const [mode, setMode] = useState<'preset' | 'free'>(initialDraft.mode);
+  const [dockKind, setDockKind] = useState<CreateDockKind>(initialDraft.dockKind);
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>(
+    initialDraft.selectedCategoryFilter
+  );
+  const [selectedScenarioId, setSelectedScenarioId] = useState(initialDraft.selectedScenarioId);
   const [scenarioPickerOpen, setScenarioPickerOpen] = useState(false);
   const [scenarioPickerQuery, setScenarioPickerQuery] = useState('');
   const [tourOpen, setTourOpen] = useState<boolean>(() => {
@@ -121,21 +142,16 @@ export function CreatePage() {
   const [selectedItem, setSelectedItem] = useState<GenerationItem | null>(null);
   const [togglingFavoriteId, setTogglingFavoriteId] = useState<string | null>(null);
 
-  // Preset customizations
-  const [outfit, setOutfit] = useState('');
-  const [environment, setEnvironment] = useState('');
-  const [pose, setPose] = useState('');
-  const [lighting, setLighting] = useState(CUSTOMIZATION_OPTIONS.lighting[0]);
-  const [style, setStyle] = useState(CUSTOMIZATION_OPTIONS.styles[0]);
-  const [aspectRatio, setAspectRatio] = useState(() => {
-    const fromUrl = searchParams.get('formato');
-    return CUSTOMIZATION_OPTIONS.aspectRatios.some((r) => r.id === fromUrl)
-      ? (fromUrl as string)
-      : '3:4';
-  });
+  // Preset customizations (restaurados do rascunho se aplicável)
+  const [outfit, setOutfit] = useState(initialDraft.outfit);
+  const [environment, setEnvironment] = useState(initialDraft.environment);
+  const [pose, setPose] = useState(initialDraft.pose);
+  const [lighting, setLighting] = useState(initialDraft.lighting);
+  const [style, setStyle] = useState(initialDraft.style);
+  const [aspectRatio, setAspectRatio] = useState(initialDraft.aspectRatio);
 
   // Free mode
-  const [freePrompt, setFreePrompt] = useState(initialPromptParam);
+  const [freePrompt, setFreePrompt] = useState(initialDraft.freePrompt);
   const [enhancedDraft, setEnhancedDraft] = useState<string | null>(null);
   const [enhancing] = useState(false);
 
@@ -246,8 +262,28 @@ export function CreatePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const lastScenarioIdRef = useRef<string | null>(null);
-  const hasEditedScenarioFieldsRef = useRef(false);
+  const lastScenarioIdRef = useRef<string | null>(
+    initialDraft.hasCustomizedScenarioFields ? initialDraft.selectedScenarioId : null
+  );
+  const hasEditedScenarioFieldsRef = useRef(initialDraft.hasCustomizedScenarioFields);
+  const [hasCustomizedScenarioState, setHasCustomizedScenarioState] = useState(
+    initialDraft.hasCustomizedScenarioFields
+  );
+
+  useCreateDraftPersistence({
+    mode,
+    dockKind,
+    selectedCategoryFilter,
+    selectedScenarioId,
+    outfit,
+    environment,
+    pose,
+    lighting,
+    style,
+    aspectRatio,
+    freePrompt,
+    hasCustomizedScenarioFields: hasCustomizedScenarioState,
+  });
 
   useEffect(() => {
     if (!selectedScenario) return;
@@ -255,6 +291,7 @@ export function CreatePage() {
     if (isSameScenario && hasEditedScenarioFieldsRef.current) return;
     lastScenarioIdRef.current = selectedScenario.id;
     hasEditedScenarioFieldsRef.current = false;
+    setHasCustomizedScenarioState(false);
     setOutfit(selectedScenario.defaultOutfit);
     setEnvironment(selectedScenario.defaultEnvironment);
     setPose(selectedScenario.defaultPose);
@@ -282,6 +319,7 @@ export function CreatePage() {
   const handleRestoreDefaults = () => {
     if (!selectedScenario) return;
     hasEditedScenarioFieldsRef.current = false;
+    setHasCustomizedScenarioState(false);
     setOutfit(selectedScenario.defaultOutfit);
     setEnvironment(selectedScenario.defaultEnvironment);
     setPose(selectedScenario.defaultPose);
@@ -423,6 +461,7 @@ export function CreatePage() {
     defaultStyleFallback: CUSTOMIZATION_OPTIONS.styles[0],
   });
   const hasAnyCustomization = customizedCount > 0;
+  const generationProgress = computeGenerationProgress(loadingMsgIdx, LOADING_MESSAGES);
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-5 min-h-[calc(100vh-4rem)] flex flex-col justify-between gap-6">
@@ -763,14 +802,35 @@ export function CreatePage() {
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
               {generating && (
-                <div className="relative aspect-[3/4] rounded-2xl border border-violet-500/60 bg-white dark:bg-[#14131D] p-4 flex flex-col items-center justify-center text-center gap-3 overflow-hidden shadow-lg shadow-[#7C3AED]/15">
-                  <div className="absolute inset-0 skeleton-violet opacity-50" aria-hidden="true" />
-                  <div className="relative z-10 flex flex-col items-center gap-2.5">
+                <div
+                  role="status"
+                  aria-live="polite"
+                  data-testid="create-generation-progress-card"
+                  className="relative aspect-[3/4] rounded-2xl border border-violet-500/60 bg-white dark:bg-[#14131D] p-4 flex flex-col items-center justify-center text-center gap-3.5 overflow-hidden shadow-lg shadow-[#7C3AED]/15"
+                >
+                  <div className="absolute inset-0 skeleton-violet opacity-65" aria-hidden="true" />
+                  <div className="relative z-10 w-full flex flex-col items-center gap-2.5">
                     <ButtonSpinner size="md" className="text-violet-700 dark:text-[#A855F7]" />
+                    <span className="rounded-full border border-violet-500/30 bg-white/85 px-2.5 py-0.5 font-mono-num text-[10px] font-semibold text-violet-900 dark:border-white/15 dark:bg-[#08080C]/80 dark:text-[#DDD6FE]">
+                      Etapa {generationProgress.stepNumber} de {generationProgress.totalSteps} · {generationProgress.percent}%
+                    </span>
                     <p className="font-display text-xs sm:text-sm font-semibold text-slate-950 dark:text-white">
-                      {LOADING_MESSAGES[loadingMsgIdx]}
+                      {generationProgress.label}
                     </p>
-                    <p className="text-[11px] text-slate-600 dark:text-[#A1A1AA] line-clamp-2">
+                    <div
+                      className="w-full max-w-[180px] h-1.5 rounded-full bg-slate-200/90 dark:bg-white/15 overflow-hidden"
+                      role="progressbar"
+                      aria-valuenow={generationProgress.percent}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label="Progresso da criação da foto"
+                    >
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] transition-all duration-500 ease-out"
+                        style={{ width: `${generationProgress.percent}%` }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-slate-700 dark:text-[#A1A1AA] line-clamp-2">
                       {mode === 'preset'
                         ? selectedScenario?.title || 'Montando cenário'
                         : freePrompt.trim() || 'Criação livre'}
@@ -779,17 +839,19 @@ export function CreatePage() {
                 </div>
               )}
 
-              {filteredLibraryItems.map((item) => {
+              {filteredLibraryItems.map((item, idx) => {
                 const isToggling = togglingFavoriteId === item.id;
                 const itemModelShort = getPreferredAiModelOption(
                   normalizePreferredAiModel(item.model)
                 ).shortLabel;
                 const shortDate = formatShortCreationDate(item.createdAt);
+                const staggerMs = Math.min(idx, 10) * 40;
 
                 return (
                   <article
                     key={item.id}
-                    className="group relative aspect-[3/4] rounded-2xl border border-slate-300 bg-slate-950 overflow-hidden shadow-sm hover:border-violet-500/70 dark:border-white/10 dark:hover:border-[#8B5CF6]/70 transition-all"
+                    style={{ animationDelay: `${staggerMs}ms` }}
+                    className="pf-card-enter group relative aspect-[3/4] rounded-2xl border border-slate-300 bg-slate-950 overflow-hidden shadow-sm hover:scale-[1.02] hover:shadow-xl hover:shadow-[#7C3AED]/15 hover:border-violet-500/70 dark:border-white/10 dark:hover:border-[#8B5CF6]/70 dark:hover:shadow-[#8B5CF6]/20 transition-all duration-200 ease-out"
                   >
                     <button
                       type="button"
@@ -887,26 +949,31 @@ export function CreatePage() {
         outfit={outfit}
         onOutfitChange={(value) => {
           hasEditedScenarioFieldsRef.current = true;
+          setHasCustomizedScenarioState(true);
           setOutfit(value);
         }}
         environment={environment}
         onEnvironmentChange={(value) => {
           hasEditedScenarioFieldsRef.current = true;
+          setHasCustomizedScenarioState(true);
           setEnvironment(value);
         }}
         pose={pose}
         onPoseChange={(value) => {
           hasEditedScenarioFieldsRef.current = true;
+          setHasCustomizedScenarioState(true);
           setPose(value);
         }}
         lighting={lighting}
         onLightingChange={(value) => {
           hasEditedScenarioFieldsRef.current = true;
+          setHasCustomizedScenarioState(true);
           setLighting(value);
         }}
         style={style}
         onStyleChange={(value) => {
           hasEditedScenarioFieldsRef.current = true;
+          setHasCustomizedScenarioState(true);
           setStyle(value);
         }}
         aspectRatio={aspectRatio}
@@ -919,6 +986,7 @@ export function CreatePage() {
         hasFaces={hasFaces}
         hasEnoughCredits={hasEnoughCredits}
         generating={generating}
+        generationProgress={generationProgress}
         falBlocked={falBlocked}
         falLimit={falQuota?.limit ?? 12}
         canShareInvite={Boolean(user)}
@@ -1000,8 +1068,12 @@ export function CreatePage() {
                     }}
                     className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-violet-700 text-xs font-medium text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 disabled:opacity-50"
                   >
-                    <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Gerar novamente</span>
+                    {generating ? (
+                      <ButtonSpinner size="xs" />
+                    ) : (
+                      <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>{generating ? 'Gerando...' : 'Gerar novamente'}</span>
                   </button>
 
                   <button
@@ -1013,8 +1085,12 @@ export function CreatePage() {
                     }}
                     className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-violet-700 text-xs font-medium text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 disabled:opacity-50"
                   >
-                    <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Criar variações</span>
+                    {generating ? (
+                      <ButtonSpinner size="xs" />
+                    ) : (
+                      <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>{generating ? 'Criando...' : 'Criar variações'}</span>
                   </button>
                 </div>
 
@@ -1029,13 +1105,23 @@ export function CreatePage() {
                         : 'border-slate-300 text-slate-900 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/5'
                     }`}
                   >
-                    <Heart
-                      className={`w-3.5 h-3.5 ${
-                        selectedItem.favorite ? 'fill-[#EC4899] text-[#EC4899]' : ''
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span>{selectedItem.favorite ? 'Favoritada' : 'Favoritar'}</span>
+                    {togglingFavoriteId === selectedItem.id ? (
+                      <ButtonSpinner size="xs" />
+                    ) : (
+                      <Heart
+                        className={`w-3.5 h-3.5 ${
+                          selectedItem.favorite ? 'fill-[#EC4899] text-[#EC4899]' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>
+                      {togglingFavoriteId === selectedItem.id
+                        ? 'Salvando...'
+                        : selectedItem.favorite
+                          ? 'Favoritada'
+                          : 'Favoritar'}
+                    </span>
                   </button>
 
                   <Link
@@ -1054,10 +1140,7 @@ export function CreatePage() {
                 >
                   {copiedNotice ? (
                     <>
-                      <Check
-                        className="w-4 h-4 text-emerald-600 dark:text-emerald-400"
-                        aria-hidden="true"
-                      />
+                      <AnimatedCheckmark size="sm" />
                       <span>Link copiado para compartilhar</span>
                     </>
                   ) : (
@@ -1074,7 +1157,11 @@ export function CreatePage() {
                     onClick={() => void handleShareScenarioInvite(selectedItem.scenarioId)}
                     className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-violet-600/40 bg-violet-600/10 text-xs font-medium text-violet-700 hover:bg-violet-600/20 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/10 dark:text-[#A855F7] dark:hover:bg-[#8B5CF6]/20"
                   >
-                    <Gift className="w-4 h-4" aria-hidden="true" />
+                    {copiedInviteNotice ? (
+                      <AnimatedCheckmark size="sm" />
+                    ) : (
+                      <Gift className="w-4 h-4" aria-hidden="true" />
+                    )}
                     <span>
                       {copiedInviteNotice
                         ? 'Link com convite copiado'

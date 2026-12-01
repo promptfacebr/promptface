@@ -21,6 +21,8 @@ import { CREDIT_COSTS } from '../shared/rules';
 import { ButtonSpinner } from './ButtonSpinner';
 import { ExpandableTextField } from './ExpandableTextField';
 import { ImageWithFallback } from './ImageWithFallback';
+import { Tooltip } from './Tooltip';
+import type { GenerationProgressSnapshot } from '../shared/generationStatus';
 
 export type CreateDockKind = 'preset' | 'free' | 'video';
 
@@ -64,6 +66,7 @@ interface CreateDockProps {
   hasFaces: boolean;
   hasEnoughCredits: boolean;
   generating: boolean;
+  generationProgress?: GenerationProgressSnapshot;
   falBlocked: boolean;
   falLimit: number;
   canShareInvite: boolean;
@@ -125,6 +128,7 @@ export function CreateDock({
   hasFaces,
   hasEnoughCredits,
   generating,
+  generationProgress,
   falBlocked,
   falLimit,
   canShareInvite,
@@ -174,7 +178,7 @@ export function CreateDock({
                   {mode === 'preset' ? 'Personalizar cenário e cena' : 'Detalhes da criação livre'}
                 </h2>
                 <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
-                  Tudo que você ajustar aqui vale na próxima foto gerada.
+                  Suas alterações são salvas automaticamente neste navegador para a próxima foto.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -516,8 +520,37 @@ export function CreateDock({
             e.preventDefault();
             onGenerate();
           }}
-          className="rounded-2xl border border-slate-300/90 bg-white/95 p-2.5 sm:p-3 shadow-2xl shadow-slate-900/15 backdrop-blur-xl dark:border-white/14 dark:bg-[#13121A]/95 dark:shadow-black/75"
+          className="rounded-2xl border border-slate-300/90 bg-white/95 p-2.5 sm:p-3 shadow-2xl shadow-slate-900/15 backdrop-blur-xl dark:border-white/14 dark:bg-[#13121A]/95 dark:shadow-black/75 space-y-2"
         >
+          {generating && generationProgress && (
+            <div
+              data-testid="create-dock-progress"
+              className="rounded-xl border border-violet-500/30 bg-violet-50/75 px-3 py-2 dark:border-[#8B5CF6]/35 dark:bg-[#7C3AED]/12 space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-violet-950 dark:text-white truncate">
+                  <ButtonSpinner size="xs" className="text-violet-700 dark:text-[#C4B5FD]" />
+                  <span className="truncate">{generationProgress.label}</span>
+                </span>
+                <span className="font-mono-num text-[10px] font-semibold text-violet-800 dark:text-[#DDD6FE] shrink-0">
+                  Etapa {generationProgress.stepNumber}/{generationProgress.totalSteps} · {generationProgress.percent}%
+                </span>
+              </div>
+              <div
+                className="h-1.5 w-full overflow-hidden rounded-full bg-violet-200/80 dark:bg-white/10"
+                role="progressbar"
+                aria-valuenow={generationProgress.percent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Progresso da geração"
+              >
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] transition-all duration-500 ease-out"
+                  style={{ width: `${generationProgress.percent}%` }}
+                />
+              </div>
+            </div>
+          )}
           {/* Linha 1: Cenário ativo (Modo 1) OU Prompt livre/vídeo */}
           {isPreset ? (
             <div className="flex items-center justify-between gap-2.5 rounded-xl bg-slate-100/80 px-2.5 py-2 dark:bg-white/[0.04]">
@@ -573,16 +606,22 @@ export function CreateDock({
                 className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm text-slate-950 placeholder:text-slate-400 focus-visible:outline-none dark:text-white dark:placeholder:text-[#71717A]"
               />
               {isFree && (
-                <button
-                  type="button"
-                  disabled={enhancing}
-                  onClick={onEnhanceDescription}
-                  title={`Melhorar descrição (${CREDIT_COSTS.enhance_prompt} crédito)`}
-                  className="hidden sm:inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-violet-600 hover:text-slate-950 dark:border-white/12 dark:bg-white/[0.04] dark:text-[#D4D4D8] dark:hover:border-[#8B5CF6] dark:hover:text-white"
-                >
-                  <Wand2 className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
-                  <span>Melhorar</span>
-                </button>
+                <Tooltip content={`Melhorar descrição com IA (${CREDIT_COSTS.enhance_prompt} crédito)`}>
+                  <button
+                    type="button"
+                    disabled={enhancing}
+                    onClick={onEnhanceDescription}
+                    aria-label={`Melhorar descrição (${CREDIT_COSTS.enhance_prompt} crédito)`}
+                    className="hidden sm:inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-violet-600 hover:text-slate-950 disabled:opacity-50 dark:border-white/12 dark:bg-white/[0.04] dark:text-[#D4D4D8] dark:hover:border-[#8B5CF6] dark:hover:text-white"
+                  >
+                    {enhancing ? (
+                      <ButtonSpinner size="xs" className="text-violet-700 dark:text-[#A855F7]" />
+                    ) : (
+                      <Wand2 className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                    )}
+                    <span>{enhancing ? 'Melhorando...' : 'Melhorar'}</span>
+                  </button>
+                </Tooltip>
               )}
             </div>
           )}

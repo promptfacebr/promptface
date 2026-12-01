@@ -32,6 +32,7 @@ import { ImageCompareSlider } from '../components/BeforeAfterSlider';
 import { ButtonSpinner } from '../components/ButtonSpinner';
 import { ExpandableTextField } from '../components/ExpandableTextField';
 import { StudioMaskOverlay } from '../components/StudioMaskOverlay';
+import { Tooltip } from '../components/Tooltip';
 import {
   DEFAULT_STUDIO_ADJUSTMENTS,
   StudioAdjustmentsPanel,
@@ -671,14 +672,18 @@ export function StudioPage() {
               Estúdio de Edição Profissional
             </p>
             {isPremium ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-100 text-violet-900 border border-violet-300 dark:bg-[#7C3AED]/20 dark:text-[#DDD6FE] dark:border-[#8B5CF6]/40 text-[10px] font-bold uppercase tracking-wider">
-                <Crown className="w-3 h-3" aria-hidden="true" />
-                <span>Studio PREMIUM</span>
-              </span>
+              <Tooltip content="Recursos avançados de pincel, variações e 2K liberados no seu plano" side="bottom" align="start">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-100 text-violet-900 border border-violet-300 dark:bg-[#7C3AED]/20 dark:text-[#DDD6FE] dark:border-[#8B5CF6]/40 text-[10px] font-bold uppercase tracking-wider">
+                  <Crown className="w-3 h-3" aria-hidden="true" />
+                  <span>Studio PREMIUM</span>
+                </span>
+              </Tooltip>
             ) : (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-200 text-slate-800 dark:bg-white/10 dark:text-[#DDD6FE] text-[10px] font-bold uppercase tracking-wider">
-                BETA
-              </span>
+              <Tooltip content="Modo de demonstração com ajustes locais liberados gratuitamente" side="bottom" align="start">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-200 text-slate-800 dark:bg-white/10 dark:text-[#DDD6FE] text-[10px] font-bold uppercase tracking-wider">
+                  BETA
+                </span>
+              </Tooltip>
             )}
           </div>
 
@@ -736,7 +741,7 @@ export function StudioPage() {
 
           <Link
             to="/criar"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:border-violet-600 hover:text-slate-950 dark:border-white/15 dark:bg-[#14141C] dark:text-white dark:hover:border-[#8B5CF6]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:border-violet-600 hover:text-slate-950 dark:border-white/15 dark:bg-[#14141C] dark:text-white dark:hover:border-[#8B5CF6] dark:hover:text-white"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Nova foto</span>
@@ -758,72 +763,88 @@ export function StudioPage() {
               className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 shadow-sm dark:border-white/10 dark:bg-[#14141C] dark:shadow-none"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  data-testid="studio-brush-toggle"
-                  aria-pressed={maskActive}
-                  disabled={editing}
-                  onClick={handleToggleBrush}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold disabled:opacity-45 ${
-                    maskActive
-                      ? 'border-[#A855F7] bg-[#7C3AED] text-white shadow-sm shadow-[#7C3AED]/30'
-                      : 'border-slate-300 bg-slate-50 text-slate-800 hover:border-violet-600 hover:text-slate-950 dark:border-white/15 dark:bg-[#0D0D14] dark:text-white/90 dark:hover:border-[#8B5CF6]'
-                  }`}
-                >
-                  <Brush className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{maskActive ? 'Concluir pincel' : 'Pincel'}</span>
-                  {maskStrokeCount > 0 && (
-                    <span
-                      className={`px-1.5 py-0.2 rounded-md text-[10px] font-mono-num ${
-                        maskActive
-                          ? 'bg-white/20 text-white'
-                          : 'bg-violet-100 text-violet-900 dark:bg-[#7C3AED]/30 dark:text-[#DDD6FE]'
-                      }`}
-                    >
-                      {maskStrokeCount}
-                    </span>
-                  )}
-                  {!isPremium && (
-                    <span className="px-1.5 py-0.2 rounded-md bg-violet-100 text-violet-900 dark:bg-[#7C3AED]/25 dark:text-[#DDD6FE] text-[9px] font-bold uppercase">
-                      PRO
-                    </span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="studio-compare-toggle"
-                  aria-pressed={compareMode}
-                  disabled={!canCompare || editing}
-                  title={
-                    canCompare
-                      ? 'Alternar comparação Antes e Depois'
-                      : 'Aplique uma edição de IA ou ajuste Cor & Luz para comparar'
+                <Tooltip
+                  content={
+                    isPremium
+                      ? 'Pinte exatamente a área da foto que deseja alterar com IA'
+                      : 'Pincel localizado disponível no plano PREMIUM'
                   }
-                  onClick={() => {
-                    if (!canCompare) return;
-                    setMaskActive(false);
-                    setCompareMode((prev) => !prev);
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed ${
-                    compareMode
-                      ? 'border-[#A855F7] bg-[#7C3AED] text-white shadow-sm shadow-[#7C3AED]/30'
-                      : 'border-slate-300 bg-slate-50 text-slate-800 hover:border-violet-600 hover:text-slate-950 dark:border-white/15 dark:bg-[#0D0D14] dark:text-white/90 dark:hover:border-[#8B5CF6]'
-                  }`}
+                  side="top"
+                  align="start"
                 >
-                  <MoveHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{compareMode ? 'Comparando Antes × Depois' : 'Comparar'}</span>
-                </button>
-
-                {(adjustmentsDirty || maskStrokeCount > 0) && (
                   <button
                     type="button"
-                    onClick={handleResetLocalState}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium text-slate-700 hover:border-slate-400 hover:text-slate-950 dark:border-white/10 dark:bg-[#0D0D14] dark:text-[#A1A1AA] dark:hover:text-white"
+                    data-testid="studio-brush-toggle"
+                    aria-pressed={maskActive}
+                    disabled={editing}
+                    onClick={handleToggleBrush}
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold disabled:opacity-45 ${
+                      maskActive
+                        ? 'border-[#A855F7] bg-[#7C3AED] text-white shadow-sm shadow-[#7C3AED]/30'
+                        : 'border-slate-300 bg-slate-50 text-slate-800 hover:border-violet-600 hover:text-slate-950 dark:border-white/15 dark:bg-[#0D0D14] dark:text-white/90 dark:hover:border-[#8B5CF6] dark:hover:text-white'
+                    }`}
                   >
-                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span className="hidden sm:inline">Limpar ajustes</span>
+                    <Brush className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{maskActive ? 'Concluir pincel' : 'Pincel'}</span>
+                    {maskStrokeCount > 0 && (
+                      <span
+                        className={`px-1.5 py-0.2 rounded-md text-[10px] font-mono-num ${
+                          maskActive
+                            ? 'bg-white/20 text-white'
+                            : 'bg-violet-100 text-violet-900 dark:bg-[#7C3AED]/30 dark:text-[#DDD6FE]'
+                        }`}
+                      >
+                        {maskStrokeCount}
+                      </span>
+                    )}
+                    {!isPremium && (
+                      <span className="px-1.5 py-0.2 rounded-md bg-violet-100 text-violet-900 dark:bg-[#7C3AED]/25 dark:text-[#DDD6FE] text-[9px] font-bold uppercase">
+                        PRO
+                      </span>
+                    )}
                   </button>
+                </Tooltip>
+
+                <Tooltip
+                  content={
+                    canCompare
+                      ? 'Alternar comparação Antes × Depois com controle deslizante'
+                      : 'Aplique uma edição de IA ou ajuste Cor & Luz para comparar'
+                  }
+                  side="top"
+                >
+                  <button
+                    type="button"
+                    data-testid="studio-compare-toggle"
+                    aria-pressed={compareMode}
+                    disabled={!canCompare || editing}
+                    onClick={() => {
+                      if (!canCompare) return;
+                      setMaskActive(false);
+                      setCompareMode((prev) => !prev);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed ${
+                      compareMode
+                        ? 'border-[#A855F7] bg-[#7C3AED] text-white shadow-sm shadow-[#7C3AED]/30'
+                        : 'border-slate-300 bg-slate-50 text-slate-800 hover:border-violet-600 hover:text-slate-950 dark:border-white/15 dark:bg-[#0D0D14] dark:text-white/90 dark:hover:border-[#8B5CF6] dark:hover:text-white'
+                    }`}
+                  >
+                    <MoveHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{compareMode ? 'Comparando Antes × Depois' : 'Comparar'}</span>
+                  </button>
+                </Tooltip>
+
+                {(adjustmentsDirty || maskStrokeCount > 0) && (
+                  <Tooltip content="Remover ajustes locais e traços do pincel" side="top">
+                    <button
+                      type="button"
+                      onClick={handleResetLocalState}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium text-slate-700 hover:border-slate-400 hover:text-slate-950 dark:border-white/10 dark:bg-[#0D0D14] dark:text-[#A1A1AA] dark:hover:text-white"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span className="hidden sm:inline">Limpar ajustes</span>
+                    </button>
+                  </Tooltip>
                 )}
               </div>
 
@@ -839,21 +860,35 @@ export function StudioPage() {
                   <span>Fotos ({generations.length})</span>
                 </button>
 
-                <button
-                  type="button"
-                  disabled={exportingAdjusted || editing}
-                  onClick={handleDownloadSelected}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-xs font-semibold text-white shadow-sm shadow-[#7C3AED]/25 hover:brightness-110 disabled:opacity-50 transition-all"
+                <Tooltip
+                  content={
+                    adjustmentsDirty
+                      ? 'Exportar PNG com suas alterações locais aplicadas (0 créditos)'
+                      : 'Baixar a fotografia ativa em alta resolução'
+                  }
+                  side="top"
+                  align="end"
                 >
-                  {exportingAdjusted ? (
-                    <ButtonSpinner size="sm" />
-                  ) : (
-                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                  )}
-                  <span>
-                    {adjustmentsDirty ? 'Baixar com ajustes' : 'Baixar foto'}
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    disabled={exportingAdjusted || editing}
+                    onClick={handleDownloadSelected}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-xs font-semibold text-white shadow-sm shadow-[#7C3AED]/25 hover:brightness-110 disabled:opacity-50 transition-all"
+                  >
+                    {exportingAdjusted ? (
+                      <ButtonSpinner size="sm" />
+                    ) : (
+                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {exportingAdjusted
+                        ? 'Exportando...'
+                        : adjustmentsDirty
+                          ? 'Baixar com ajustes'
+                          : 'Baixar foto'}
+                    </span>
+                  </button>
+                </Tooltip>
               </div>
             </div>
           )}
@@ -1087,36 +1122,45 @@ export function StudioPage() {
               {studioTabs.map((tab) => {
                 const Icon = tab.icon;
                 const active = activeTab === tab.id;
+                const tabHint =
+                  tab.id === 'edit'
+                    ? 'Edite roupa, fundo ou iluminação por instrução de texto'
+                    : tab.id === 'variations'
+                      ? 'Gere variações mantendo o rosto preservado (PREMIUM)'
+                      : tab.id === 'format'
+                        ? 'Expanda o enquadramento ou exporte em 2K (PREMIUM)'
+                        : 'Ajuste exposição, contraste, temperatura e nitidez grátis';
                 return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => {
-                      setActiveTab(tab.id);
-                      setBetaNotice(null);
-                      if (tab.id !== 'edit') {
-                        setMaskActive(false);
-                      }
-                    }}
-                    className={`flex flex-col items-center justify-center gap-1 px-2 py-2 rounded-lg text-[11px] font-semibold ${
-                      active
-                        ? 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-[#7C3AED]/25'
-                        : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1">
-                      <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      {tab.premium && (
-                        <Crown
-                          className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400 shrink-0"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </span>
-                    <span className="truncate max-w-full">{tab.label}</span>
-                  </button>
+                  <Tooltip key={tab.id} content={tabHint} side="top" className="w-full">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => {
+                        setActiveTab(tab.id);
+                        setBetaNotice(null);
+                        if (tab.id !== 'edit') {
+                          setMaskActive(false);
+                        }
+                      }}
+                      className={`w-full flex flex-col items-center justify-center gap-1 px-2 py-2 rounded-lg text-[11px] font-semibold ${
+                        active
+                          ? 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-[#7C3AED]/25'
+                          : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1">
+                        <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        {tab.premium && (
+                          <Crown
+                            className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400 shrink-0"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </span>
+                      <span className="truncate max-w-full">{tab.label}</span>
+                    </button>
+                  </Tooltip>
                 );
               })}
             </div>
@@ -1343,8 +1387,16 @@ export function StudioPage() {
                     onClick={handleRequestVariation}
                     className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-45 shadow-lg shadow-[#7C3AED]/25"
                   >
-                    <Layers className="w-4 h-4" aria-hidden="true" />
-                    <span>Gerar variação ({CREDIT_COSTS.variation} créditos)</span>
+                    {editing ? (
+                      <ButtonSpinner size="sm" />
+                    ) : (
+                      <Layers className="w-4 h-4" aria-hidden="true" />
+                    )}
+                    <span>
+                      {editing
+                        ? 'Gerando variação...'
+                        : `Gerar variação (${CREDIT_COSTS.variation} créditos)`}
+                    </span>
                   </button>
                 ) : (
                   renderPremiumGate(
@@ -1418,9 +1470,15 @@ export function StudioPage() {
                       onClick={handleRequestOutpaint}
                       className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-violet-700 bg-white text-xs font-semibold uppercase tracking-wider text-violet-950 hover:bg-violet-50 disabled:opacity-45 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/15 dark:text-white dark:hover:bg-[#7C3AED]/25"
                     >
-                      <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      {editing ? (
+                        <ButtonSpinner size="sm" />
+                      ) : (
+                        <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
                       <span>
-                        Expandir para {outpaintRatio} ({CREDIT_COSTS.studio_edit} créditos)
+                        {editing
+                          ? `Expandindo para ${outpaintRatio}...`
+                          : `Expandir para ${outpaintRatio} (${CREDIT_COSTS.studio_edit} créditos)`}
                       </span>
                     </button>
                   )}
@@ -1450,8 +1508,16 @@ export function StudioPage() {
                       onClick={handleRequestUpscale2k}
                       className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-45 shadow-lg shadow-[#7C3AED]/25"
                     >
-                      <Maximize2 className="w-4 h-4" aria-hidden="true" />
-                      <span>Aplicar Super Nitidez 2K ({CREDIT_COSTS.studio_edit} créditos)</span>
+                      {editing ? (
+                        <ButtonSpinner size="sm" />
+                      ) : (
+                        <Maximize2 className="w-4 h-4" aria-hidden="true" />
+                      )}
+                      <span>
+                        {editing
+                          ? 'Aplicando Super Nitidez 2K...'
+                          : `Aplicar Super Nitidez 2K (${CREDIT_COSTS.studio_edit} créditos)`}
+                      </span>
                     </button>
                   ) : (
                     renderPremiumGate(
