@@ -82,6 +82,11 @@ const PrivacyPage = lazy(() =>
 const LgpdPage = lazy(() =>
   import('./pages/LegalPages').then((m) => ({ default: m.LgpdPage }))
 );
+// TEMPORÁRIO — página de diagnóstico do reflexo/desfoque. Remover junto
+// com a rota após o diagnóstico.
+const TesteReflexoPage = lazy(() =>
+  import('./pages/TesteReflexo').then((m) => ({ default: m.TesteReflexoPage }))
+);
 
 function RouteLoadingFallback() {
   return (
@@ -147,6 +152,7 @@ function AppShell() {
   const isPrelaunchPublicRoute =
     location.pathname === '/' ||
     location.pathname === '/lista-de-espera' ||
+    location.pathname === '/teste-reflexo' ||
     location.pathname === ADMIN_ACCESS_PATH ||
     location.pathname.startsWith('/minha-fila/') ||
     location.pathname.startsWith('/convite/');
@@ -182,6 +188,8 @@ function AppShell() {
       <Route path="/termos" element={<TermsPage />} />
       <Route path="/privacidade" element={<PrivacyPage />} />
       <Route path="/lgpd" element={<LgpdPage />} />
+      {/* TEMPORÁRIO — diagnóstico do reflexo/desfoque. Remover após. */}
+      <Route path="/teste-reflexo" element={<TesteReflexoPage />} />
 
       <Route
         path="/criar"
