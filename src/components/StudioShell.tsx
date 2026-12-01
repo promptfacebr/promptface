@@ -606,10 +606,7 @@ function DesktopFloatingSidebar({
                 />
               </div>
 
-              <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
-                <span className="truncate text-[#A1A1AA]">
-                  Foto padrão: {CREDIT_COSTS.generate} cr
-                </span>
+              <div className="mt-2 flex items-center justify-end gap-2 text-[11px]">
                 <span className="shrink-0 font-semibold text-[#C4B5FD]">Planos →</span>
               </div>
             </Link>
@@ -1113,10 +1110,7 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
             />
           </div>
 
-          <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
-            <span className="truncate text-slate-600 dark:text-[#A1A1AA]">
-              Foto padrão: {CREDIT_COSTS.generate} cr
-            </span>
+          <div className="mt-2 flex items-center justify-end gap-2 text-[11px]">
             <span className="shrink-0 font-semibold text-violet-700 dark:text-[#C4B5FD]">
               Planos →
             </span>
