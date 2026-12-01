@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   Camera,
+  ChevronsRight,
   Clapperboard,
   Coins,
   Crown,
@@ -23,7 +24,13 @@ import { getThemeToggleLabel } from '../shared/theme';
 import { getPlanDisplayInfo } from '../shared/mySpaceAnalytics';
 import { useCatalog } from '../shared/useCatalog';
 import { CREDIT_COSTS } from '../shared/rules';
-import { computeCreditBarPercent, formatCreditsPtBr } from '../shared/studioShell';
+import {
+  computeCreditBarPercent,
+  formatCompactCredits,
+  formatCreditsPtBr,
+  getDesktopNavIconClasses,
+  getDesktopNavItemClasses,
+} from '../shared/studioShell';
 import { BrandLogo } from './BrandLogo';
 import { CreditIndicator } from './CreditIndicator';
 import { WelcomeTour } from './WelcomeTour';
@@ -87,7 +94,418 @@ const SPACE_NAV_ITEMS = [
   },
 ] as const;
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+interface CollapsedTooltipState {
+  label: string;
+  top: number;
+  left: number;
+}
+
+function DesktopFloatingSidebar({
+  expanded,
+  onToggleExpanded,
+}: {
+  expanded: boolean;
+  onToggleExpanded: () => void;
+}) {
+  const { user, logout } = useAuth();
+  const { theme, isDark, toggleTheme } = useTheme();
+  const { scenarios } = useCatalog();
+  const navigate = useNavigate();
+  const [tooltip, setTooltip] = useState<CollapsedTooltipState | null>(null);
+  const [hasToggled, setHasToggled] = useState(false);
+
+  const planInfo = getPlanDisplayInfo(user?.planId);
+  const credits = user?.credits ?? 0;
+  const formattedCredits = formatCreditsPtBr(credits);
+  const compactCredits = formatCompactCredits(credits);
+  const creditBarPercent = computeCreditBarPercent(credits, planInfo.monthlyQuotaCredits);
+  const initial = (user?.name || user?.email || '?').trim().charAt(0).toUpperCase();
+  const activeScenarioCount = scenarios.filter((s) => s.active !== false).length;
+
+  useEffect(() => {
+    if (expanded) {
+      setTooltip(null);
+    }
+  }, [expanded]);
+
+  const showTooltip = (el: HTMLElement, label: string) => {
+    if (expanded) return;
+    const rect = el.getBoundingClientRect();
+    setTooltip({
+      label,
+      top: rect.top + rect.height / 2,
+      left: rect.right + 12,
+    });
+  };
+
+  const hideTooltip = () => setTooltip(null);
+
+  const handleLogout = async () => {
+    hideTooltip();
+    await logout();
+    navigate('/');
+  };
+
+  return (
+    <>
+      <div
+        data-testid="desktop-studio-sidebar"
+        data-expanded={expanded ? 'true' : 'false'}
+        className={`dark flex h-full flex-col rounded-[30px] border border-white/[0.08] bg-[#0A0A0F] text-white shadow-[0_24px_56px_-14px_rgba(0,0,0,0.72)] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+          expanded ? 'w-[252px]' : 'w-[74px]'
+        }`}
+      >
+        {/* Marca PromptFace no topo */}
+        <div
+          className={`flex h-16 shrink-0 items-center border-b border-white/[0.08] ${
+            expanded ? 'px-4' : 'justify-center px-2'
+          }`}
+        >
+          <Link
+            to="/"
+            aria-label="PromptFace — Página inicial"
+            onMouseEnter={(e) => showTooltip(e.currentTarget, 'PromptFace')}
+            onMouseLeave={hideTooltip}
+            onFocus={(e) => showTooltip(e.currentTarget, 'PromptFace')}
+            onBlur={hideTooltip}
+            className="inline-flex min-w-0 items-center justify-center rounded-xl p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+          >
+            <BrandLogo size="md" showWordmark={expanded} animateEntrance={!hasToggled} />
+          </Link>
+        </div>
+
+        {/* Navegação */}
+        <nav
+          aria-label="Navegação do estúdio"
+          onScroll={hideTooltip}
+          className={`flex-1 overflow-y-auto overflow-x-hidden py-3 space-y-1.5 ${
+            expanded ? 'px-3' : 'px-2'
+          }`}
+        >
+          {PRIMARY_NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              aria-label={item.label}
+              {...(item.tour ? { 'data-welcome-tour': item.tour } : {})}
+              onMouseEnter={(e) => showTooltip(e.currentTarget, item.label)}
+              onMouseLeave={hideTooltip}
+              onFocus={(e) => showTooltip(e.currentTarget, item.label)}
+              onBlur={hideTooltip}
+              className={({ isActive }) => getDesktopNavItemClasses({ isActive, expanded })}
+            >
+              {({ isActive }) => (
+                <>
+                  <item.icon className={getDesktopNavIconClasses(isActive)} aria-hidden="true" />
+                  {expanded && (
+                    <>
+                      <span className="min-w-0 flex-1 truncate whitespace-nowrap">{item.label}</span>
+                      {item.badge === 'count' && (
+                        <span className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono-num text-[11px] font-medium text-[#A1A1AA]">
+                          {activeScenarioCount}
+                        </span>
+                      )}
+                      {item.badge === 'BETA' && (
+                        <span className="shrink-0 rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
+                          Beta
+                        </span>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            </NavLink>
+          ))}
+
+          {/* Vídeo — em breve */}
+          <span
+            aria-disabled="true"
+            tabIndex={0}
+            aria-label="Vídeo — em breve"
+            onMouseEnter={(e) => showTooltip(e.currentTarget, 'Vídeo · Em breve')}
+            onMouseLeave={hideTooltip}
+            onFocus={(e) => showTooltip(e.currentTarget, 'Vídeo · Em breve')}
+            onBlur={hideTooltip}
+            className={`group flex cursor-default items-center rounded-2xl border border-transparent text-[13px] font-medium text-[#71717A] transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] ${
+              expanded ? 'w-full justify-start gap-3 px-3 py-2.5' : 'mx-auto h-11 w-11 justify-center px-0'
+            }`}
+          >
+            <Clapperboard
+              className="h-[18px] w-[18px] shrink-0 text-[#A1A1AA]/70 transition-colors group-hover:text-[#7C3AED]"
+              aria-hidden="true"
+            />
+            {expanded && (
+              <>
+                <span className="min-w-0 flex-1 truncate whitespace-nowrap">Vídeo</span>
+                <span className="shrink-0 rounded-md border border-[#8B5CF6]/35 bg-[#8B5CF6]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#C4B5FD]">
+                  Em breve
+                </span>
+              </>
+            )}
+          </span>
+
+          {/* Divisor de seção */}
+          {expanded ? (
+            <p className="px-3 pt-3.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">
+              Meu espaço
+            </p>
+          ) : (
+            <div aria-hidden="true" className="mx-auto my-2 h-px w-7 bg-white/10" />
+          )}
+
+          {SPACE_NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              aria-label={item.label}
+              {...(item.tour ? { 'data-welcome-tour': item.tour } : {})}
+              onMouseEnter={(e) => showTooltip(e.currentTarget, item.label)}
+              onMouseLeave={hideTooltip}
+              onFocus={(e) => showTooltip(e.currentTarget, item.label)}
+              onBlur={hideTooltip}
+              className={({ isActive }) => getDesktopNavItemClasses({ isActive, expanded })}
+            >
+              {({ isActive }) => (
+                <>
+                  <item.icon className={getDesktopNavIconClasses(isActive)} aria-hidden="true" />
+                  {expanded && (
+                    <span className="min-w-0 flex-1 truncate whitespace-nowrap">{item.label}</span>
+                  )}
+                </>
+              )}
+            </NavLink>
+          ))}
+
+          {user?.role === 'admin' && (
+            <NavLink
+              to="/admin"
+              aria-label="Painel Admin"
+              onMouseEnter={(e) => showTooltip(e.currentTarget, 'Painel Admin')}
+              onMouseLeave={hideTooltip}
+              onFocus={(e) => showTooltip(e.currentTarget, 'Painel Admin')}
+              onBlur={hideTooltip}
+              className={({ isActive }) => getDesktopNavItemClasses({ isActive, expanded })}
+            >
+              {({ isActive }) => (
+                <>
+                  <Shield className={getDesktopNavIconClasses(isActive)} aria-hidden="true" />
+                  {expanded && (
+                    <span className="min-w-0 flex-1 truncate whitespace-nowrap">Painel Admin</span>
+                  )}
+                </>
+              )}
+            </NavLink>
+          )}
+        </nav>
+
+        {/* Cartão de créditos */}
+        <div className={`shrink-0 ${expanded ? 'px-3 pb-3' : 'px-2 pb-2.5'}`}>
+          {expanded ? (
+            <Link
+              to="/planos"
+              className="block rounded-2xl border border-white/10 bg-[#13121B] p-3.5 transition-[border-color] hover:border-[#7C3AED]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#A855F7]">
+                  {planInfo.label}
+                </p>
+                <span
+                  aria-hidden="true"
+                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/10 text-[#A855F7]"
+                >
+                  <Coins className="h-3 w-3" />
+                </span>
+              </div>
+
+              <p className="mt-1.5 flex items-baseline gap-1.5 leading-none">
+                <span className="font-display text-xl font-bold tabular-nums text-white">
+                  {formattedCredits}
+                </span>
+                <span className="text-xs font-medium text-[#A1A1AA]">créditos</span>
+              </p>
+
+              <div
+                aria-hidden="true"
+                className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10"
+              >
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] transition-all duration-300"
+                  style={{ width: `${creditBarPercent}%` }}
+                />
+              </div>
+
+              <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
+                <span className="truncate text-[#A1A1AA]">
+                  Foto padrão: {CREDIT_COSTS.generate} cr
+                </span>
+                <span className="shrink-0 font-semibold text-[#C4B5FD]">Planos →</span>
+              </div>
+            </Link>
+          ) : (
+            <Link
+              to="/planos"
+              aria-label={`${formattedCredits} créditos — Planos`}
+              onMouseEnter={(e) => showTooltip(e.currentTarget, `${formattedCredits} créditos · Planos`)}
+              onMouseLeave={hideTooltip}
+              onFocus={(e) => showTooltip(e.currentTarget, `${formattedCredits} créditos · Planos`)}
+              onBlur={hideTooltip}
+              className="group mx-auto flex w-12 flex-col items-center justify-center gap-0.5 rounded-2xl border border-white/10 bg-[#14141C] py-2 text-center transition-colors hover:border-[#7C3AED]/60 hover:bg-[#22212E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+            >
+              <Coins
+                className="h-3.5 w-3.5 text-[#A1A1AA] transition-colors group-hover:text-[#7C3AED]"
+                aria-hidden="true"
+              />
+              <span className="font-mono-num text-[10px] font-bold leading-none text-white">
+                {compactCredits}
+              </span>
+            </Link>
+          )}
+        </div>
+
+        {/* Usuário + controles + botão de expandir/recolher na base */}
+        <div
+          className={`shrink-0 border-t border-white/[0.08] ${
+            expanded ? 'px-3 py-3' : 'px-2 py-2.5'
+          }`}
+        >
+          {expanded ? (
+            <div className="flex items-center gap-2 px-0.5">
+              <span
+                aria-hidden="true"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#7C3AED] to-[#EC4899] text-xs font-bold text-white"
+              >
+                {initial}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs font-semibold text-white">
+                  {user?.name || 'Minha conta'}
+                </span>
+                <span className="block truncate text-[11px] text-[#A1A1AA]">
+                  {user?.email || planInfo.label}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                data-testid="theme-toggle-button"
+                aria-pressed={!isDark}
+                aria-label={getThemeToggleLabel(theme)}
+                title={getThemeToggleLabel(theme)}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 text-white transition-colors hover:border-[#7C3AED]/50 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+              >
+                {isDark ? (
+                  <Sun className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                ) : (
+                  <Moon className="h-3.5 w-3.5 text-[#A855F7]" aria-hidden="true" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                aria-label="Sair da conta"
+                title="Sair da conta"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/10 text-[#A1A1AA] transition-colors hover:border-[#7C3AED]/50 hover:bg-white/[0.06] hover:text-[#7C3AED] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-1.5">
+              <span
+                tabIndex={0}
+                aria-label={user?.name || 'Minha conta'}
+                onMouseEnter={(e) =>
+                  showTooltip(e.currentTarget, user?.name || user?.email || 'Minha conta')
+                }
+                onMouseLeave={hideTooltip}
+                onFocus={(e) =>
+                  showTooltip(e.currentTarget, user?.name || user?.email || 'Minha conta')
+                }
+                onBlur={hideTooltip}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#7C3AED] to-[#EC4899] text-xs font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+              >
+                {initial}
+              </span>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                data-testid="theme-toggle-button"
+                aria-pressed={!isDark}
+                aria-label={getThemeToggleLabel(theme)}
+                onMouseEnter={(e) => showTooltip(e.currentTarget, getThemeToggleLabel(theme))}
+                onMouseLeave={hideTooltip}
+                onFocus={(e) => showTooltip(e.currentTarget, getThemeToggleLabel(theme))}
+                onBlur={hideTooltip}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-[#14141C] text-white transition-colors hover:border-[#7C3AED]/50 hover:bg-[#22212E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+              >
+                {isDark ? (
+                  <Sun className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                ) : (
+                  <Moon className="h-3.5 w-3.5 text-[#A855F7]" aria-hidden="true" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                aria-label="Sair da conta"
+                onMouseEnter={(e) => showTooltip(e.currentTarget, 'Sair da conta')}
+                onMouseLeave={hideTooltip}
+                onFocus={(e) => showTooltip(e.currentTarget, 'Sair da conta')}
+                onBlur={hideTooltip}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-[#14141C] text-[#A1A1AA] transition-colors hover:border-[#7C3AED]/50 hover:bg-[#22212E] hover:text-[#7C3AED] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          <div className="mt-2.5 border-t border-white/[0.08] pt-2.5">
+            <button
+              type="button"
+              data-testid="sidebar-toggle-button"
+              aria-expanded={expanded}
+              aria-label={expanded ? 'Recolher menu lateral' : 'Expandir menu lateral'}
+              onClick={() => {
+                setHasToggled(true);
+                onToggleExpanded();
+              }}
+              onMouseEnter={(e) => showTooltip(e.currentTarget, 'Expandir')}
+              onMouseLeave={hideTooltip}
+              onFocus={(e) => showTooltip(e.currentTarget, 'Expandir')}
+              onBlur={hideTooltip}
+              className={`group flex h-9 items-center justify-center rounded-2xl border border-white/10 bg-[#14141C] text-[#A1A1AA] transition-colors duration-150 hover:border-[#7C3AED]/55 hover:bg-[#22212E] hover:text-[#7C3AED] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] ${
+                expanded ? 'w-full' : 'mx-auto w-11'
+              }`}
+            >
+              <ChevronsRight
+                className={`h-4 w-4 transition-transform duration-300 ${
+                  expanded ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Tooltip escuro em pílula quando a barra está recolhida */}
+      {!expanded && tooltip && (
+        <div
+          role="tooltip"
+          data-testid="sidebar-collapsed-tooltip"
+          style={{ top: `${tooltip.top}px`, left: `${tooltip.left}px` }}
+          className="pointer-events-none fixed z-50 -translate-y-1/2 rounded-full border border-white/15 bg-[#12121A] px-3.5 py-1.5 text-xs font-medium text-white shadow-[0_12px_30px_-6px_rgba(0,0,0,0.85)] whitespace-nowrap"
+        >
+          {tooltip.label}
+        </div>
+      )}
+    </>
+  );
+}
+
+function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
   const { theme, isDark, toggleTheme } = useTheme();
   const { scenarios } = useCatalog();
@@ -116,14 +534,14 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
       {/* Cabeçalho da marca */}
-      <div className="flex h-16 shrink-0 items-center border-b border-slate-200/80 px-4 pr-14 dark:border-white/10 lg:pr-4">
+      <div className="flex h-16 shrink-0 items-center border-b border-slate-200/80 px-4 pr-14 dark:border-white/10">
         <Link
           to="/"
           onClick={onNavigate}
           aria-label="PromptFace — Página inicial"
           className="inline-flex min-w-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6]"
         >
-          <BrandLogo size="md" animateEntrance />
+          <BrandLogo size="md" />
         </Link>
       </div>
 
@@ -138,7 +556,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             to={item.to}
             end={item.end}
             onClick={onNavigate}
-            {...(item.tour ? { 'data-welcome-tour': item.tour } : {})}
             className={navItemClass}
           >
             {({ isActive }) => (
@@ -146,8 +563,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 <item.icon
                   className={`h-4 w-4 shrink-0 transition-colors ${
                     isActive
-                      ? 'text-violet-700 dark:text-[#A855F7]'
-                      : 'text-slate-500 group-hover:text-slate-800 dark:text-[#71717A] dark:group-hover:text-white'
+                      ? 'text-violet-700 dark:text-[#7C3AED]'
+                      : 'text-slate-500 group-hover:text-slate-800 dark:text-[#71717A] dark:group-hover:text-[#7C3AED]'
                   }`}
                   aria-hidden="true"
                 />
@@ -167,7 +584,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           </NavLink>
         ))}
 
-        {/* Vídeo — em breve (apenas visual, alinhado dentro da coluna) */}
+        {/* Vídeo — em breve */}
         <span
           aria-disabled="true"
           title="Criação de vídeos com o seu rosto — em breve"
@@ -191,7 +608,6 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             to={item.to}
             end={item.end}
             onClick={onNavigate}
-            {...(item.tour ? { 'data-welcome-tour': item.tour } : {})}
             className={navItemClass}
           >
             {({ isActive }) => (
@@ -199,8 +615,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 <item.icon
                   className={`h-4 w-4 shrink-0 transition-colors ${
                     isActive
-                      ? 'text-violet-700 dark:text-[#A855F7]'
-                      : 'text-slate-500 group-hover:text-slate-800 dark:text-[#71717A] dark:group-hover:text-white'
+                      ? 'text-violet-700 dark:text-[#7C3AED]'
+                      : 'text-slate-500 group-hover:text-slate-800 dark:text-[#71717A] dark:group-hover:text-[#7C3AED]'
                   }`}
                   aria-hidden="true"
                 />
@@ -217,8 +633,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 <Shield
                   className={`h-4 w-4 shrink-0 transition-colors ${
                     isActive
-                      ? 'text-violet-700 dark:text-[#A855F7]'
-                      : 'text-slate-500 group-hover:text-slate-800 dark:text-[#71717A] dark:group-hover:text-white'
+                      ? 'text-violet-700 dark:text-[#7C3AED]'
+                      : 'text-slate-500 group-hover:text-slate-800 dark:text-[#71717A] dark:group-hover:text-[#7C3AED]'
                   }`}
                   aria-hidden="true"
                 />
@@ -229,7 +645,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         )}
       </nav>
 
-      {/* Cartão de créditos (saldo real + barra de progresso) */}
+      {/* Cartão de créditos */}
       <div className="shrink-0 px-3 pb-3">
         <Link
           to="/planos"
@@ -326,18 +742,22 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 /**
- * Shell do estúdio (área logada): sidebar fixa à esquerda no desktop e
- * gaveta com hambúrguer no celular. Substitui a Navbar de topo nas rotas
- * logadas (Início, Cenários, Criar, Studio, Planos, Galeria, Meu Espaço).
+ * Shell do estúdio (área logada): barra lateral flutuante em pílula no desktop
+ * (iniciando recolhida com tooltips e expansão suave pela base) e gaveta com
+ * hambúrguer no celular.
  */
 export function StudioShell({ children }: { children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
     <div className="flex min-h-screen items-start">
-      {/* Sidebar fixa no desktop */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-slate-200/80 bg-white/95 backdrop-blur-md dark:border-white/10 dark:bg-[#0B0B10]/95 lg:flex">
-        <SidebarContent />
+      {/* Sidebar flutuante em pílula no desktop */}
+      <aside className="sticky top-0 hidden h-screen shrink-0 py-3.5 pl-3.5 pr-1 z-30 lg:flex">
+        <DesktopFloatingSidebar
+          expanded={expanded}
+          onToggleExpanded={() => setExpanded((prev) => !prev)}
+        />
       </aside>
 
       {/* Conteúdo + barra superior enxuta no celular */}
@@ -392,7 +812,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
-            <SidebarContent onNavigate={() => setDrawerOpen(false)} />
+            <MobileDrawerContent onNavigate={() => setDrawerOpen(false)} />
           </div>
         </div>
       )}
