@@ -107,7 +107,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   const navItemClass = ({ isActive }: { isActive: boolean }) =>
-    `group flex items-center gap-2.5 rounded-xl border px-3 py-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6] ${
+    `group flex items-center gap-2.5 rounded-xl border px-3 py-2 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6] ${
       isActive
         ? 'border-violet-600/30 bg-violet-50 text-violet-950 shadow-xs dark:border-[#8B5CF6]/45 dark:bg-[#191628] dark:text-white'
         : 'border-transparent text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:bg-white/[0.04] dark:hover:text-white'
@@ -234,7 +234,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <Link
           to="/planos"
           onClick={onNavigate}
-          className="block rounded-2xl border border-violet-300/75 bg-violet-50/75 p-3.5 transition-colors hover:border-violet-500 dark:border-white/10 dark:bg-[#13121B] dark:hover:border-[#8B5CF6]/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+          className="block rounded-2xl border border-violet-300/75 bg-violet-50/75 p-3.5 transition-[border-color] hover:border-violet-500 dark:border-white/10 dark:bg-[#13121B] dark:hover:border-[#8B5CF6]/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
         >
           <div className="flex items-center justify-between gap-2">
             <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">

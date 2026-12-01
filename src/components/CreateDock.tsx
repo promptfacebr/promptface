@@ -1,0 +1,757 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  ArrowUp,
+  Check,
+  Clapperboard,
+  Copy,
+  Gift,
+  Image as ImageIcon,
+  LayoutGrid,
+  PenLine,
+  RotateCcw,
+  SlidersHorizontal,
+  User,
+  Wand2,
+  X,
+} from 'lucide-react';
+import type { CategoryItem, ScenarioItem } from '../shared/catalog';
+import { CUSTOMIZATION_OPTIONS } from '../shared/catalog';
+import { CREDIT_COSTS } from '../shared/rules';
+import { ButtonSpinner } from './ButtonSpinner';
+import { ExpandableTextField } from './ExpandableTextField';
+import { ImageWithFallback } from './ImageWithFallback';
+
+export type CreateDockKind = 'preset' | 'free' | 'video';
+
+interface CreateDockProps {
+  mode: 'preset' | 'free';
+  onModeChange: (nextMode: 'preset' | 'free') => void;
+  dockKind: CreateDockKind;
+  onDockKindChange: (kind: CreateDockKind) => void;
+  categories: CategoryItem[];
+  selectedCategoryFilter: string;
+  onCategoryChange: (categoryId: string) => void;
+  scenarios: ScenarioItem[];
+  filteredScenarios: ScenarioItem[];
+  selectedScenarioId: string;
+  selectedScenario: ScenarioItem | undefined;
+  onScenarioChange: (scenarioId: string) => void;
+  onOpenScenarioPicker: () => void;
+  freePrompt: string;
+  onFreePromptChange: (value: string) => void;
+  enhancedDraft: string | null;
+  onEnhancedDraftChange: (value: string | null) => void;
+  enhancing: boolean;
+  onEnhanceDescription: () => void;
+  outfit: string;
+  onOutfitChange: (value: string) => void;
+  environment: string;
+  onEnvironmentChange: (value: string) => void;
+  pose: string;
+  onPoseChange: (value: string) => void;
+  lighting: string;
+  onLightingChange: (value: string) => void;
+  style: string;
+  onStyleChange: (value: string) => void;
+  aspectRatio: string;
+  onAspectRatioChange: (value: string) => void;
+  customizedCount: number;
+  hasAnyCustomization: boolean;
+  onRestoreDefaults: () => void;
+  modelLabel: string;
+  costCredits: number;
+  hasFaces: boolean;
+  hasEnoughCredits: boolean;
+  generating: boolean;
+  falBlocked: boolean;
+  falLimit: number;
+  canShareInvite: boolean;
+  copiedInviteNotice: boolean;
+  onShareScenarioInvite: () => void;
+  onGenerate: () => void;
+  getMediaUrl: (path: string) => string;
+}
+
+const ASPECT_RATIO_UI: Record<string, { shortName: string; frameClass: string }> = {
+  '3:4': { shortName: 'Retrato', frameClass: 'w-3.5 h-4.5' },
+  '1:1': { shortName: 'Quadrado', frameClass: 'w-4 h-4' },
+  '16:9': { shortName: 'Paisagem', frameClass: 'w-5 h-3' },
+  '9:16': { shortName: 'Stories', frameClass: 'w-2.5 h-4.5' },
+};
+
+/**
+ * Barra fixa estilo estúdio de IA para configurar e disparar criações sem sair
+ * da biblioteca de resultados. Todos os ajustes detalhados abrem em um painel
+ * acoplado logo acima da barra.
+ */
+export function CreateDock({
+  mode,
+  onModeChange,
+  dockKind,
+  onDockKindChange,
+  categories,
+  selectedCategoryFilter,
+  onCategoryChange,
+  scenarios,
+  filteredScenarios,
+  selectedScenarioId,
+  selectedScenario,
+  onScenarioChange,
+  onOpenScenarioPicker,
+  freePrompt,
+  onFreePromptChange,
+  enhancedDraft,
+  onEnhancedDraftChange,
+  enhancing,
+  onEnhanceDescription,
+  outfit,
+  onOutfitChange,
+  environment,
+  onEnvironmentChange,
+  pose,
+  onPoseChange,
+  lighting,
+  onLightingChange,
+  style,
+  onStyleChange,
+  aspectRatio,
+  onAspectRatioChange,
+  customizedCount,
+  hasAnyCustomization,
+  onRestoreDefaults,
+  modelLabel,
+  costCredits,
+  hasFaces,
+  hasEnoughCredits,
+  generating,
+  falBlocked,
+  falLimit,
+  canShareInvite,
+  copiedInviteNotice,
+  onShareScenarioInvite,
+  onGenerate,
+  getMediaUrl,
+}: CreateDockProps) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSettingsOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [settingsOpen]);
+
+  const isVideo = dockKind === 'video';
+  const isPreset = dockKind === 'preset';
+  const isFree = dockKind === 'free';
+  const generateDisabled = !isVideo && (!hasFaces || !hasEnoughCredits || falBlocked || generating);
+
+  return (
+    <div className="sticky bottom-2 sm:bottom-4 z-30 mx-auto w-full max-w-6xl">
+      {/* Backdrop discreto quando o painel de ajustes está aberto */}
+      {settingsOpen && (
+        <button
+          type="button"
+          aria-label="Fechar ajustes da criação"
+          onClick={() => setSettingsOpen(false)}
+          className="fixed inset-0 z-20 bg-black/40 backdrop-blur-[1px]"
+        />
+      )}
+
+      <div className="relative z-30">
+        {/* Painel suspenso de configurações completas */}
+        {settingsOpen && (
+          <section
+            aria-label="Configurações detalhadas da foto"
+            className="mb-2.5 max-h-[68vh] overflow-y-auto rounded-2xl border border-slate-300 bg-white/98 p-4 sm:p-5 shadow-2xl shadow-slate-900/20 backdrop-blur-xl dark:border-white/15 dark:bg-[#13121A]/98 dark:shadow-black/80 space-y-5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 dark:border-white/10">
+              <div>
+                <h2 className="font-display text-sm sm:text-base font-semibold text-slate-950 dark:text-white">
+                  {mode === 'preset' ? 'Personalizar cenário e cena' : 'Detalhes da criação livre'}
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+                  Tudo que você ajustar aqui vale na próxima foto gerada.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {hasAnyCustomization && (
+                  <button
+                    type="button"
+                    onClick={onRestoreDefaults}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-violet-600 hover:text-slate-950 dark:border-white/15 dark:bg-[#1B1A24] dark:text-[#D4D4D8] dark:hover:text-white transition-colors"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Restaurar padrão</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(false)}
+                  aria-label="Fechar painel de ajustes"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:bg-white/5 dark:hover:text-white"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            {/* Mobile: alternância rápida de modo + qualidade + rosto */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:hidden">
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]">
+                  Qualidade PromptFace
+                </span>
+                <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-white/10 dark:bg-[#0B0B10]">
+                  <span className="font-semibold text-slate-950 dark:text-white truncate">
+                    {modelLabel}
+                  </span>
+                  <Link
+                    to="/perfil-visual"
+                    className="font-semibold text-violet-700 dark:text-[#A855F7] underline shrink-0"
+                  >
+                    Alterar
+                  </Link>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]">
+                  Formato
+                </span>
+                <select
+                  value={aspectRatio}
+                  onChange={(e) => onAspectRatioChange(e.target.value)}
+                  aria-label="Formato da foto"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-950 dark:border-white/15 dark:bg-[#0B0B10] dark:text-white"
+                >
+                  {CUSTOMIZATION_OPTIONS.aspectRatios.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {mode === 'preset' ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  <div className="sm:col-span-5 space-y-1.5">
+                    <label
+                      htmlFor="dock-select-category"
+                      className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]"
+                    >
+                      Categoria
+                    </label>
+                    <select
+                      id="dock-select-category"
+                      value={selectedCategoryFilter}
+                      onChange={(e) => onCategoryChange(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs sm:text-sm text-slate-950 focus:border-violet-700 focus:outline-none dark:border-white/15 dark:bg-[#0B0B10] dark:text-white dark:focus:border-[#8B5CF6]"
+                    >
+                      <option value="all">Todas as categorias ({scenarios.length})</option>
+                      {categories.map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {cat.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-7 space-y-1.5">
+                    <label
+                      htmlFor="dock-select-scenario"
+                      className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]"
+                    >
+                      Cenário ({filteredScenarios.length}{' '}
+                      {filteredScenarios.length === 1 ? 'opção' : 'opções'})
+                    </label>
+                    <select
+                      id="dock-select-scenario"
+                      value={selectedScenarioId}
+                      onChange={(e) => onScenarioChange(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs sm:text-sm text-slate-950 focus:border-violet-700 focus:outline-none dark:border-white/15 dark:bg-[#0B0B10] dark:text-white dark:focus:border-[#8B5CF6]"
+                    >
+                      {filteredScenarios.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {selectedCategoryFilter === 'all'
+                            ? `${s.categoryName} — ${s.title}`
+                            : s.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {selectedScenario && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-[#0B0B10]">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <ImageWithFallback
+                        src={getMediaUrl(selectedScenario.image)}
+                        alt={selectedScenario.title}
+                        className="h-12 w-10 shrink-0 rounded-lg object-cover object-top"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
+                          {selectedScenario.categoryName}
+                        </p>
+                        <p className="truncate text-xs font-semibold text-slate-950 dark:text-white">
+                          {selectedScenario.title}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {canShareInvite && (
+                        <button
+                          type="button"
+                          onClick={onShareScenarioInvite}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-violet-500/30 bg-violet-500/10 px-3 py-1.5 text-xs font-medium text-violet-800 hover:bg-violet-500/20 dark:text-[#C4B5FD]"
+                        >
+                          <Gift className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{copiedInviteNotice ? 'Convite copiado!' : 'Convidar neste cenário'}</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSettingsOpen(false);
+                          onOpenScenarioPicker();
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-violet-700 bg-white px-3 py-1.5 text-xs font-semibold text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:bg-transparent dark:text-white dark:hover:bg-[#7C3AED]/15"
+                      >
+                        <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Escolher vendo as fotos</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <ExpandableTextField
+                    id="dock-custom-outfit"
+                    label="Roupa e acessórios"
+                    value={outfit}
+                    onChange={onOutfitChange}
+                    defaultRows={2}
+                    expandedRows={5}
+                    placeholder="Ex.: Terno preto elegante com camisa branca"
+                  />
+                  <ExpandableTextField
+                    id="dock-custom-env"
+                    label="Ambiente e fundo"
+                    value={environment}
+                    onChange={onEnvironmentChange}
+                    defaultRows={2}
+                    expandedRows={5}
+                    placeholder="Ex.: Terraço panorâmico ao entardecer"
+                  />
+                  <ExpandableTextField
+                    id="dock-custom-pose"
+                    label="Pose e expressão"
+                    value={pose}
+                    onChange={onPoseChange}
+                    defaultRows={2}
+                    expandedRows={5}
+                    placeholder="Ex.: Olhando para a câmera com sorriso natural"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <ExpandableTextField
+                  id="dock-free-prompt"
+                  label="Sua descrição principal"
+                  hint="Inclua lugar, roupa, horário do dia e expressão."
+                  value={freePrompt}
+                  onChange={onFreePromptChange}
+                  defaultRows={3}
+                  expandedRows={7}
+                  placeholder="Quero estar em Dubai, encostado em uma Lamborghini preta, usando roupa social elegante, durante o pôr do sol..."
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    disabled={enhancing}
+                    onClick={onEnhanceDescription}
+                    className="inline-flex items-center gap-2 rounded-xl border border-violet-700 px-3.5 py-2 text-xs font-semibold text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 disabled:opacity-50"
+                  >
+                    {enhancing ? (
+                      <ButtonSpinner size="md" className="text-violet-700 dark:text-[#8B5CF6]" />
+                    ) : (
+                      <Wand2 className="h-3.5 w-3.5 text-violet-700 dark:text-[#8B5CF6]" aria-hidden="true" />
+                    )}
+                    <span>
+                      {enhancing
+                        ? 'Melhorando...'
+                        : `Melhorar minha descrição (${CREDIT_COSTS.enhance_prompt} crédito)`}
+                    </span>
+                  </button>
+                  <span className="text-[11px] text-slate-500 dark:text-[#A1A1AA]">
+                    Reescreve com detalhes fotográficos para você aprovar antes de gerar.
+                  </span>
+                </div>
+
+                {enhancedDraft !== null && (
+                  <div className="rounded-xl border border-violet-500/45 bg-slate-50 p-3 space-y-2 dark:bg-[#0B0B10]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-violet-700 dark:text-[#A855F7]">
+                        Sugestão otimizada
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onFreePromptChange(enhancedDraft);
+                          onEnhancedDraftChange(null);
+                        }}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-slate-950 hover:text-violet-700 dark:text-white dark:hover:text-[#A855F7]"
+                      >
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        Aplicar
+                      </button>
+                    </div>
+                    <ExpandableTextField
+                      id="dock-enhanced-draft"
+                      label="Texto sugerido"
+                      value={enhancedDraft}
+                      onChange={onEnhancedDraftChange}
+                      defaultRows={3}
+                      expandedRows={6}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Iluminação, Estilo e Formato visual */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 pt-1 border-t border-slate-200 dark:border-white/10">
+              <div className="lg:col-span-4 space-y-1.5">
+                <label
+                  htmlFor="dock-custom-lighting"
+                  className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]"
+                >
+                  Iluminação
+                </label>
+                <select
+                  id="dock-custom-lighting"
+                  value={lighting}
+                  onChange={(e) => onLightingChange(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-950 focus:border-violet-700 focus:outline-none dark:border-white/15 dark:bg-[#0B0B10] dark:text-white dark:focus:border-[#8B5CF6]"
+                >
+                  {CUSTOMIZATION_OPTIONS.lighting.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="lg:col-span-4 space-y-1.5">
+                <label
+                  htmlFor="dock-custom-style"
+                  className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]"
+                >
+                  Estilo fotográfico
+                </label>
+                <select
+                  id="dock-custom-style"
+                  value={style}
+                  onChange={(e) => onStyleChange(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-950 focus:border-violet-700 focus:outline-none dark:border-white/15 dark:bg-[#0B0B10] dark:text-white dark:focus:border-[#8B5CF6]"
+                >
+                  {CUSTOMIZATION_OPTIONS.styles.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="sm:col-span-2 lg:col-span-4 space-y-1.5">
+                <span className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]">
+                  Proporção
+                </span>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {CUSTOMIZATION_OPTIONS.aspectRatios.map((opt) => {
+                    const selected = aspectRatio === opt.id;
+                    const ui = ASPECT_RATIO_UI[opt.id] || {
+                      shortName: opt.label,
+                      frameClass: 'w-4 h-4',
+                    };
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => onAspectRatioChange(opt.id)}
+                        className={`flex flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-1.5 text-center transition-colors ${
+                          selected
+                            ? 'border-violet-600 bg-violet-50 text-violet-950 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/20 dark:text-white'
+                            : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-400 dark:border-white/10 dark:bg-[#0B0B10] dark:text-[#A1A1AA]'
+                        }`}
+                      >
+                        <span className="font-mono-num text-[11px] font-bold">{opt.id}</span>
+                        <span className="text-[10px] opacity-85 truncate max-w-full">
+                          {ui.shortName}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Barra principal fixa embaixo (estilo estúdio de criação em massa) */}
+        <form
+          data-tour="scenario"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onGenerate();
+          }}
+          className="rounded-2xl border border-slate-300/90 bg-white/95 p-2.5 sm:p-3 shadow-2xl shadow-slate-900/15 backdrop-blur-xl dark:border-white/14 dark:bg-[#13121A]/95 dark:shadow-black/75"
+        >
+          {/* Linha 1: Cenário ativo (Modo 1) OU Prompt livre/vídeo */}
+          {isPreset ? (
+            <div className="flex items-center justify-between gap-2.5 rounded-xl bg-slate-100/80 px-2.5 py-2 dark:bg-white/[0.04]">
+              <button
+                type="button"
+                onClick={onOpenScenarioPicker}
+                className="flex min-w-0 flex-1 items-center gap-2.5 text-left group focus-visible:outline-none"
+              >
+                {selectedScenario && (
+                  <ImageWithFallback
+                    src={getMediaUrl(selectedScenario.image)}
+                    alt={selectedScenario.title}
+                    className="h-9 w-8 shrink-0 rounded-lg object-cover object-top border border-slate-300 dark:border-white/15"
+                  />
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[10px] font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
+                    {selectedScenario?.categoryName || 'Cenário pronto'}
+                  </span>
+                  <span className="block truncate text-xs sm:text-sm font-semibold text-slate-950 group-hover:text-violet-700 dark:text-white dark:group-hover:text-[#C4B5FD]">
+                    {selectedScenario?.title || 'Escolher cenário'}
+                  </span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenScenarioPicker}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:border-violet-600 hover:text-violet-950 dark:border-white/12 dark:bg-[#1B1A24] dark:text-white dark:hover:border-[#8B5CF6]"
+              >
+                <LayoutGrid className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                <span className="hidden sm:inline">Trocar cenário ({scenarios.length})</span>
+                <span className="sm:hidden">Trocar</span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <label htmlFor="create-dock-prompt" className="sr-only">
+                Descreva a fotografia que deseja criar
+              </label>
+              <input
+                id="create-dock-prompt"
+                type="text"
+                value={freePrompt}
+                onChange={(e) => onFreePromptChange(e.target.value)}
+                placeholder={
+                  isVideo
+                    ? 'Descreva o vídeo com o seu rosto (chega na Fase 3, em breve)…'
+                    : 'Descreva a foto que você quer criar (lugar, roupa, iluminação e pose)…'
+                }
+                className="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm text-slate-950 placeholder:text-slate-400 focus-visible:outline-none dark:text-white dark:placeholder:text-[#71717A]"
+              />
+              {isFree && (
+                <button
+                  type="button"
+                  disabled={enhancing}
+                  onClick={onEnhanceDescription}
+                  title={`Melhorar descrição (${CREDIT_COSTS.enhance_prompt} crédito)`}
+                  className="hidden sm:inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-violet-600 hover:text-slate-950 dark:border-white/12 dark:bg-white/[0.04] dark:text-[#D4D4D8] dark:hover:border-[#8B5CF6] dark:hover:text-white"
+                >
+                  <Wand2 className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                  <span>Melhorar</span>
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Linha 2: Controles inline + Botão Criar */}
+          <div className="mt-2 flex items-center justify-between gap-1.5 sm:gap-2 border-t border-slate-200/80 pt-2 dark:border-white/10">
+            <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
+              {/* Seletor de Modo: Cenário | Livre | Vídeo */}
+              <div
+                role="group"
+                aria-label="Modo de criação"
+                className="inline-flex shrink-0 rounded-xl bg-slate-100 p-0.5 dark:bg-white/[0.06]"
+              >
+                <button
+                  type="button"
+                  aria-pressed={isPreset}
+                  onClick={() => {
+                    onDockKindChange('preset');
+                    onModeChange('preset');
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
+                    isPreset
+                      ? 'bg-white text-slate-950 shadow-xs dark:bg-[#7C3AED] dark:text-white'
+                      : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
+                  }`}
+                >
+                  <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Cenário</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={isFree}
+                  onClick={() => {
+                    onDockKindChange('free');
+                    onModeChange('free');
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
+                    isFree
+                      ? 'bg-white text-slate-950 shadow-xs dark:bg-[#7C3AED] dark:text-white'
+                      : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
+                  }`}
+                >
+                  <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Livre</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={isVideo}
+                  onClick={() => onDockKindChange('video')}
+                  title="Criação de vídeos com o seu rosto — em breve"
+                  className={`hidden sm:inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
+                    isVideo
+                      ? 'bg-white text-slate-950 shadow-xs dark:bg-[#7C3AED] dark:text-white'
+                      : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
+                  }`}
+                >
+                  <Clapperboard className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Vídeo</span>
+                  <span className="rounded bg-violet-600/15 px-1 py-px text-[9px] font-bold uppercase tracking-wider text-violet-700 dark:bg-white/15 dark:text-[#E9D5FF]">
+                    Em breve
+                  </span>
+                </button>
+              </div>
+
+              {/* Botão Ajustes / Personalização completa */}
+              <button
+                type="button"
+                onClick={() => setSettingsOpen((prev) => !prev)}
+                aria-expanded={settingsOpen}
+                className={`inline-flex shrink-0 items-center gap-1 sm:gap-1.5 rounded-xl border px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
+                  settingsOpen || customizedCount > 0
+                    ? 'border-violet-600/50 bg-violet-50 text-violet-900 dark:border-[#8B5CF6]/60 dark:bg-[#7C3AED]/20 dark:text-white'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-[#D4D4D8] dark:hover:border-white/25'
+                }`}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                <span>Ajustes</span>
+                {customizedCount > 0 && (
+                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-700 px-1 text-[10px] font-bold text-white dark:bg-[#A855F7]">
+                    {customizedCount}
+                  </span>
+                )}
+              </button>
+
+              {/* Controles rápidos extras visíveis em telas maiores */}
+              <Link
+                to="/perfil-visual"
+                title="Qualidade da IA configurada no Perfil Visual"
+                className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-violet-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-[#D4D4D8] dark:hover:border-[#8B5CF6]"
+              >
+                <span className="max-w-32 truncate">{modelLabel}</span>
+              </Link>
+
+              <select
+                value={aspectRatio}
+                onChange={(e) => onAspectRatioChange(e.target.value)}
+                aria-label="Formato da imagem"
+                title="Formato da imagem"
+                className="hidden md:block rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] dark:border-white/10 dark:bg-[#191824] dark:text-[#D4D4D8]"
+              >
+                {CUSTOMIZATION_OPTIONS.aspectRatios.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              {hasFaces ? (
+                <span
+                  title="Sua foto de referência está ativa — a IA preserva o seu rosto"
+                  className="hidden lg:inline-flex items-center gap-1 rounded-xl border border-violet-500/35 bg-violet-500/10 px-2.5 py-1 text-xs font-medium text-violet-800 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/15 dark:text-[#DDD6FE]"
+                >
+                  <User className="h-3 w-3" aria-hidden="true" />
+                  <span>Seu rosto</span>
+                  <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                </span>
+              ) : (
+                <Link
+                  to="/perfil-visual"
+                  className="hidden lg:inline-flex items-center gap-1 rounded-xl border border-amber-500/45 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
+                >
+                  <User className="h-3 w-3" aria-hidden="true" />
+                  <span>Enviar rosto</span>
+                </Link>
+              )}
+            </div>
+
+            {/* Direita: custo + CTA principal */}
+            <div className="flex shrink-0 items-center gap-2 ml-auto">
+              <span
+                title={isVideo ? 'Chega na Fase 3' : `${costCredits} créditos por foto`}
+                className="hidden sm:inline text-xs font-medium text-slate-500 dark:text-[#A1A1AA] font-mono-num whitespace-nowrap"
+              >
+                {isVideo ? (
+                  'Fase 3'
+                ) : (
+                  <>
+                    {costCredits} créditos<span className="hidden xl:inline"> por foto</span>
+                  </>
+                )}
+              </span>
+              <button
+                type="submit"
+                data-tour="generate"
+                disabled={generateDisabled}
+                className="inline-flex shrink-0 items-center justify-center gap-1 sm:gap-1.5 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] px-2.5 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs font-semibold text-white shadow-lg shadow-[#7C3AED]/25 transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] whitespace-nowrap"
+              >
+                {generating && <ButtonSpinner size="md" />}
+                <span>
+                  {generating ? (
+                    'Gerando...'
+                  ) : falBlocked ? (
+                    `Limite (${falLimit})`
+                  ) : isVideo ? (
+                    'Em breve'
+                  ) : (
+                    <>
+                      <span className="sm:hidden">Criar</span>
+                      <span className="hidden sm:inline">Criar foto</span>
+                    </>
+                  )}
+                </span>
+                {!generating && !isVideo && (
+                  <>
+                    <span className="sm:hidden font-mono-num opacity-90">· {costCredits}</span>
+                    <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

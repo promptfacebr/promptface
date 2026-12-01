@@ -142,7 +142,7 @@ export function BrandLogo({
           <span
             className={`relative inline-flex items-center overflow-hidden py-1 -my-1 pr-0.5 font-display ${cfg.text} font-bold tracking-tight leading-none whitespace-nowrap`}
           >
-            <span className="pf-logo-word-prompt text-slate-950 dark:text-white transition-colors duration-200">
+            <span className="pf-logo-word-prompt text-slate-950 dark:text-white">
               Prompt
             </span>
             <span className="pf-logo-word-face bg-gradient-to-b from-[#D946EF] via-[#8B5CF6] to-[#5B21B6] dark:from-[#E879F9] dark:via-[#A855F7] dark:to-[#7C3AED] bg-clip-text text-transparent">

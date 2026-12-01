@@ -1,32 +1,27 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
-  ArrowLeft,
   ArrowUpRight,
+  Camera,
   Check,
-  CheckCircle2,
-  Copy,
   Download,
+  FolderHeart,
   Gift,
   Heart,
   HelpCircle,
+  Image as ImageIcon,
   Layers,
   LayoutGrid,
   PenLine,
   RefreshCw,
-  RotateCcw,
   Search,
   Share2,
-  ShieldCheck,
   SlidersHorizontal,
   UserCheck,
-  Wand2,
   X,
 } from 'lucide-react';
-import {
-  CUSTOMIZATION_OPTIONS,
-} from '../shared/catalog';
+import { CUSTOMIZATION_OPTIONS } from '../shared/catalog';
 import { useCatalog } from '../shared/useCatalog';
 import { CREDIT_COSTS } from '../shared/rules';
 import {
@@ -36,34 +31,33 @@ import {
   type PreferredAiModelId,
 } from '../shared/aiModels';
 import { useAuth } from '../context/AuthContext';
-import { getVisualProfile, listFaces, toggleFavorite } from '../lib/db';
-import { getMyInviteCode } from '../lib/db';
+import {
+  getMyInviteCode,
+  getVisualProfile,
+  listFaces,
+  listGenerations,
+  toggleFavorite,
+  type GenerationItem,
+} from '../lib/db';
 import { buildScenarioInviteLink, saveInviteCode } from '../shared/invites';
 import { useToast } from '../context/ToastContext';
-import { resolveProfileAvatarDisplay } from '../shared/defaultAvatars';
 import { ButtonSpinner } from '../components/ButtonSpinner';
 import { CREATE_TOUR_SEEN_KEY, CreateTour } from '../components/CreateTour';
 import { isDesktopTourViewport } from '../shared/spotlightTour';
 import { PriorityWaitlistCard } from '../components/PriorityWaitlistCard';
-import { ExpandableTextField } from '../components/ExpandableTextField';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { ProfileAvatar } from '../components/ProfileAvatar';
-import { formatCreditsPtBr } from '../shared/studioShell';
+import { CreateDock, type CreateDockKind } from '../components/CreateDock';
+import {
+  countCustomizedSceneFields,
+  filterCreateLibraryItems,
+  formatShortCreationDate,
+  type CreateLibraryFilter,
+} from '../shared/createLibrary';
 
 interface FaceSummary {
   id: string;
   url: string;
-}
-
-interface GeneratedResult {
-  id: string;
-  scenarioTitle: string;
-  categoryName: string;
-  aspectRatio: string;
-  url: string;
-  favorite: boolean;
-  synthIdMarked: boolean;
-  createdAt: string;
 }
 
 const LOADING_MESSAGES = [
@@ -72,13 +66,6 @@ const LOADING_MESSAGES = [
   'Ajustando a luz...',
   'Preservando texturas naturais...',
 ];
-
-const ASPECT_RATIO_UI: Record<string, { shortName: string; frameClass: string }> = {
-  '3:4': { shortName: 'Retrato', frameClass: 'w-4 h-5' },
-  '1:1': { shortName: 'Quadrado', frameClass: 'w-[18px] h-[18px]' },
-  '16:9': { shortName: 'Paisagem', frameClass: 'w-6 h-3.5' },
-  '9:16': { shortName: 'Stories', frameClass: 'w-3 h-5' },
-};
 
 export function CreatePage() {
   const { user, config, updateCredits, refreshConfig, getMediaUrl } = useAuth();
@@ -101,6 +88,7 @@ export function CreatePage() {
   const initialScenarioId = searchParams.get('cenario') || scenarios[0]?.id || 'luxo-1';
 
   const [mode, setMode] = useState<'preset' | 'free'>(initialMode);
+  const [dockKind, setDockKind] = useState<CreateDockKind>(initialMode);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
   const [selectedScenarioId, setSelectedScenarioId] = useState(initialScenarioId);
   const [scenarioPickerOpen, setScenarioPickerOpen] = useState(false);
@@ -123,6 +111,15 @@ export function CreatePage() {
   );
   const [loadingProfile, setLoadingProfile] = useState(true);
 
+  // Creations Library (resultados reais salvos no Supabase)
+  const [libraryItems, setLibraryItems] = useState<GenerationItem[]>([]);
+  const [loadingLibrary, setLoadingLibrary] = useState(true);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
+  const [libraryFilter, setLibraryFilter] = useState<CreateLibraryFilter>('all');
+  const [libraryQuery, setLibraryQuery] = useState('');
+  const [selectedItem, setSelectedItem] = useState<GenerationItem | null>(null);
+  const [togglingFavoriteId, setTogglingFavoriteId] = useState<string | null>(null);
+
   // Preset customizations
   const [outfit, setOutfit] = useState('');
   const [environment, setEnvironment] = useState('');
@@ -143,11 +140,9 @@ export function CreatePage() {
 
   // Generation flow
   const [generating] = useState(false);
-  const [togglingFavorite, setTogglingFavorite] = useState(false);
   const [loadingMsgIdx, setLoadingMsgIdx] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [betaWaitlistMode, setBetaWaitlistMode] = useState(false);
-  const [result, setResult] = useState<GeneratedResult | null>(null);
   const [copiedNotice, setCopiedNotice] = useState(false);
   const [copiedInviteNotice, setCopiedInviteNotice] = useState(false);
 
@@ -175,17 +170,56 @@ export function CreatePage() {
     return activeScenarios.filter((s) => s.title.toLowerCase().includes(q));
   }, [activeScenarios, scenarioPickerQuery]);
 
+  const filteredLibraryItems = useMemo(
+    () =>
+      filterCreateLibraryItems(libraryItems, {
+        filterTab: libraryFilter,
+        query: libraryQuery,
+      }),
+    [libraryItems, libraryFilter, libraryQuery]
+  );
+
+  const favoritesCount = useMemo(
+    () => libraryItems.filter((item) => item.status !== 'failed' && item.favorite).length,
+    [libraryItems]
+  );
+
+  const loadLibrary = useCallback(async () => {
+    if (!user) {
+      setLibraryItems([]);
+      setLibraryError(null);
+      setLoadingLibrary(false);
+      return;
+    }
+    setLoadingLibrary(true);
+    setLibraryError(null);
+    try {
+      const items = await listGenerations();
+      setLibraryItems(items);
+    } catch (err) {
+      setLibraryError(
+        err instanceof Error ? err.message : 'Não foi possível carregar suas fotos geradas.'
+      );
+    } finally {
+      setLoadingLibrary(false);
+    }
+  }, [user]);
+
   useEffect(() => {
-    if (!scenarioPickerOpen) return;
+    void loadLibrary();
+  }, [loadLibrary]);
+
+  useEffect(() => {
+    if (!scenarioPickerOpen && !selectedItem) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setScenarioPickerOpen(false);
+      if (e.key === 'Escape') {
+        setScenarioPickerOpen(false);
+        setSelectedItem(null);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [scenarioPickerOpen]);
-
-  // O catálogo (cenários) vem do Supabase (useCatalog) com fallback para o
-  // código (src/shared/catalog.ts) se a leitura do banco falhar.
+  }, [scenarioPickerOpen, selectedItem]);
 
   useEffect(() => {
     let cancelled = false;
@@ -256,6 +290,7 @@ export function CreatePage() {
 
   const handleModeSwitch = (nextMode: 'preset' | 'free') => {
     setMode(nextMode);
+    setDockKind(nextMode);
     setErrorMsg(null);
     if (nextMode === 'free') {
       searchParams.set('modo', 'livre');
@@ -279,19 +314,27 @@ export function CreatePage() {
   const runGeneration = async (isVariation = false) => {
     void isVariation;
     setErrorMsg(null);
+    if (dockKind === 'video') {
+      setErrorMsg(
+        'Criação de vídeos com o seu rosto chega na Fase 3, em breve. Nenhum crédito foi descontado.'
+      );
+      return;
+    }
     // Fase 1: geração desativada — precisa de chave secreta e chega na
     // Fase 2 via Edge Function. Nenhum crédito é descontado; mostra a tela
-    // de lista de espera que já existia para o serviço não configurado.
+    // de lista de espera quando não há conta logada.
     setErrorMsg('Geração em breve — estamos ativando nossa infraestrutura de imagem.');
     setBetaWaitlistMode(true);
   };
 
-  const handleToggleFavorite = async () => {
-    if (!result) return;
-    setTogglingFavorite(true);
+  const handleToggleItemFavorite = async (id: string) => {
+    setTogglingFavoriteId(id);
     try {
-      const favorite = await toggleFavorite(result.id);
-      setResult((prev) => (prev ? { ...prev, favorite } : prev));
+      const favorite = await toggleFavorite(id);
+      setLibraryItems((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, favorite } : item))
+      );
+      setSelectedItem((prev) => (prev && prev.id === id ? { ...prev, favorite } : prev));
     } catch (err) {
       addToast({
         variant: 'error',
@@ -299,13 +342,12 @@ export function CreatePage() {
         description: err instanceof Error ? err.message : 'Não foi possível atualizar a foto.',
       });
     } finally {
-      setTogglingFavorite(false);
+      setTogglingFavoriteId(null);
     }
   };
 
-  const handleShare = async () => {
-    if (!result) return;
-    const shareText = `Minha foto criada no PromptFace: ${result.scenarioTitle}`;
+  const handleShareItem = async (item: GenerationItem) => {
+    const shareText = `Minha foto criada no PromptFace: ${item.scenarioTitle}`;
     if (navigator.share) {
       try {
         await navigator.share({
@@ -327,11 +369,11 @@ export function CreatePage() {
    * Compartilha o cenário com o convite junto: quem abrir o link cai na
    * criação já naquele cenário, com o código de quem indicou.
    */
-  const handleShareScenarioInvite = async () => {
+  const handleShareScenarioInvite = async (scenarioId = selectedScenarioId) => {
     if (!user) return;
     try {
       const code = await getMyInviteCode();
-      const link = `${window.location.origin}${buildScenarioInviteLink(selectedScenarioId, code)}`;
+      const link = `${window.location.origin}${buildScenarioInviteLink(scenarioId, code)}`;
       const shareText = `Cria sua foto nesse cenário no PromptFace: ${link}`;
       if (navigator.share) {
         try {
@@ -354,10 +396,6 @@ export function CreatePage() {
   };
 
   const hasFaces = faces.length > 0;
-  // Custo da geração depende do modelo efetivo: 10 créditos com o 2.1,
-  // 20 créditos com o Nano Banana Pro (opção paga de máxima qualidade).
-  // O saldo vai junto: com menos de 20 créditos o Pro salvo cai para o
-  // 2.1, então o usuário nunca fica travado sem conseguir gerar.
   const effectiveGenerationModel = resolveEffectiveModel(
     user?.planId ?? 'free_trial',
     preferredModel,
@@ -367,1076 +405,686 @@ export function CreatePage() {
     effectiveGenerationModel.model === 'gemini-nano-banana-pro'
       ? CREDIT_COSTS.generate_pro
       : CREDIT_COSTS.generate;
+  const modelLabel = getPreferredAiModelOption(effectiveGenerationModel.model).shortLabel;
   const hasEnoughCredits = (user?.credits ?? 0) >= generationCost;
   const falQuota = config.falQuota;
   const falBlocked = Boolean(falQuota?.active && falQuota.exhausted);
-  const avatarDisplay = resolveProfileAvatarDisplay({
-    faces,
-    seed: user?.id || user?.email,
-    getMediaUrl,
+
+  const customizedCount = countCustomizedSceneFields({
+    mode,
+    outfit,
+    environment,
+    pose,
+    lighting,
+    style,
+    defaults: selectedScenario,
+    defaultLightingFallback: CUSTOMIZATION_OPTIONS.lighting[0],
+    defaultStyleFallback: CUSTOMIZATION_OPTIONS.styles[0],
   });
-
-  const isOutfitEdited = Boolean(
-    mode === 'preset' && selectedScenario && outfit !== selectedScenario.defaultOutfit
-  );
-  const isEnvEdited = Boolean(
-    mode === 'preset' && selectedScenario && environment !== selectedScenario.defaultEnvironment
-  );
-  const isPoseEdited = Boolean(
-    mode === 'preset' && selectedScenario && pose !== selectedScenario.defaultPose
-  );
-  const hasAnyCustomization = Boolean(
-    mode === 'preset' &&
-      selectedScenario &&
-      (isOutfitEdited ||
-        isEnvEdited ||
-        isPoseEdited ||
-        lighting !== selectedScenario.defaultLighting ||
-        style !== selectedScenario.defaultStyle)
-  );
-
-  const selectedRatioMeta =
-    CUSTOMIZATION_OPTIONS.aspectRatios.find((r) => r.id === aspectRatio) ||
-    CUSTOMIZATION_OPTIONS.aspectRatios[0];
-
-  // RESULT SCREEN
-  if (result) {
-    return (
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10 sm:py-14 space-y-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={() => setResult(null)}
-            className="inline-flex items-center gap-2 text-sm text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            Voltar para a criação
-          </button>
-
-          <p className="text-xs text-slate-700 dark:text-[#A1A1AA] font-mono-num">
-            Créditos restantes:{' '}
-            <strong className="text-slate-950 dark:text-white">{user?.credits ?? 0}</strong>
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-7 rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] overflow-hidden shadow-sm dark:shadow-none">
-            <div className="relative">
-              <ImageWithFallback
-                src={getMediaUrl(result.url)}
-                alt={result.scenarioTitle}
-                className="w-full h-auto object-cover"
-              />
-              <div className="absolute bottom-3 left-3 text-xs text-white bg-[#08080C]/85 backdrop-blur-sm px-2.5 py-1 rounded-md border border-white/15">
-                Foto gerada por IA {result.synthIdMarked ? '· Assinatura digital' : ''}
-              </div>
-            </div>
-          </div>
-
-          <div className="lg:col-span-5 rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-6 shadow-sm dark:shadow-none">
-            <div>
-              <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">{result.categoryName}</p>
-              <h1 className="mt-1 font-display text-xl font-bold text-slate-950 dark:text-white">
-                {result.scenarioTitle}
-              </h1>
-            </div>
-
-            <div className="space-y-3">
-              <a
-                href={getMediaUrl(result.url)}
-                download={`promptface-${result.id}.png`}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110"
-              >
-                <Download className="w-4 h-4" aria-hidden="true" />
-                Baixar em alta resolução
-              </a>
-
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  disabled={generating}
-                  onClick={() => {
-                    setResult(null);
-                    void runGeneration(false);
-                  }}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-violet-700 text-xs font-medium text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 disabled:opacity-50"
-                >
-                  {generating ? (
-                    <ButtonSpinner size="md" />
-                  ) : (
-                    <RefreshCw className="w-4 h-4" aria-hidden="true" />
-                  )}
-                  <span>{generating ? 'Gerando...' : 'Gerar novamente'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={generating}
-                  onClick={() => {
-                    setResult(null);
-                    void runGeneration(true);
-                  }}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-violet-700 text-xs font-medium text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 disabled:opacity-50"
-                >
-                  {generating ? (
-                    <ButtonSpinner size="md" />
-                  ) : (
-                    <Layers className="w-4 h-4" aria-hidden="true" />
-                  )}
-                  <span>{generating ? 'Gerando...' : 'Criar variações'}</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  disabled={togglingFavorite}
-                  onClick={handleToggleFavorite}
-                  className={`inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border text-xs font-medium transition-colors disabled:opacity-60 ${
-                    result.favorite
-                      ? 'border-pink-600 bg-pink-50 text-pink-950 dark:border-[#EC4899] dark:bg-[#EC4899]/15 dark:text-white'
-                      : 'border-slate-300 text-slate-900 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/5'
-                  }`}
-                >
-                  {togglingFavorite ? (
-                    <ButtonSpinner size="md" />
-                  ) : (
-                    <Heart
-                      className={`w-4 h-4 ${
-                        result.favorite ? 'fill-[#EC4899] text-[#EC4899]' : ''
-                      }`}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span>{result.favorite ? 'Favoritada' : 'Favoritos'}</span>
-                </button>
-
-                <Link
-                  to={`/studio?foto=${result.id}`}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-300 text-xs font-medium text-slate-900 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/5"
-                >
-                  <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
-                  Editar no Studio
-                </Link>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleShare}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-300 text-xs font-medium text-slate-900 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/5"
-              >
-                {copiedNotice ? (
-                  <>
-                    <Check
-                      className="w-4 h-4 text-emerald-600 dark:text-emerald-400"
-                      aria-hidden="true"
-                    />
-                    Link copiado para compartilhar
-                  </>
-                ) : (
-                  <>
-                    <Share2 className="w-4 h-4" aria-hidden="true" />
-                    Compartilhar
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleShareScenarioInvite}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-violet-600/40 bg-violet-600/10 text-xs font-medium text-violet-700 hover:bg-violet-600/20 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/10 dark:text-[#A855F7] dark:hover:bg-[#8B5CF6]/20"
-              >
-                {copiedInviteNotice ? (
-                  <>
-                    <Check
-                      className="w-4 h-4 text-emerald-600 dark:text-emerald-400"
-                      aria-hidden="true"
-                    />
-                    Link com convite copiado
-                  </>
-                ) : (
-                  <>
-                    <Gift className="w-4 h-4" aria-hidden="true" />
-                    Compartilhar cenário com meu convite
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const hasAnyCustomization = customizedCount > 0;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-5 sm:py-7 lg:py-8 space-y-5 sm:space-y-6">
-      {/* Studio Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
-            Estúdio de geração
-          </p>
-          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
-            Criar nova fotografia
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-[#A1A1AA]">
-            Escolha um cenário pronto ou descreva uma cena livre, personalize os detalhes e revise antes de confirmar.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
-          <button
-            type="button"
-            onClick={() => setTourOpen((prev) => !prev)}
-            aria-expanded={tourOpen}
-            className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
-              tourOpen
-                ? 'border-violet-600 bg-violet-50 text-violet-900 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/20 dark:text-white'
-                : 'border-slate-300 bg-white text-slate-700 hover:border-violet-600 hover:text-slate-950 dark:border-white/10 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6] dark:hover:text-white'
-            }`}
-          >
-            <HelpCircle className="w-4 h-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
-            <span>Como usar</span>
-          </button>
-
-          <div className="inline-flex items-center gap-2.5 rounded-xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#13121B] px-3.5 py-2 shadow-xs dark:shadow-none">
-            <span className="text-xs text-slate-600 dark:text-[#A1A1AA]">Seu saldo</span>
-            <span className="text-sm font-bold text-slate-950 dark:text-white font-mono-num">
-              {formatCreditsPtBr(user?.credits)} créditos
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <CreateTour open={tourOpen} onOpenChange={setTourOpen} />
-
-      {/* MANDATORY FLOW RULE: Visual Profile state shown AT THE TOP BEFORE generate button */}
-      {!loadingProfile && !hasFaces ? (
-        <div
-          role="region"
-          aria-label="Status do Perfil Visual"
-          className="rounded-2xl border border-violet-600 bg-white dark:border-[#7C3AED] dark:bg-[#17171F] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm dark:shadow-none"
-        >
-          <div className="flex items-start sm:items-center gap-4">
-            <ProfileAvatar
-              faces={faces}
-              seed={user?.id || user?.email}
-              getMediaUrl={getMediaUrl}
-              size="md"
-            />
-            <div className="space-y-1">
-              <h2 className="font-display text-base font-semibold text-slate-950 dark:text-white">
-                Você ainda não enviou seu rosto — enviar agora
-              </h2>
-              <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">
-                {avatarDisplay.label} está ativo no seu perfil. Para gerar fotografias preservando sua identidade facial, envie pelo menos 1 foto no Perfil Visual.
-              </p>
-            </div>
-          </div>
-          <Link
-            to="/perfil-visual"
-            data-tour="upload"
-            className="inline-flex items-center justify-center px-5 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white whitespace-nowrap shrink-0 hover:brightness-110 transition-all"
-          >
-            Enviar meu rosto agora
-          </Link>
-        </div>
-      ) : (
-        <div
-          className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#17171F] px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-sm dark:shadow-none"
-        >
-          <div className="flex items-center gap-3.5">
-            <ProfileAvatar
-              faces={faces}
-              seed={user?.id || user?.email}
-              getMediaUrl={getMediaUrl}
-              size="sm"
-            />
-            <div>
-              <p className="text-sm font-medium text-slate-950 dark:text-white flex items-center gap-1.5">
-                <UserCheck
-                  className="w-4 h-4 text-violet-700 dark:text-[#8B5CF6] shrink-0"
-                  aria-hidden="true"
-                />
-                <span>
-                  Perfil Visual ativo ({faces.length}{' '}
-                  {faces.length === 1 ? 'foto de referência' : 'fotos de referência'})
-                </span>
-              </p>
-              <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
-                Suas referências privadas preservam seu rosto em qualquer cenário ou iluminação.
-              </p>
-            </div>
-          </div>
-          <Link
-            to="/perfil-visual"
-            data-tour="upload"
-            className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-violet-700 dark:text-[#A855F7] hover:bg-violet-50 dark:hover:bg-[#7C3AED]/15 hover:underline whitespace-nowrap transition-colors"
-          >
-            <span>Gerenciar Perfil Visual</span>
-            <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-      )}
-
-      {/* Low credits warning */}
-      {!hasEnoughCredits && (
-        <div className="rounded-2xl border border-amber-600/45 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-950/25 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <AlertCircle
-              className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5"
-              aria-hidden="true"
-            />
-            <div>
-              <p className="text-sm font-semibold text-amber-950 dark:text-white">
-                Saldo baixo para novas gerações
-              </p>
-              <p className="text-xs text-amber-900 dark:text-[#A1A1AA]">
-                Você possui {user?.credits ?? 0} créditos. Cada foto gerada custa{' '}
-                {generationCost} créditos.
-              </p>
-            </div>
-          </div>
-          <Link
-            to="/planos"
-            className="px-4 py-2.5 rounded-xl border border-violet-700 text-xs font-semibold uppercase tracking-wider text-violet-950 bg-white hover:bg-violet-50 dark:border-[#7C3AED] dark:bg-transparent dark:text-white whitespace-nowrap shrink-0 dark:hover:bg-[#7C3AED]/15"
-          >
-            Ver planos
-          </Link>
-        </div>
-      )}
-
-      {/* Mode Selector — Studio Segmented Cards */}
-      <div
-        role="tablist"
-        aria-label="Modo de criação"
-        className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1.5 rounded-2xl border border-slate-300 bg-slate-100/90 dark:border-white/10 dark:bg-[#111118]"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'preset'}
-          onClick={() => handleModeSwitch('preset')}
-          className={`text-left flex items-start gap-3.5 px-4 py-3.5 rounded-xl transition-all ${
-            mode === 'preset'
-              ? 'bg-white border border-violet-500/60 shadow-md shadow-[#7C3AED]/10 dark:bg-[#1C1C28] dark:border-[#8B5CF6]/70 dark:shadow-none'
-              : 'border border-transparent hover:bg-white/60 dark:hover:bg-white/5'
-          }`}
-        >
-          <span
-            className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-              mode === 'preset'
-                ? 'bg-gradient-to-br from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-[#7C3AED]/30'
-                : 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-[#A1A1AA]'
-            }`}
-          >
-            <LayoutGrid className="w-4 h-4" aria-hidden="true" />
-          </span>
-          <span className="min-w-0">
-            <span className="block text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
-              Modo 1
-            </span>
-            <span className="block text-sm font-semibold text-slate-950 dark:text-white">
-              Criação Pronta
-            </span>
-            <span className="block text-xs text-slate-600 dark:text-[#A1A1AA] mt-0.5">
-              Escolha entre {activeScenarios.length} cenários prontos e ajuste roupa, ambiente e pose.
-            </span>
-          </span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'free'}
-          onClick={() => handleModeSwitch('free')}
-          className={`text-left flex items-start gap-3.5 px-4 py-3.5 rounded-xl transition-all ${
-            mode === 'free'
-              ? 'bg-white border border-violet-500/60 shadow-md shadow-[#7C3AED]/10 dark:bg-[#1C1C28] dark:border-[#8B5CF6]/70 dark:shadow-none'
-              : 'border border-transparent hover:bg-white/60 dark:hover:bg-white/5'
-          }`}
-        >
-          <span
-            className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-              mode === 'free'
-                ? 'bg-gradient-to-br from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-[#7C3AED]/30'
-                : 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-[#A1A1AA]'
-            }`}
-          >
-            <PenLine className="w-4 h-4" aria-hidden="true" />
-          </span>
-          <span className="min-w-0">
-            <span className="block text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
-              Modo 2
-            </span>
-            <span className="block text-sm font-semibold text-slate-950 dark:text-white">
-              Criação Livre
-            </span>
-            <span className="block text-xs text-slate-600 dark:text-[#A1A1AA] mt-0.5">
-              Descreva qualquer cena do zero com suas próprias palavras.
-            </span>
-          </span>
-        </button>
-      </div>
-
-      {/* Loading Animation State */}
-      {generating ? (
-        <div className="rounded-2xl border border-violet-500/50 bg-white dark:bg-[#17171F] p-10 sm:p-14 text-center space-y-6 shadow-sm dark:shadow-none">
-          <div className="mx-auto max-w-sm aspect-[5/6] rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10" />
-          <div className="space-y-2">
-            <p className="font-display text-lg font-semibold text-slate-950 dark:text-white">
-              {LOADING_MESSAGES[loadingMsgIdx]}
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-5 min-h-[calc(100vh-4rem)] flex flex-col justify-between gap-6">
+      <div className="space-y-5 sm:space-y-6">
+        {/* Top Workspace Header */}
+        <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
+              Estúdio de geração
             </p>
-            <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-              Estamos combinando suas referências faciais com iluminação e textura fotográfica realista.
+            <h1 className="mt-0.5 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
+              Criar nova fotografia
+            </h1>
+            <p className="mt-1 text-xs sm:text-sm text-slate-600 dark:text-[#A1A1AA]">
+              Configure sua cena na barra inferior e acompanhe todas as fotos geradas aqui na sua biblioteca.
             </p>
           </div>
-        </div>
-      ) : betaWaitlistMode && !user ? (
-        // Activates cleanly when generation service is unconfigured or awaiting paid activation (no technical error leaked)
-        // O card da fila é só para quem ainda não tem conta: logado, a pessoa
-        // volta para o formulário com o aviso de "em breve" no botão de gerar.
-        <PriorityWaitlistCard
-          idPrefix="create-waitlist"
-          source="generation"
-          badgeText="Beta fechado · Acesso por ondas"
-          title="Geração em breve — garanta sua vaga na 1ª onda"
-          description="Nenhum crédito foi descontado da sua conta. Nossa infraestrutura de geração está em fase final de ativação — entre na lista prioritária para receber acesso imediato e desbloquear créditos extras convidando amigos."
-          ctaLabel="Entrar na lista"
-          footerSlot={
-            <div className="pt-2 border-t border-slate-200 dark:border-white/10">
-              <button
-                type="button"
-                onClick={() => setBetaWaitlistMode(false)}
-                className="text-xs font-medium text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white underline"
+
+          <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-auto">
+            {/* Status do Perfil Visual sempre acessível e alvo do tour */}
+            {!loadingProfile && !hasFaces ? (
+              <Link
+                to="/perfil-visual"
+                data-tour="upload"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] px-3.5 py-2 text-xs font-semibold text-white shadow-md shadow-[#7C3AED]/25 hover:brightness-110 transition-all"
               >
-                Voltar para configuração do cenário
-              </button>
-            </div>
-          }
-        />
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
-          {/* Left Studio Workspace */}
-          <div className="lg:col-span-7 space-y-6">
-            {/* Step 1: Scenario or Free Prompt */}
-            <section
-              aria-labelledby="step-1-heading"
-              className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 sm:p-6 space-y-5 shadow-sm dark:shadow-none"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-violet-100 text-xs font-bold font-mono-num text-violet-800 dark:bg-[#7C3AED]/25 dark:text-[#C4B5FD]">
-                    1
-                  </span>
-                  <h2
-                    id="step-1-heading"
-                    className="font-display text-base font-semibold text-slate-950 dark:text-white"
-                  >
-                    {mode === 'preset' ? 'Cenário de referência' : 'Descreva a cena desejada'}
-                  </h2>
-                </div>
-
-                {mode === 'preset' && (
-                  <Link
-                    to="/cenarios"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-violet-700 hover:text-violet-900 dark:text-[#A855F7] dark:hover:text-white transition-colors"
-                  >
-                    <span>Explorar galeria visual (84)</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </Link>
-                )}
-              </div>
-
-              {mode === 'preset' ? (
-                <div className="space-y-4">
-                  <div data-tour="scenario" className="space-y-3 rounded-xl">
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                    <div className="sm:col-span-5 space-y-1.5">
-                      <label
-                        htmlFor="select-category"
-                        className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]"
-                      >
-                        Categoria
-                      </label>
-                      <select
-                        id="select-category"
-                        value={selectedCategoryFilter}
-                        onChange={(e) => handleCategoryChange(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 focus:outline-none focus:border-violet-700 dark:bg-[#0D0D14] dark:border-white/15 dark:text-white dark:focus:border-[#8B5CF6]"
-                      >
-                        <option value="all">Todas as categorias ({scenarios.length})</option>
-                        {categories.map((cat) => (
-                          <option key={cat.id} value={cat.id}>
-                            {cat.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="sm:col-span-7 space-y-1.5">
-                      <label
-                        htmlFor="select-scenario"
-                        className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]"
-                      >
-                        Cenário ({filteredScenarios.length}{' '}
-                        {filteredScenarios.length === 1 ? 'opção' : 'opções'})
-                      </label>
-                      <select
-                        id="select-scenario"
-                        value={selectedScenarioId}
-                        onChange={(e) => setSelectedScenarioId(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 focus:outline-none focus:border-violet-700 dark:bg-[#0D0D14] dark:border-white/15 dark:text-white dark:focus:border-[#8B5CF6]"
-                      >
-                        {filteredScenarios.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {selectedCategoryFilter === 'all'
-                              ? `${s.categoryName} — ${s.title}`
-                              : s.title}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setScenarioPickerOpen(true)}
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-violet-700 text-xs font-semibold uppercase tracking-wider text-violet-950 bg-white hover:bg-violet-50 dark:border-[#7C3AED] dark:bg-transparent dark:text-white dark:hover:bg-[#7C3AED]/15 transition-colors"
-                  >
-                    <LayoutGrid className="w-4 h-4" aria-hidden="true" />
-                    <span>Escolher vendo as fotos</span>
-                  </button>
-                  </div>
-
-                  {selectedScenario && (
-                    <div className="rounded-xl border border-slate-200 bg-slate-50/80 dark:border-white/10 dark:bg-[#0D0D14] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-4">
-                      <ImageWithFallback
-                        src={selectedScenario.image}
-                        alt={selectedScenario.title}
-                        className="w-full sm:w-24 h-40 sm:h-28 rounded-xl object-cover shrink-0 border border-slate-200 dark:border-white/10"
-                      />
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
-                            {selectedScenario.categoryName}
-                          </span>
-                          {hasAnyCustomization && (
-                            <button
-                              type="button"
-                              onClick={handleRestoreDefaults}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-violet-500 hover:text-violet-800 dark:border-white/15 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:text-white transition-colors"
-                            >
-                              <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                              <span>Restaurar padrão</span>
-                            </button>
-                          )}
-                        </div>
-                        <h3 className="text-sm sm:text-base font-semibold text-slate-950 dark:text-white">
-                          {selectedScenario.title}
-                        </h3>
-                        <p className="text-xs leading-relaxed text-slate-600 dark:text-[#A1A1AA]">
-                          {selectedScenario.description}
-                        </p>
-                        {user && (
-                          <button
-                            type="button"
-                            onClick={() => void handleShareScenarioInvite()}
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-violet-700 hover:text-violet-900 dark:text-[#A855F7] dark:hover:text-[#C4B5FD]"
-                          >
-                            <Gift className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>
-                              {copiedInviteNotice
-                                ? 'Link com convite copiado!'
-                                : 'Compartilhar este cenário com meu convite'}
-                            </span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div data-tour="scenario" className="space-y-4 rounded-xl">
-                  <ExpandableTextField
-                    id="free-prompt"
-                    label="Sua descrição principal"
-                    hint="Inclua lugar, roupa, horário do dia e expressão. Quanto mais claro, mais fiel o resultado."
-                    value={freePrompt}
-                    onChange={setFreePrompt}
-                    defaultRows={5}
-                    expandedRows={10}
-                    placeholder="Quero estar em Dubai, encostado em uma Lamborghini preta, usando uma roupa social elegante, durante o pôr do sol, com fotografia profissional realista."
-                  />
-
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <button
-                      type="button"
-                      disabled={enhancing}
-                      onClick={handleEnhanceDescription}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-violet-700 text-xs font-semibold text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 disabled:opacity-50 transition-colors"
-                    >
-                      {enhancing ? (
-                        <ButtonSpinner
-                          size="md"
-                          className="text-violet-700 dark:text-[#8B5CF6]"
-                        />
-                      ) : (
-                        <Wand2
-                          className="w-4 h-4 text-violet-700 dark:text-[#8B5CF6]"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span>
-                        {enhancing
-                          ? 'Melhorando...'
-                          : `Melhorar minha descrição (${CREDIT_COSTS.enhance_prompt} crédito)`}
-                      </span>
-                    </button>
-                    <span className="text-xs text-slate-600 dark:text-[#A1A1AA]">
-                      Reescreve com detalhes fotográficos para você aprovar antes de gerar.
-                    </span>
-                  </div>
-
-                  {enhancedDraft !== null && (
-                    <div className="rounded-xl border border-violet-500/50 bg-slate-50 dark:bg-[#08080C] p-4 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-violet-700 dark:text-[#8B5CF6]">
-                          Descrição melhorada (revise antes de aplicar)
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setFreePrompt(enhancedDraft);
-                            setEnhancedDraft(null);
-                          }}
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-950 hover:text-violet-700 dark:text-white dark:hover:text-[#A855F7]"
-                        >
-                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                          Aplicar no campo principal
-                        </button>
-                      </div>
-                      <ExpandableTextField
-                        id="enhanced-draft"
-                        label="Sugestão otimizada"
-                        value={enhancedDraft}
-                        onChange={setEnhancedDraft}
-                        defaultRows={4}
-                        expandedRows={8}
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-            </section>
-
-            {/* Step 2: Expandable Scene Details */}
-            <section
-              aria-labelledby="step-2-heading"
-              className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 sm:p-6 space-y-5 shadow-sm dark:shadow-none"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2.5">
-                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-violet-100 text-xs font-bold font-mono-num text-violet-800 dark:bg-[#7C3AED]/25 dark:text-[#C4B5FD]">
-                      2
-                    </span>
-                    <h2
-                      id="step-2-heading"
-                      className="font-display text-base font-semibold text-slate-950 dark:text-white"
-                    >
-                      Detalhes da cena
-                    </h2>
-                  </div>
-                  <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
-                    Edite livremente cada parte da fotografia. Clique em <strong className="font-semibold text-slate-800 dark:text-white">Ampliar campo</strong> se precisar de mais espaço para textos longos.
-                  </p>
-                </div>
-
-                {hasAnyCustomization && (
-                  <button
-                    type="button"
-                    onClick={handleRestoreDefaults}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-violet-700 hover:underline dark:text-[#A855F7] shrink-0"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                    Restaurar textos originais
-                  </button>
-                )}
-              </div>
-
-              <div className="space-y-4">
-                <ExpandableTextField
-                  id="custom-outfit"
-                  label="Roupa e acessórios"
-                  hint="Descreva peças, cores, tecidos e estilo (ex.: terno grafite sob medida, jaqueta de couro ou vestido leve)."
-                  value={outfit}
-                  onChange={(value) => {
-                    hasEditedScenarioFieldsRef.current = true;
-                    setOutfit(value);
-                  }}
-                  defaultRows={2}
-                  expandedRows={5}
-                  isCustomized={isOutfitEdited}
-                  placeholder="Ex.: Terno preto elegante com camisa branca aberta no colarinho"
-                />
-
-                <ExpandableTextField
-                  id="custom-env"
-                  label="Ambiente e fundo"
-                  hint="Defina o local, arquitetura, paisagem e elementos visíveis ao redor."
-                  value={environment}
-                  onChange={(value) => {
-                    hasEditedScenarioFieldsRef.current = true;
-                    setEnvironment(value);
-                  }}
-                  defaultRows={2}
-                  expandedRows={5}
-                  isCustomized={isEnvEdited}
-                  placeholder="Ex.: Terraço panorâmico em Dubai com vista da cidade ao entardecer"
-                />
-
-                <ExpandableTextField
-                  id="custom-pose"
-                  label="Pose e expressão"
-                  hint="Como você quer aparecer na foto (postura, direção do olhar, mãos e expressão facial)."
-                  value={pose}
-                  onChange={(value) => {
-                    hasEditedScenarioFieldsRef.current = true;
-                    setPose(value);
-                  }}
-                  defaultRows={2}
-                  expandedRows={5}
-                  isCustomized={isPoseEdited}
-                  placeholder="Ex.: Olhando para a câmera com sorriso natural e postura confiante"
-                />
-              </div>
-            </section>
-
-            {/* Step 3: Photography Style & Visual Aspect Ratio */}
-            <section
-              aria-labelledby="step-3-heading"
-              className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 sm:p-6 space-y-5 shadow-sm dark:shadow-none"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2.5">
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-violet-100 text-xs font-bold font-mono-num text-violet-800 dark:bg-[#7C3AED]/25 dark:text-[#C4B5FD]">
-                    3
-                  </span>
-                  <h2
-                    id="step-3-heading"
-                    className="font-display text-base font-semibold text-slate-950 dark:text-white"
-                  >
-                    Estética fotográfica e formato
-                  </h2>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
-                  Ajuste o clima de luz, a estética da lente e a proporção ideal para onde vai publicar.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="custom-lighting"
-                    className="block text-xs font-semibold text-slate-900 dark:text-white"
-                  >
-                    Iluminação
-                  </label>
-                  <select
-                    id="custom-lighting"
-                    value={lighting}
-                    onChange={(e) => {
-                      hasEditedScenarioFieldsRef.current = true;
-                      setLighting(e.target.value);
-                    }}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 focus:outline-none focus:border-violet-700 dark:bg-[#0D0D14] dark:border-white/15 dark:text-white dark:focus:border-[#8B5CF6]"
-                  >
-                    {CUSTOMIZATION_OPTIONS.lighting.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="custom-style"
-                    className="block text-xs font-semibold text-slate-900 dark:text-white"
-                  >
-                    Estilo da foto
-                  </label>
-                  <select
-                    id="custom-style"
-                    value={style}
-                    onChange={(e) => {
-                      hasEditedScenarioFieldsRef.current = true;
-                      setStyle(e.target.value);
-                    }}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 focus:outline-none focus:border-violet-700 dark:bg-[#0D0D14] dark:border-white/15 dark:text-white dark:focus:border-[#8B5CF6]"
-                  >
-                    {CUSTOMIZATION_OPTIONS.styles.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-900 dark:text-white">
-                    Proporção / formato
-                  </span>
-                  <span className="text-[11px] text-slate-500 dark:text-[#A1A1AA] font-mono-num">
-                    Selecionado: {selectedRatioMeta.label}
-                  </span>
-                </div>
-
-                <div
-                  role="radiogroup"
-                  aria-label="Proporção e formato da imagem"
-                  className="grid grid-cols-2 sm:grid-cols-4 gap-2.5"
-                >
-                  {CUSTOMIZATION_OPTIONS.aspectRatios.map((opt) => {
-                    const selected = aspectRatio === opt.id;
-                    const ratioUi = ASPECT_RATIO_UI[opt.id] || {
-                      shortName: opt.label,
-                      frameClass: 'w-4 h-4',
-                    };
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => setAspectRatio(opt.id)}
-                        className={`min-h-[68px] flex flex-col items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-center transition-all ${
-                          selected
-                            ? 'border-violet-600 bg-violet-50 text-violet-950 shadow-sm dark:border-[#8B5CF6] dark:bg-[#7C3AED]/20 dark:text-white'
-                            : 'border-slate-300 bg-slate-50 text-slate-700 hover:border-slate-400 hover:bg-slate-100 dark:border-white/12 dark:bg-[#0D0D14] dark:text-[#A1A1AA] dark:hover:border-white/25 dark:hover:bg-white/10 dark:hover:text-white'
-                        }`}
-                      >
-                        <span className="flex h-6 items-center justify-center" aria-hidden="true">
-                          <span
-                            className={`rounded-[3px] border-2 ${ratioUi.frameClass} ${
-                              selected
-                                ? 'border-violet-600 bg-violet-200/60 dark:border-[#C4B5FD] dark:bg-[#8B5CF6]/30'
-                                : 'border-slate-400 dark:border-white/35'
-                            }`}
-                          />
-                        </span>
-                        <span className="text-xs font-bold font-mono-num leading-none">
-                          {opt.id}
-                        </span>
-                        <span className="text-[11px] leading-none opacity-90">
-                          {ratioUi.shortName}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </section>
-          </div>
-
-          {/* Right Confirmation Panel */}
-          <aside className="lg:col-span-5 lg:sticky lg:top-24 rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 sm:p-6 space-y-5 shadow-sm hover:shadow-lg hover:shadow-[#7C3AED]/10 transition-shadow dark:shadow-none">
-            <div>
-              <h2 className="font-display text-lg font-semibold text-slate-950 dark:text-white">
-                Resumo antes de confirmar
-              </h2>
-              <p className="mt-1 text-xs text-slate-600 dark:text-[#A1A1AA]">
-                Confira o cenário, o formato e o custo exato em créditos. Se houver falha, nada é cobrado.
-              </p>
-            </div>
-
-            {/* Readiness Indicators */}
-            <div className="grid grid-cols-2 gap-2.5">
-              <div
-                className={`rounded-xl border px-3 py-2.5 text-xs ${
-                  hasFaces
-                    ? 'border-emerald-600/35 bg-emerald-50 text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-950/25 dark:text-emerald-200'
-                    : 'border-amber-600/40 bg-amber-50 text-amber-950 dark:border-amber-500/35 dark:bg-amber-950/25 dark:text-amber-200'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 font-semibold">
-                  {hasFaces ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>Perfil Visual</span>
-                </div>
-                <p className="mt-0.5 text-[11px] opacity-90">
-                  {loadingProfile
-                    ? 'Verificando...'
-                    : hasFaces
-                    ? `${faces.length} ${faces.length === 1 ? 'rosto salvo' : 'rostos salvos'}`
-                    : 'Envie 1 foto'}
-                </p>
-              </div>
-
-              <div
-                className={`rounded-xl border px-3 py-2.5 text-xs ${
-                  hasEnoughCredits
-                    ? 'border-emerald-600/35 bg-emerald-50 text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-950/25 dark:text-emerald-200'
-                    : 'border-amber-600/40 bg-amber-50 text-amber-950 dark:border-amber-500/35 dark:bg-amber-950/25 dark:text-amber-200'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 font-semibold">
-                  {hasEnoughCredits ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>Créditos</span>
-                </div>
-                <p className="mt-0.5 text-[11px] opacity-90 font-mono-num">
-                  {hasEnoughCredits
-                    ? `${user?.credits ?? 0} disponíveis`
-                    : `Mínimo ${generationCost}`}
-                </p>
-              </div>
-            </div>
-
-            {/* Active Selection Preview */}
-            {mode === 'preset' && selectedScenario ? (
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-[#0D0D14] p-3">
-                <ImageWithFallback
-                  src={selectedScenario.image}
-                  alt={selectedScenario.title}
-                  className="w-12 h-14 rounded-lg object-cover shrink-0"
-                />
-                <div className="min-w-0">
-                  <p className="text-[11px] text-slate-600 dark:text-[#A1A1AA] truncate">
-                    {selectedScenario.categoryName}
-                  </p>
-                  <p className="text-xs font-semibold text-slate-950 dark:text-white truncate">
-                    {selectedScenario.title}
-                  </p>
-                </div>
-              </div>
+                <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Enviar meu rosto</span>
+              </Link>
             ) : (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-[#0D0D14] p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
-                  Criação Livre
-                </p>
-                <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA] line-clamp-2">
-                  {freePrompt.trim() || 'Aguardando sua descrição da cena...'}
-                </p>
-              </div>
-            )}
-
-            <dl className="space-y-2.5 text-sm border-y border-slate-200 dark:border-white/10 py-4">
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-slate-600 dark:text-[#A1A1AA]">Modo</dt>
-                <dd className="text-slate-950 dark:text-white font-medium">
-                  {mode === 'preset' ? 'Criação Pronta' : 'Criação Livre'}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-slate-600 dark:text-[#A1A1AA]">Formato</dt>
-                <dd className="text-slate-950 dark:text-white font-mono-num">
-                  {selectedRatioMeta.label}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-slate-600 dark:text-[#A1A1AA] shrink-0">Iluminação</dt>
-                <dd className="text-slate-950 dark:text-white text-xs text-right truncate max-w-[210px]">
-                  {lighting}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-slate-600 dark:text-[#A1A1AA]">Qualidade PromptFace</dt>
-                <dd className="text-right">
-                  <span className="text-slate-950 dark:text-white font-medium">
-                    {getPreferredAiModelOption(effectiveGenerationModel.model).shortLabel}
-                  </span>{' '}
-                  <Link
-                    to="/perfil-visual"
-                    className="text-xs text-violet-700 dark:text-[#A855F7] underline ml-1"
-                  >
-                    Alterar
-                  </Link>
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/80 dark:border-white/10">
-                <dt className="text-slate-600 dark:text-[#A1A1AA]">Custo da geração</dt>
-                <dd className="text-slate-950 dark:text-white font-semibold font-mono-num">
-                  {generationCost} créditos
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-slate-600 dark:text-[#A1A1AA]">Seu saldo atual</dt>
-                <dd className="text-violet-700 dark:text-[#8B5CF6] font-semibold font-mono-num">
-                  {user?.credits ?? 0} créditos
-                </dd>
-              </div>
-              {falQuota?.active && (
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-slate-600 dark:text-[#A1A1AA]">Cota de proteção beta</dt>
-                  <dd
-                    data-testid="create-fal-quota"
-                    className={`font-semibold font-mono-num ${
-                      falQuota.exhausted
-                        ? 'text-amber-700 dark:text-amber-300'
-                        : 'text-emerald-700 dark:text-emerald-300'
-                    }`}
-                  >
-                    {falQuota.remaining} de {falQuota.limit} restantes
-                  </dd>
-                </div>
-              )}
-            </dl>
-
-            {falBlocked && (
-              <div
-                role="alert"
-                className="rounded-xl bg-amber-50 border border-amber-600/45 text-amber-950 dark:bg-amber-950/35 dark:border-amber-500/40 px-4 py-3 text-xs dark:text-amber-200"
+              <Link
+                to="/perfil-visual"
+                data-tour="upload"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white pl-2 pr-3 py-1.5 text-xs font-medium text-slate-800 hover:border-violet-600 dark:border-white/12 dark:bg-[#17171F] dark:text-white dark:hover:border-[#8B5CF6] transition-colors"
               >
-                Limite de proteção atingido: as {falQuota?.limit ?? 12} gerações gratuitas de proteção do beta já foram usadas para evitar cobranças.
-              </div>
-            )}
-
-            {errorMsg && (
-              <div
-                role="alert"
-                className="rounded-xl bg-red-50 border border-red-600/45 text-red-950 dark:bg-red-950/40 dark:border-red-500/40 px-4 py-3 text-xs dark:text-red-200"
-              >
-                {errorMsg}
-              </div>
+                <ProfileAvatar
+                  faces={faces}
+                  seed={user?.id || user?.email}
+                  getMediaUrl={getMediaUrl}
+                  size="sm"
+                />
+                <span className="flex items-center gap-1 font-semibold">
+                  <UserCheck className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                  <span>
+                    {faces.length} {faces.length === 1 ? 'rosto salvo' : 'rostos salvos'}
+                  </span>
+                </span>
+              </Link>
             )}
 
             <button
               type="button"
-              data-tour="generate"
-              disabled={!hasFaces || !hasEnoughCredits || falBlocked || generating}
-              onClick={() => runGeneration(false)}
-              className="w-full inline-flex items-center justify-center gap-2 py-4 px-5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 disabled:opacity-45 disabled:cursor-not-allowed transition-all"
+              onClick={() => setTourOpen((prev) => !prev)}
+              aria-expanded={tourOpen}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+                tourOpen
+                  ? 'border-violet-600 bg-violet-50 text-violet-900 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/20 dark:text-white'
+                  : 'border-slate-300 bg-white text-slate-700 hover:border-violet-600 hover:text-slate-950 dark:border-white/10 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6] dark:hover:text-white'
+              }`}
             >
-              {generating && <ButtonSpinner size="md" />}
-              <span>
-                {generating
-                  ? 'Gerando fotografia...'
-                  : falBlocked
-                  ? `Limite gratuito (${falQuota?.limit ?? 12}) atingido`
-                  : `Confirmar e gerar foto (${generationCost} créditos)`}
-              </span>
+              <HelpCircle className="w-4 h-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+              <span>Como usar</span>
             </button>
+          </div>
+        </header>
 
-            <div className="flex items-start gap-2 text-[11px] text-slate-600 dark:text-[#A1A1AA] leading-relaxed">
-              <ShieldCheck
-                className="w-4 h-4 shrink-0 text-slate-500 dark:text-[#A1A1AA] mt-0.5"
-                aria-hidden="true"
-              />
-              <p>
-                Toda imagem gerada recebe marcação &quot;Foto gerada por IA&quot; e marca d’água digital invisível quando suportado. Uso permitido apenas com seu próprio rosto.
+        <CreateTour open={tourOpen} onOpenChange={setTourOpen} />
+
+        {/* Alertas de status contextuais (sem esconder a biblioteca) */}
+        {!loadingProfile && !hasFaces && (
+          <div
+            role="region"
+            aria-label="Aviso de Perfil Visual"
+            className="rounded-2xl border border-violet-600/60 bg-white dark:border-[#7C3AED]/70 dark:bg-[#17171F] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm dark:shadow-none"
+          >
+            <div className="space-y-0.5">
+              <h2 className="font-display text-sm sm:text-base font-semibold text-slate-950 dark:text-white">
+                Envie pelo menos 1 foto do seu rosto para ativar a criação
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+                Suas referências privadas garantem que cada cenário preserve exatamente sua fisionomia e iluminação natural.
               </p>
             </div>
-          </aside>
+            <Link
+              to="/perfil-visual"
+              className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white whitespace-nowrap shrink-0 hover:brightness-110 transition-all"
+            >
+              Enviar meu rosto agora
+            </Link>
+          </div>
+        )}
+
+        {!hasEnoughCredits && (
+          <div className="rounded-2xl border border-amber-600/45 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-950/25 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <AlertCircle
+                className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
+              <div>
+                <p className="text-sm font-semibold text-amber-950 dark:text-white">
+                  Saldo baixo para novas gerações
+                </p>
+                <p className="text-xs text-amber-900 dark:text-[#A1A1AA]">
+                  Você possui {user?.credits ?? 0} créditos. Cada foto custa {generationCost} créditos.
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/planos"
+              className="px-4 py-2 rounded-xl border border-violet-700 text-xs font-semibold uppercase tracking-wider text-violet-950 bg-white hover:bg-violet-50 dark:border-[#7C3AED] dark:bg-transparent dark:text-white whitespace-nowrap shrink-0 dark:hover:bg-[#7C3AED]/15"
+            >
+              Ver planos
+            </Link>
+          </div>
+        )}
+
+        {falBlocked && (
+          <div
+            role="alert"
+            className="rounded-2xl bg-amber-50 border border-amber-600/45 text-amber-950 dark:bg-amber-950/35 dark:border-amber-500/40 px-4 py-3 text-xs dark:text-amber-200"
+          >
+            Limite de proteção atingido: as {falQuota?.limit ?? 12} gerações gratuitas de proteção do beta já foram usadas.
+          </div>
+        )}
+
+        {errorMsg && (
+          <div
+            role="alert"
+            className="rounded-2xl bg-red-50 border border-red-600/45 text-red-950 dark:bg-red-950/40 dark:border-red-500/40 px-4 py-3 text-xs dark:text-red-200 flex items-center justify-between gap-3"
+          >
+            <span>{errorMsg}</span>
+            <button
+              type="button"
+              onClick={() => setErrorMsg(null)}
+              aria-label="Fechar aviso"
+              className="rounded-lg p-1 hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {betaWaitlistMode && !user && (
+          <PriorityWaitlistCard
+            idPrefix="create-waitlist"
+            source="generation"
+            badgeText="Beta fechado · Acesso por ondas"
+            title="Geração em breve — garanta sua vaga na 1ª onda"
+            description="Nenhum crédito foi descontado da sua conta. Nossa infraestrutura de geração está em fase final de ativação — entre na lista prioritária para receber acesso imediato e desbloquear créditos extras convidando amigos."
+            ctaLabel="Entrar na lista"
+            footerSlot={
+              <div className="pt-2 border-t border-slate-200 dark:border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setBetaWaitlistMode(false)}
+                  className="text-xs font-medium text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white underline"
+                >
+                  Voltar para a biblioteca
+                </button>
+              </div>
+            }
+          />
+        )}
+
+        {/* Biblioteca de Resultados Gerados */}
+        <section aria-labelledby="results-library-heading" className="space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <h2
+                  id="results-library-heading"
+                  className="font-display text-lg font-bold text-slate-950 dark:text-white"
+                >
+                  Resultados
+                </h2>
+                <span className="rounded-lg border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-semibold font-mono-num text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-[#A1A1AA]">
+                  {filteredLibraryItems.length}
+                </span>
+              </div>
+
+              <div
+                role="tablist"
+                aria-label="Filtrar resultados"
+                className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={libraryFilter === 'all'}
+                  onClick={() => setLibraryFilter('all')}
+                  className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+                    libraryFilter === 'all'
+                      ? 'bg-violet-600 text-white shadow-xs'
+                      : 'text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
+                  }`}
+                >
+                  Todas
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={libraryFilter === 'favorites'}
+                  onClick={() => setLibraryFilter('favorites')}
+                  className={`inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${
+                    libraryFilter === 'favorites'
+                      ? 'bg-violet-600 text-white shadow-xs'
+                      : 'text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
+                  }`}
+                >
+                  <span>Favoritas</span>
+                  {favoritesCount > 0 && (
+                    <span className="font-mono-num opacity-85">({favoritesCount})</span>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative flex-1 sm:w-64 sm:flex-initial">
+                <Search
+                  className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-[#A1A1AA] pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={libraryQuery}
+                  onChange={(e) => setLibraryQuery(e.target.value)}
+                  placeholder="Buscar por cenário ou descrição..."
+                  aria-label="Buscar fotos geradas"
+                  className="w-full rounded-xl border border-slate-300 bg-white pl-8 pr-8 py-1.5 text-xs text-slate-950 placeholder:text-slate-400 focus:border-violet-600 focus:outline-none dark:border-white/12 dark:bg-[#13121B] dark:text-white dark:placeholder:text-[#71717A] dark:focus:border-[#8B5CF6]"
+                />
+                {libraryQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setLibraryQuery('')}
+                    aria-label="Limpar busca de resultados"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-900 dark:text-[#A1A1AA] dark:hover:text-white"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              <Link
+                to="/meu-espaco"
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-violet-600 hover:text-slate-950 dark:border-white/10 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6] dark:hover:text-white transition-colors"
+              >
+                <FolderHeart className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                <span>Meu Espaço</span>
+                <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+
+          {libraryError ? (
+            <div className="rounded-2xl border border-red-500/40 bg-red-50 dark:bg-red-950/25 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-xs sm:text-sm text-red-900 dark:text-red-200">{libraryError}</p>
+              <button
+                type="button"
+                onClick={() => void loadLibrary()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/40 bg-white px-3.5 py-2 text-xs font-semibold text-red-900 hover:bg-red-100 dark:bg-white/5 dark:text-white"
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Tentar novamente</span>
+              </button>
+            </div>
+          ) : loadingLibrary ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
+              {[0, 1, 2, 3].map((slot) => (
+                <div
+                  key={slot}
+                  className="aspect-[3/4] rounded-2xl skeleton-violet border border-slate-200 dark:border-white/10"
+                />
+              ))}
+            </div>
+          ) : filteredLibraryItems.length === 0 && !generating ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 dark:border-white/12 dark:bg-[#121119]/80 px-6 py-10 sm:py-14 text-center space-y-4">
+              <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-[#A855F7]">
+                <ImageIcon className="w-6 h-6" aria-hidden="true" />
+              </div>
+
+              {libraryItems.length === 0 ? (
+                <div className="mx-auto max-w-md space-y-2">
+                  <h3 className="font-display text-base sm:text-lg font-semibold text-slate-950 dark:text-white">
+                    Sua biblioteca de criações começa aqui
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-[#A1A1AA] leading-relaxed">
+                    Todas as fotografias geradas aparecem organizadas neste espaço e ficam salvas automaticamente no seu Meu Espaço. Use a barra inferior para escolher um cenário ou descrever sua cena.
+                  </p>
+                </div>
+              ) : (
+                <div className="mx-auto max-w-md space-y-2">
+                  <h3 className="font-display text-base font-semibold text-slate-950 dark:text-white">
+                    Nenhuma foto encontrada com esse filtro
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+                    Tente limpar a busca ou voltar para a aba Todas.
+                  </p>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                {libraryItems.length === 0 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleModeSwitch('preset');
+                        setScenarioPickerOpen(true);
+                      }}
+                      className="inline-flex items-center gap-2 rounded-xl border border-violet-700 bg-white px-4 py-2 text-xs font-semibold text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:bg-[#191824] dark:text-white dark:hover:bg-[#7C3AED]/20 transition-colors"
+                    >
+                      <LayoutGrid className="w-4 h-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                      <span>Escolher cenário vendo as fotos</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleModeSwitch('free')}
+                      className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:border-violet-600 dark:border-white/12 dark:bg-transparent dark:text-[#D4D4D8] dark:hover:text-white transition-colors"
+                    >
+                      <PenLine className="w-4 h-4" aria-hidden="true" />
+                      <span>Modo Criação Livre</span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLibraryFilter('all');
+                      setLibraryQuery('');
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-violet-700 px-4 py-2 text-xs font-semibold text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15"
+                  >
+                    Limpar filtros
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
+              {generating && (
+                <div className="relative aspect-[3/4] rounded-2xl border border-violet-500/60 bg-white dark:bg-[#14131D] p-4 flex flex-col items-center justify-center text-center gap-3 overflow-hidden shadow-lg shadow-[#7C3AED]/15">
+                  <div className="absolute inset-0 skeleton-violet opacity-50" aria-hidden="true" />
+                  <div className="relative z-10 flex flex-col items-center gap-2.5">
+                    <ButtonSpinner size="md" className="text-violet-700 dark:text-[#A855F7]" />
+                    <p className="font-display text-xs sm:text-sm font-semibold text-slate-950 dark:text-white">
+                      {LOADING_MESSAGES[loadingMsgIdx]}
+                    </p>
+                    <p className="text-[11px] text-slate-600 dark:text-[#A1A1AA] line-clamp-2">
+                      {mode === 'preset'
+                        ? selectedScenario?.title || 'Montando cenário'
+                        : freePrompt.trim() || 'Criação livre'}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {filteredLibraryItems.map((item) => {
+                const isToggling = togglingFavoriteId === item.id;
+                const itemModelShort = getPreferredAiModelOption(
+                  normalizePreferredAiModel(item.model)
+                ).shortLabel;
+                const shortDate = formatShortCreationDate(item.createdAt);
+
+                return (
+                  <article
+                    key={item.id}
+                    className="group relative aspect-[3/4] rounded-2xl border border-slate-300 bg-slate-950 overflow-hidden shadow-sm hover:border-violet-500/70 dark:border-white/10 dark:hover:border-[#8B5CF6]/70 transition-all"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedItem(item)}
+                      aria-label={`Abrir foto ${item.scenarioTitle}`}
+                      className="block w-full h-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+                    >
+                      <ImageWithFallback
+                        src={getMediaUrl(item.url)}
+                        alt={item.scenarioTitle}
+                        className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                      <div
+                        className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#07070B] via-[#07070B]/75 to-transparent pt-14 pb-3 px-3"
+                        aria-hidden="true"
+                      >
+                        <p className="text-xs sm:text-sm font-semibold text-white line-clamp-2 leading-snug">
+                          {item.scenarioTitle}
+                        </p>
+                        <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-white/75 font-mono-num">
+                          <span className="hidden sm:inline truncate">{itemModelShort}</span>
+                          <span className="sm:hidden truncate">{item.categoryName}</span>
+                          {shortDate && <span className="shrink-0">{shortDate}</span>}
+                        </div>
+                      </div>
+                    </button>
+
+                    <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#08080C]/75 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
+                        <ImageIcon className="w-3 h-3 text-[#C4B5FD]" aria-hidden="true" />
+                        <span>{item.aspectRatio || '3:4'}</span>
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isToggling}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleToggleItemFavorite(item.id);
+                      }}
+                      aria-label={item.favorite ? 'Remover dos favoritos' : 'Favoritar foto'}
+                      className={`absolute top-2.5 right-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-sm transition-colors ${
+                        item.favorite
+                          ? 'border-pink-400/60 bg-pink-500/25 text-white'
+                          : 'border-white/15 bg-[#08080C]/70 text-white/85 hover:bg-[#08080C] hover:text-white'
+                      }`}
+                    >
+                      {isToggling ? (
+                        <ButtonSpinner size="sm" />
+                      ) : (
+                        <Heart
+                          className={`w-3.5 h-3.5 ${
+                            item.favorite ? 'fill-[#EC4899] text-[#EC4899]' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Barra fixa inferior do Estúdio */}
+      <CreateDock
+        mode={mode}
+        onModeChange={handleModeSwitch}
+        dockKind={dockKind}
+        onDockKindChange={(nextKind) => {
+          setDockKind(nextKind);
+          if (nextKind === 'preset' || nextKind === 'free') {
+            handleModeSwitch(nextKind);
+          }
+        }}
+        categories={categories}
+        selectedCategoryFilter={selectedCategoryFilter}
+        onCategoryChange={handleCategoryChange}
+        scenarios={activeScenarios}
+        filteredScenarios={filteredScenarios}
+        selectedScenarioId={selectedScenarioId}
+        selectedScenario={selectedScenario}
+        onScenarioChange={(id) => setSelectedScenarioId(id)}
+        onOpenScenarioPicker={() => setScenarioPickerOpen(true)}
+        freePrompt={freePrompt}
+        onFreePromptChange={setFreePrompt}
+        enhancedDraft={enhancedDraft}
+        onEnhancedDraftChange={setEnhancedDraft}
+        enhancing={enhancing}
+        onEnhanceDescription={handleEnhanceDescription}
+        outfit={outfit}
+        onOutfitChange={(value) => {
+          hasEditedScenarioFieldsRef.current = true;
+          setOutfit(value);
+        }}
+        environment={environment}
+        onEnvironmentChange={(value) => {
+          hasEditedScenarioFieldsRef.current = true;
+          setEnvironment(value);
+        }}
+        pose={pose}
+        onPoseChange={(value) => {
+          hasEditedScenarioFieldsRef.current = true;
+          setPose(value);
+        }}
+        lighting={lighting}
+        onLightingChange={(value) => {
+          hasEditedScenarioFieldsRef.current = true;
+          setLighting(value);
+        }}
+        style={style}
+        onStyleChange={(value) => {
+          hasEditedScenarioFieldsRef.current = true;
+          setStyle(value);
+        }}
+        aspectRatio={aspectRatio}
+        onAspectRatioChange={setAspectRatio}
+        customizedCount={customizedCount}
+        hasAnyCustomization={hasAnyCustomization}
+        onRestoreDefaults={handleRestoreDefaults}
+        modelLabel={modelLabel}
+        costCredits={generationCost}
+        hasFaces={hasFaces}
+        hasEnoughCredits={hasEnoughCredits}
+        generating={generating}
+        falBlocked={falBlocked}
+        falLimit={falQuota?.limit ?? 12}
+        canShareInvite={Boolean(user)}
+        copiedInviteNotice={copiedInviteNotice}
+        onShareScenarioInvite={() => void handleShareScenarioInvite(selectedScenarioId)}
+        onGenerate={() => void runGeneration(false)}
+        getMediaUrl={getMediaUrl}
+      />
+
+      {/* Modal: Detalhe / Lightbox de uma foto da biblioteca */}
+      {selectedItem && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Detalhes da foto ${selectedItem.scenarioTitle}`}
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+          onClick={() => setSelectedItem(null)}
+        >
+          <div
+            className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-300 bg-white dark:border-white/15 dark:bg-[#13121A] shadow-2xl grid grid-cols-1 lg:grid-cols-12"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="lg:col-span-7 relative bg-slate-950 flex items-center justify-center min-h-[300px]">
+              <ImageWithFallback
+                src={getMediaUrl(selectedItem.url)}
+                alt={selectedItem.scenarioTitle}
+                className="w-full max-h-[75vh] object-contain"
+              />
+              <div className="absolute bottom-3 left-3 text-xs text-white bg-[#08080C]/85 backdrop-blur-sm px-2.5 py-1 rounded-md border border-white/15">
+                Foto gerada por IA {selectedItem.synthIdMarked ? '· Assinatura digital' : ''}
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 p-5 sm:p-6 flex flex-col justify-between gap-5">
+              <div className="space-y-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
+                      {selectedItem.categoryName}
+                    </p>
+                    <h2 className="mt-1 font-display text-lg font-bold text-slate-950 dark:text-white">
+                      {selectedItem.scenarioTitle}
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Fechar detalhes da foto"
+                    onClick={() => setSelectedItem(null)}
+                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:border-white/12 dark:text-[#A1A1AA] dark:hover:bg-white/5 dark:hover:text-white"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                {selectedItem.promptUsed && (
+                  <p className="text-xs leading-relaxed text-slate-600 dark:text-[#A1A1AA] rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-[#0B0B10] line-clamp-5">
+                    {selectedItem.promptUsed}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2.5">
+                <a
+                  href={getMediaUrl(selectedItem.url)}
+                  download={`promptface-${selectedItem.id}.png`}
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110"
+                >
+                  <Download className="w-4 h-4" aria-hidden="true" />
+                  Baixar em alta resolução
+                </a>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    disabled={generating}
+                    onClick={() => {
+                      setSelectedItem(null);
+                      void runGeneration(false);
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-violet-700 text-xs font-medium text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 disabled:opacity-50"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Gerar novamente</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={generating}
+                    onClick={() => {
+                      setSelectedItem(null);
+                      void runGeneration(true);
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-violet-700 text-xs font-medium text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 disabled:opacity-50"
+                  >
+                    <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Criar variações</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    disabled={togglingFavoriteId === selectedItem.id}
+                    onClick={() => void handleToggleItemFavorite(selectedItem.id)}
+                    className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs font-medium transition-colors disabled:opacity-60 ${
+                      selectedItem.favorite
+                        ? 'border-pink-600 bg-pink-50 text-pink-950 dark:border-[#EC4899] dark:bg-[#EC4899]/15 dark:text-white'
+                        : 'border-slate-300 text-slate-900 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/5'
+                    }`}
+                  >
+                    <Heart
+                      className={`w-3.5 h-3.5 ${
+                        selectedItem.favorite ? 'fill-[#EC4899] text-[#EC4899]' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>{selectedItem.favorite ? 'Favoritada' : 'Favoritar'}</span>
+                  </button>
+
+                  <Link
+                    to={`/studio?foto=${selectedItem.id}`}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-900 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/5"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Editar no Studio</span>
+                  </Link>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void handleShareItem(selectedItem)}
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-900 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/5"
+                >
+                  {copiedNotice ? (
+                    <>
+                      <Check
+                        className="w-4 h-4 text-emerald-600 dark:text-emerald-400"
+                        aria-hidden="true"
+                      />
+                      <span>Link copiado para compartilhar</span>
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="w-4 h-4" aria-hidden="true" />
+                      <span>Compartilhar</span>
+                    </>
+                  )}
+                </button>
+
+                {user && selectedItem.scenarioId && (
+                  <button
+                    type="button"
+                    onClick={() => void handleShareScenarioInvite(selectedItem.scenarioId)}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-violet-600/40 bg-violet-600/10 text-xs font-medium text-violet-700 hover:bg-violet-600/20 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/10 dark:text-[#A855F7] dark:hover:bg-[#8B5CF6]/20"
+                  >
+                    <Gift className="w-4 h-4" aria-hidden="true" />
+                    <span>
+                      {copiedInviteNotice
+                        ? 'Link com convite copiado'
+                        : 'Compartilhar cenário com meu convite'}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1552,7 +1200,6 @@ export function CreatePage() {
           </div>
         </div>
       )}
-
     </div>
   );
 }
