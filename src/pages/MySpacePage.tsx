@@ -138,6 +138,7 @@ function errorMessage(err: unknown, fallback: string): string {
 }
 
 type TabId =
+  | 'resumo'
   | 'fotos'
   | 'favoritos'
   | 'prompts'
@@ -1014,6 +1015,7 @@ export function MySpacePage() {
   };
 
   const tabs: { id: TabId; label: string }[] = [
+    { id: 'resumo', label: 'Resumo' },
     { id: 'fotos', label: 'Minhas fotografias' },
     { id: 'favoritos', label: 'Favoritos' },
     { id: 'prompts', label: 'Histórico de prompts' },
@@ -1183,21 +1185,24 @@ export function MySpacePage() {
         </div>
       ) : (
         <>
-          {!errorMsg && (
-            <>
+          {/* TAB RESUMO: estatísticas, gráficos e histórico — antes ficavam
+              fixos no topo do Meu Espaço em todas as abas e empurravam as
+              fotos para baixo; agora vivem só aqui. */}
+          {activeTab === 'resumo' && !errorMsg && (
+            <div className="space-y-4">
               <MySpaceDashboard
                 generations={generations}
                 remainingCredits={user?.credits ?? 0}
                 planId={subscription?.planId ?? user?.planId}
                 ledger={ledger}
-                defaultExpandedCharts={activeTab === 'creditos'}
+                defaultExpandedCharts
               />
               <MySpaceActivityHistory
                 generations={generations}
                 getMediaUrl={getMediaUrl}
                 downloadingId={downloadingId}
                 deletingPhotoId={deletingPhotoId}
-                defaultExpanded={activeTab === 'historico'}
+                defaultExpanded
                 onDownload={(item) => {
                   const full = generations.find((g) => g.id === item.id);
                   if (full) void handleDownloadImage(full);
@@ -1208,7 +1213,7 @@ export function MySpacePage() {
                   if (full) setLightboxItem(full);
                 }}
               />
-            </>
+            </div>
           )}
           {/* TAB 1 & 2: GALLERY & FAVORITES */}
           {(activeTab === 'fotos' || activeTab === 'favoritos') && (() => {
