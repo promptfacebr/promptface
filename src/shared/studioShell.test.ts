@@ -4,8 +4,10 @@ import {
   computeCreditBarPercent,
   formatCompactCredits,
   formatCreditsPtBr,
+  getActiveFolderForPath,
   getDesktopNavIconClasses,
   getDesktopNavItemClasses,
+  shouldUseStudioShell,
 } from './studioShell';
 
 test('formatCreditsPtBr formats thousands in pt-BR and clamps negatives', () => {
@@ -30,19 +32,51 @@ test('computeCreditBarPercent computes bounded bar fill width', () => {
   assert.equal(computeCreditBarPercent(1600, 1200), 100);
 });
 
-test('desktop pill sidebar styles highlight active route with #7C3AED icon and dark gray rounded bg', () => {
+test('desktop sidebar styles highlight active route with #7C3AED icon and dark gray rounded bg', () => {
   const activeCollapsed = getDesktopNavItemClasses({ isActive: true, expanded: false });
   assert.ok(activeCollapsed.includes('bg-[#22212E]'));
-  assert.ok(activeCollapsed.includes('rounded-2xl'));
-  assert.ok(activeCollapsed.includes('w-10'));
+  assert.ok(activeCollapsed.includes('rounded-xl'));
+  assert.ok(activeCollapsed.includes('w-9'));
 
   const inactiveExpanded = getDesktopNavItemClasses({ isActive: false, expanded: true });
   assert.ok(inactiveExpanded.includes('w-full'));
   assert.ok(inactiveExpanded.includes('justify-start'));
+
+  const nestedSubItem = getDesktopNavItemClasses({
+    isActive: false,
+    expanded: true,
+    nested: true,
+  });
+  assert.ok(nestedSubItem.includes('py-1.5'));
 
   assert.ok(getDesktopNavIconClasses(true).includes('text-[#7C3AED]'));
   const inactiveIcon = getDesktopNavIconClasses(false);
   assert.ok(inactiveIcon.includes('text-[#A1A1AA]'));
   assert.ok(inactiveIcon.includes('group-hover:text-[#7C3AED]'));
 });
+
+test('shouldUseStudioShell routes all authenticated app pages including /perfil-visual and /convites into sidebar shell', () => {
+  assert.equal(shouldUseStudioShell('/', false), false);
+  assert.equal(shouldUseStudioShell('/perfil-visual', false), false);
+  assert.equal(shouldUseStudioShell('/perfil-visual', true), true);
+  assert.equal(shouldUseStudioShell('/convites', true), true);
+  assert.equal(shouldUseStudioShell('/admin', true), true);
+  assert.equal(shouldUseStudioShell('/criar', true), true);
+  assert.equal(shouldUseStudioShell('/lista-de-espera', true), false);
+  assert.equal(shouldUseStudioShell('/minha-fila/abc123', true), false);
+  assert.equal(shouldUseStudioShell('/login', true), false);
+});
+
+test('getActiveFolderForPath maps routes to their sidebar sub-folders', () => {
+  assert.equal(getActiveFolderForPath('/'), null);
+  assert.equal(getActiveFolderForPath('/criar'), 'criacao');
+  assert.equal(getActiveFolderForPath('/cenarios'), 'criacao');
+  assert.equal(getActiveFolderForPath('/studio'), 'criacao');
+  assert.equal(getActiveFolderForPath('/meu-espaco'), 'espaco');
+  assert.equal(getActiveFolderForPath('/perfil-visual'), 'espaco');
+  assert.equal(getActiveFolderForPath('/galeria'), 'espaco');
+  assert.equal(getActiveFolderForPath('/convites'), 'espaco');
+  assert.equal(getActiveFolderForPath('/planos'), 'espaco');
+});
+
 

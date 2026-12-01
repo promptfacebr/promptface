@@ -24,27 +24,65 @@ export function computeCreditBarPercent(
   return Math.min(100, Math.max(8, ratio));
 }
 
+export type StudioFolderId = 'criacao' | 'espaco';
+
+const STANDALONE_AUTH_PATHS = new Set(['/lista-de-espera', '/login', '/256987456']);
+
+export function shouldUseStudioShell(pathname: string, isAuthenticated: boolean): boolean {
+  if (!isAuthenticated) return false;
+  if (STANDALONE_AUTH_PATHS.has(pathname)) return false;
+  if (pathname.startsWith('/minha-fila/')) return false;
+  if (pathname.startsWith('/convite/')) return false;
+  return true;
+}
+
+export function getActiveFolderForPath(pathname: string): StudioFolderId | null {
+  if (
+    pathname === '/criar' ||
+    pathname === '/cenarios' ||
+    pathname === '/studio'
+  ) {
+    return 'criacao';
+  }
+  if (
+    pathname === '/meu-espaco' ||
+    pathname === '/perfil-visual' ||
+    pathname === '/galeria' ||
+    pathname === '/convites' ||
+    pathname === '/planos'
+  ) {
+    return 'espaco';
+  }
+  return null;
+}
+
 export interface SidebarNavStyleOptions {
   isActive: boolean;
   expanded: boolean;
+  nested?: boolean;
 }
 
 export function getDesktopNavItemClasses({
   isActive,
   expanded,
+  nested = false,
 }: SidebarNavStyleOptions): string {
   const layout = expanded
-    ? 'w-full justify-start gap-3 px-3 py-2'
-    : 'mx-auto h-10 w-10 justify-center px-0';
+    ? nested
+      ? 'w-full justify-start gap-2.5 px-2.5 py-1.5 rounded-xl'
+      : 'w-full justify-start gap-3 px-3 py-2 rounded-2xl'
+    : 'mx-auto h-9 w-9 justify-center px-0 rounded-xl';
   const surface = isActive
     ? 'bg-[#22212E] text-white border-white/10 shadow-inner shadow-black/30'
     : 'border-transparent text-[#D4D4D8] hover:bg-white/[0.06] hover:text-white';
-  return `group relative flex items-center rounded-2xl border text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] ${layout} ${surface}`;
+  return `group relative flex items-center border text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] ${layout} ${surface}`;
 }
 
-export function getDesktopNavIconClasses(isActive: boolean): string {
-  return `h-[18px] w-[18px] shrink-0 transition-colors duration-150 ${
+export function getDesktopNavIconClasses(isActive: boolean, nested = false): string {
+  const size = nested ? 'h-[16px] w-[16px]' : 'h-[18px] w-[18px]';
+  return `${size} shrink-0 transition-colors duration-150 ${
     isActive ? 'text-[#7C3AED]' : 'text-[#A1A1AA] group-hover:text-[#7C3AED]'
   }`;
 }
+
 

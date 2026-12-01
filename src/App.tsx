@@ -12,6 +12,7 @@ import { AdminMaintenanceBanner, MaintenanceView } from './components/Maintenanc
 import { NeonBackdrop } from './components/NeonBackdrop';
 import { HomePage } from './pages/HomePage';
 import { normalizeInviteCode } from './shared/invites';
+import { shouldUseStudioShell } from './shared/studioShell';
 
 /**
  * Pré-lançamento (beta fechado, como Superhuman/Arc/Linear): quando a
@@ -162,20 +163,9 @@ function AppShell() {
     !user &&
     !isPrelaunchPublicRoute;
 
-  // Rotas da área logada que usam o shell do estúdio (sidebar) em vez da
-  // Navbar de topo: Início, Cenários, Criar, Studio, Planos, Galeria e
-  // Meu Espaço. As demais rotas (login, convites, perfil visual, admin,
-  // termos etc.) continuam com Navbar + Footer normais.
-  const STUDIO_ROUTES = [
-    '/',
-    '/cenarios',
-    '/criar',
-    '/studio',
-    '/planos',
-    '/galeria',
-    '/meu-espaco',
-  ];
-  const useStudioShell = Boolean(user) && STUDIO_ROUTES.includes(location.pathname);
+  // Todas as rotas da área logada usam o shell lateral do estúdio em vez
+  // da Navbar de topo (mantendo intactos apenas os fluxos públicos/fila/login).
+  const useStudioShell = shouldUseStudioShell(location.pathname, Boolean(user));
 
   const routesElement = (
     <Routes>

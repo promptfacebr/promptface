@@ -1,11 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Camera,
+  ChevronDown,
   Clapperboard,
   Coins,
   Crown,
+  Folder,
   FolderOpen,
+  Gift,
   Home,
   Images,
   LayoutGrid,
@@ -15,6 +18,7 @@ import {
   Shield,
   SlidersHorizontal,
   Sun,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -27,29 +31,30 @@ import {
   computeCreditBarPercent,
   formatCompactCredits,
   formatCreditsPtBr,
+  getActiveFolderForPath,
   getDesktopNavIconClasses,
   getDesktopNavItemClasses,
+  type StudioFolderId,
 } from '../shared/studioShell';
 import { BrandLogo } from './BrandLogo';
 import { CreditIndicator } from './CreditIndicator';
 import { WelcomeTour } from './WelcomeTour';
 
-const PRIMARY_NAV_ITEMS = [
-  {
-    to: '/',
-    label: 'Início',
-    end: true,
-    icon: Home,
-    tour: undefined as string | undefined,
-    badge: undefined as string | undefined,
-  },
+const HOME_NAV_ITEM = {
+  to: '/',
+  label: 'Início',
+  end: true,
+  icon: Home,
+} as const;
+
+const CREATION_NAV_ITEMS = [
   {
     to: '/criar',
     label: 'Criar foto',
     end: false,
     icon: Camera,
-    tour: 'geracao',
-    badge: undefined,
+    tour: 'geracao' as string | undefined,
+    badge: undefined as string | undefined,
   },
   {
     to: '/cenarios',
@@ -78,10 +83,24 @@ const SPACE_NAV_ITEMS = [
     tour: 'perfil' as string | undefined,
   },
   {
+    to: '/perfil-visual',
+    label: 'Perfil Visual',
+    end: false,
+    icon: UserCheck,
+    tour: undefined,
+  },
+  {
     to: '/galeria',
     label: 'Galeria',
     end: false,
     icon: Images,
+    tour: undefined,
+  },
+  {
+    to: '/convites',
+    label: 'Convites',
+    end: false,
+    icon: Gift,
     tour: undefined,
   },
   {
@@ -109,10 +128,26 @@ function DesktopFloatingSidebar({
   const { user, logout } = useAuth();
   const { theme, isDark, toggleTheme } = useTheme();
   const { scenarios } = useCatalog();
+  const location = useLocation();
   const navigate = useNavigate();
   const [tooltip, setTooltip] = useState<CollapsedTooltipState | null>(null);
   const [hasToggled, setHasToggled] = useState(false);
   const [togglePulse, setTogglePulse] = useState(false);
+  const [openFolders, setOpenFolders] = useState<Record<StudioFolderId, boolean>>({
+    criacao: true,
+    espaco: true,
+  });
+
+  const activeFolder = getActiveFolderForPath(location.pathname);
+
+  useEffect(() => {
+    if (!activeFolder) return;
+    setOpenFolders((prev) => (prev[activeFolder] ? prev : { ...prev, [activeFolder]: true }));
+  }, [activeFolder]);
+
+  const toggleFolder = (folderId: StudioFolderId) => {
+    setOpenFolders((prev) => ({ ...prev, [folderId]: !prev[folderId] }));
+  };
 
   useEffect(() => {
     if (!togglePulse) return;
@@ -180,109 +215,294 @@ function DesktopFloatingSidebar({
           </Link>
         </div>
 
-        {/* Navegação */}
+        {/* Navegação com subpastas animadas */}
         <nav
           aria-label="Navegação do estúdio"
           onScroll={hideTooltip}
-          className={`flex-1 overflow-y-auto overflow-x-hidden py-2 space-y-1 ${
-            expanded ? 'px-3' : 'px-2'
+          className={`flex-1 overflow-y-auto overflow-x-hidden py-2 ${
+            expanded ? 'px-3 space-y-1.5' : 'px-2 space-y-0.5'
           }`}
         >
-          {PRIMARY_NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              aria-label={item.label}
-              {...(item.tour ? { 'data-welcome-tour': item.tour } : {})}
-              onMouseEnter={(e) => showTooltip(e.currentTarget, item.label)}
-              onMouseLeave={hideTooltip}
-              onFocus={(e) => showTooltip(e.currentTarget, item.label)}
-              onBlur={hideTooltip}
-              className={({ isActive }) => getDesktopNavItemClasses({ isActive, expanded })}
-            >
-              {({ isActive }) => (
-                <>
-                  <item.icon className={getDesktopNavIconClasses(isActive)} aria-hidden="true" />
-                  {expanded && (
-                    <>
-                      <span className="min-w-0 flex-1 truncate whitespace-nowrap">{item.label}</span>
-                      {item.badge === 'count' && (
-                        <span className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono-num text-[11px] font-medium text-[#A1A1AA]">
-                          {activeScenarioCount}
-                        </span>
-                      )}
-                      {item.badge === 'BETA' && (
-                        <span className="shrink-0 rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
-                          Beta
-                        </span>
-                      )}
-                    </>
-                  )}
-                </>
-              )}
-            </NavLink>
-          ))}
-
-          {/* Vídeo — em breve */}
-          <span
-            aria-disabled="true"
-            tabIndex={0}
-            aria-label="Vídeo — em breve"
-            onMouseEnter={(e) => showTooltip(e.currentTarget, 'Vídeo · Em breve')}
+          {/* Início */}
+          <NavLink
+            to={HOME_NAV_ITEM.to}
+            end={HOME_NAV_ITEM.end}
+            aria-label={HOME_NAV_ITEM.label}
+            onMouseEnter={(e) => showTooltip(e.currentTarget, HOME_NAV_ITEM.label)}
             onMouseLeave={hideTooltip}
-            onFocus={(e) => showTooltip(e.currentTarget, 'Vídeo · Em breve')}
+            onFocus={(e) => showTooltip(e.currentTarget, HOME_NAV_ITEM.label)}
             onBlur={hideTooltip}
-            className={`group flex cursor-default items-center rounded-2xl border border-transparent text-[13px] font-medium text-[#71717A] transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] ${
-              expanded ? 'w-full justify-start gap-3 px-3 py-2' : 'mx-auto h-10 w-10 justify-center px-0'
-            }`}
+            className={({ isActive }) => getDesktopNavItemClasses({ isActive, expanded })}
           >
-            <Clapperboard
-              className="h-[18px] w-[18px] shrink-0 text-[#A1A1AA]/70 transition-colors group-hover:text-[#7C3AED]"
-              aria-hidden="true"
-            />
-            {expanded && (
+            {({ isActive }) => (
               <>
-                <span className="min-w-0 flex-1 truncate whitespace-nowrap">Vídeo</span>
-                <span className="shrink-0 rounded-md border border-[#8B5CF6]/35 bg-[#8B5CF6]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#C4B5FD]">
-                  Em breve
-                </span>
+                <HOME_NAV_ITEM.icon className={getDesktopNavIconClasses(isActive)} aria-hidden="true" />
+                {expanded && (
+                  <span className="min-w-0 flex-1 truncate whitespace-nowrap">{HOME_NAV_ITEM.label}</span>
+                )}
               </>
             )}
-          </span>
+          </NavLink>
 
-          {/* Divisor de seção */}
           {expanded ? (
-            <p className="px-3 pt-2.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">
-              Meu espaço
-            </p>
-          ) : (
-            <div aria-hidden="true" className="mx-auto my-1.5 h-px w-7 bg-white/10" />
-          )}
-
-          {SPACE_NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              aria-label={item.label}
-              {...(item.tour ? { 'data-welcome-tour': item.tour } : {})}
-              onMouseEnter={(e) => showTooltip(e.currentTarget, item.label)}
-              onMouseLeave={hideTooltip}
-              onFocus={(e) => showTooltip(e.currentTarget, item.label)}
-              onBlur={hideTooltip}
-              className={({ isActive }) => getDesktopNavItemClasses({ isActive, expanded })}
-            >
-              {({ isActive }) => (
-                <>
-                  <item.icon className={getDesktopNavIconClasses(isActive)} aria-hidden="true" />
-                  {expanded && (
-                    <span className="min-w-0 flex-1 truncate whitespace-nowrap">{item.label}</span>
+            <>
+              {/* Subpasta: Criação */}
+              <div>
+                <button
+                  type="button"
+                  data-testid="sidebar-folder-criacao"
+                  aria-expanded={openFolders.criacao}
+                  onClick={() => toggleFolder('criacao')}
+                  className="group flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#A1A1AA] transition-colors hover:bg-white/[0.04] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+                >
+                  {openFolders.criacao ? (
+                    <FolderOpen
+                      className={`h-3.5 w-3.5 shrink-0 transition-colors ${
+                        activeFolder === 'criacao'
+                          ? 'text-[#7C3AED]'
+                          : 'text-[#8B5CF6]/80 group-hover:text-[#A855F7]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Folder
+                      className={`h-3.5 w-3.5 shrink-0 transition-colors ${
+                        activeFolder === 'criacao'
+                          ? 'text-[#7C3AED]'
+                          : 'text-[#71717A] group-hover:text-[#A855F7]'
+                      }`}
+                      aria-hidden="true"
+                    />
                   )}
-                </>
-              )}
-            </NavLink>
-          ))}
+                  <span className="min-w-0 flex-1 truncate">Criação</span>
+                  {!openFolders.criacao && activeFolder === 'criacao' && (
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 rounded-full bg-[#7C3AED] shrink-0"
+                    />
+                  )}
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 text-[#71717A] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                      openFolders.criacao ? 'rotate-0' : '-rotate-90'
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                <div
+                  className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                    openFolders.criacao
+                      ? 'grid-rows-[1fr] opacity-100'
+                      : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <div
+                      className={`ml-3.5 mt-0.5 space-y-0.5 border-l border-white/10 pl-2.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                        openFolders.criacao ? 'translate-y-0' : '-translate-y-1.5'
+                      }`}
+                    >
+                      {CREATION_NAV_ITEMS.map((item) => (
+                        <NavLink
+                          key={item.to}
+                          to={item.to}
+                          end={item.end}
+                          aria-label={item.label}
+                          tabIndex={openFolders.criacao ? 0 : -1}
+                          {...(item.tour ? { 'data-welcome-tour': item.tour } : {})}
+                          className={({ isActive }) =>
+                            getDesktopNavItemClasses({ isActive, expanded: true, nested: true })
+                          }
+                        >
+                          {({ isActive }) => (
+                            <>
+                              <item.icon
+                                className={getDesktopNavIconClasses(isActive, true)}
+                                aria-hidden="true"
+                              />
+                              <span className="min-w-0 flex-1 truncate whitespace-nowrap">
+                                {item.label}
+                              </span>
+                              {item.badge === 'count' && (
+                                <span className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono-num text-[10px] font-medium text-[#A1A1AA]">
+                                  {activeScenarioCount}
+                                </span>
+                              )}
+                              {item.badge === 'BETA' && (
+                                <span className="shrink-0 rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-amber-300">
+                                  Beta
+                                </span>
+                              )}
+                            </>
+                          )}
+                        </NavLink>
+                      ))}
+
+                      {/* Vídeo — em breve */}
+                      <span
+                        aria-disabled="true"
+                        className="group flex w-full cursor-default items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-1.5 text-[13px] font-medium text-[#71717A]"
+                      >
+                        <Clapperboard
+                          className="h-[16px] w-[16px] shrink-0 text-[#A1A1AA]/70"
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 flex-1 truncate whitespace-nowrap">Vídeo</span>
+                        <span className="shrink-0 rounded-md border border-[#8B5CF6]/35 bg-[#8B5CF6]/15 px-1.5 py-0.5 text-[9px] font-semibold text-[#C4B5FD]">
+                          Em breve
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Subpasta: Meu Espaço */}
+              <div>
+                <button
+                  type="button"
+                  data-testid="sidebar-folder-espaco"
+                  aria-expanded={openFolders.espaco}
+                  onClick={() => toggleFolder('espaco')}
+                  className="group flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#A1A1AA] transition-colors hover:bg-white/[0.04] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+                >
+                  {openFolders.espaco ? (
+                    <FolderOpen
+                      className={`h-3.5 w-3.5 shrink-0 transition-colors ${
+                        activeFolder === 'espaco'
+                          ? 'text-[#7C3AED]'
+                          : 'text-[#8B5CF6]/80 group-hover:text-[#A855F7]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Folder
+                      className={`h-3.5 w-3.5 shrink-0 transition-colors ${
+                        activeFolder === 'espaco'
+                          ? 'text-[#7C3AED]'
+                          : 'text-[#71717A] group-hover:text-[#A855F7]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="min-w-0 flex-1 truncate">Meu Espaço</span>
+                  {!openFolders.espaco && activeFolder === 'espaco' && (
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 rounded-full bg-[#7C3AED] shrink-0"
+                    />
+                  )}
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 text-[#71717A] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                      openFolders.espaco ? 'rotate-0' : '-rotate-90'
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                <div
+                  className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                    openFolders.espaco
+                      ? 'grid-rows-[1fr] opacity-100'
+                      : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <div
+                      className={`ml-3.5 mt-0.5 space-y-0.5 border-l border-white/10 pl-2.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                        openFolders.espaco ? 'translate-y-0' : '-translate-y-1.5'
+                      }`}
+                    >
+                      {SPACE_NAV_ITEMS.map((item) => (
+                        <NavLink
+                          key={item.to}
+                          to={item.to}
+                          end={item.end}
+                          aria-label={item.label}
+                          tabIndex={openFolders.espaco ? 0 : -1}
+                          {...(item.tour ? { 'data-welcome-tour': item.tour } : {})}
+                          className={({ isActive }) =>
+                            getDesktopNavItemClasses({ isActive, expanded: true, nested: true })
+                          }
+                        >
+                          {({ isActive }) => (
+                            <>
+                              <item.icon
+                                className={getDesktopNavIconClasses(isActive, true)}
+                                aria-hidden="true"
+                              />
+                              <span className="min-w-0 flex-1 truncate whitespace-nowrap">
+                                {item.label}
+                              </span>
+                            </>
+                          )}
+                        </NavLink>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Modo recolhido: atalhos diretos de 1 clique com tooltips */}
+              {CREATION_NAV_ITEMS.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  aria-label={item.label}
+                  {...(item.tour ? { 'data-welcome-tour': item.tour } : {})}
+                  onMouseEnter={(e) => showTooltip(e.currentTarget, item.label)}
+                  onMouseLeave={hideTooltip}
+                  onFocus={(e) => showTooltip(e.currentTarget, item.label)}
+                  onBlur={hideTooltip}
+                  className={({ isActive }) => getDesktopNavItemClasses({ isActive, expanded: false })}
+                >
+                  {({ isActive }) => (
+                    <item.icon className={getDesktopNavIconClasses(isActive)} aria-hidden="true" />
+                  )}
+                </NavLink>
+              ))}
+
+              <span
+                aria-disabled="true"
+                tabIndex={0}
+                aria-label="Vídeo — em breve"
+                onMouseEnter={(e) => showTooltip(e.currentTarget, 'Vídeo · Em breve')}
+                onMouseLeave={hideTooltip}
+                onFocus={(e) => showTooltip(e.currentTarget, 'Vídeo · Em breve')}
+                onBlur={hideTooltip}
+                className="group mx-auto flex h-9 w-9 cursor-default items-center justify-center rounded-xl border border-transparent text-[#71717A] transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+              >
+                <Clapperboard
+                  className="h-[18px] w-[18px] shrink-0 text-[#A1A1AA]/70 transition-colors group-hover:text-[#7C3AED]"
+                  aria-hidden="true"
+                />
+              </span>
+
+              <div aria-hidden="true" className="mx-auto my-1 h-px w-7 bg-white/10" />
+
+              {SPACE_NAV_ITEMS.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  aria-label={item.label}
+                  {...(item.tour ? { 'data-welcome-tour': item.tour } : {})}
+                  onMouseEnter={(e) => showTooltip(e.currentTarget, item.label)}
+                  onMouseLeave={hideTooltip}
+                  onFocus={(e) => showTooltip(e.currentTarget, item.label)}
+                  onBlur={hideTooltip}
+                  className={({ isActive }) => getDesktopNavItemClasses({ isActive, expanded: false })}
+                >
+                  {({ isActive }) => (
+                    <item.icon className={getDesktopNavIconClasses(isActive)} aria-hidden="true" />
+                  )}
+                </NavLink>
+              ))}
+            </>
+          )}
 
           {user?.role === 'admin' && (
             <NavLink
@@ -552,7 +772,23 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
   const { theme, isDark, toggleTheme } = useTheme();
   const { scenarios } = useCatalog();
+  const location = useLocation();
   const navigate = useNavigate();
+  const [openFolders, setOpenFolders] = useState<Record<StudioFolderId, boolean>>({
+    criacao: true,
+    espaco: true,
+  });
+
+  const activeFolder = getActiveFolderForPath(location.pathname);
+
+  useEffect(() => {
+    if (!activeFolder) return;
+    setOpenFolders((prev) => (prev[activeFolder] ? prev : { ...prev, [activeFolder]: true }));
+  }, [activeFolder]);
+
+  const toggleFolder = (folderId: StudioFolderId) => {
+    setOpenFolders((prev) => ({ ...prev, [folderId]: !prev[folderId] }));
+  };
 
   const planInfo = getPlanDisplayInfo(user?.planId);
   const credits = user?.credits ?? 0;
@@ -588,86 +824,172 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
         </Link>
       </div>
 
-      {/* Navegação */}
+      {/* Navegação com subpastas animadas */}
       <nav
         aria-label="Navegação do estúdio"
-        className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3 space-y-1"
+        className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3 space-y-1.5"
       >
-        {PRIMARY_NAV_ITEMS.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            onClick={onNavigate}
-            className={navItemClass}
-          >
-            {({ isActive }) => (
-              <>
-                <item.icon
-                  className={`h-4 w-4 shrink-0 transition-colors ${
-                    isActive
-                      ? 'text-violet-700 dark:text-[#7C3AED]'
-                      : 'text-slate-500 group-hover:text-slate-800 dark:text-[#71717A] dark:group-hover:text-[#7C3AED]'
-                  }`}
-                  aria-hidden="true"
-                />
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                {item.badge === 'count' && (
-                  <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono-num text-[11px] font-medium text-slate-600 dark:bg-white/[0.06] dark:text-[#A1A1AA]">
-                    {activeScenarioCount}
-                  </span>
-                )}
-                {item.badge === 'BETA' && (
-                  <span className="shrink-0 rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                    Beta
-                  </span>
-                )}
-              </>
-            )}
-          </NavLink>
-        ))}
-
-        {/* Vídeo — em breve */}
-        <span
-          aria-disabled="true"
-          title="Criação de vídeos com o seu rosto — em breve"
-          className="flex cursor-default items-center gap-2.5 rounded-xl border border-transparent px-3 py-2 text-[13px] font-medium text-slate-400 dark:text-[#71717A]"
+        <NavLink
+          to={HOME_NAV_ITEM.to}
+          end={HOME_NAV_ITEM.end}
+          onClick={onNavigate}
+          className={navItemClass}
         >
-          <Clapperboard className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate">Vídeo</span>
-          <span className="shrink-0 rounded-md border border-violet-500/30 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:border-[#8B5CF6]/35 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
-            Em breve
-          </span>
-        </span>
+          {({ isActive }) => (
+            <>
+              <HOME_NAV_ITEM.icon
+                className={`h-4 w-4 shrink-0 transition-colors ${
+                  isActive
+                    ? 'text-violet-700 dark:text-[#7C3AED]'
+                    : 'text-slate-500 group-hover:text-slate-800 dark:text-[#71717A] dark:group-hover:text-[#7C3AED]'
+                }`}
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1 truncate">{HOME_NAV_ITEM.label}</span>
+            </>
+          )}
+        </NavLink>
 
-        {/* Divisor de seção */}
-        <p className="px-3 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-[#71717A]">
-          Meu espaço
-        </p>
-
-        {SPACE_NAV_ITEMS.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            onClick={onNavigate}
-            className={navItemClass}
+        {/* Subpasta: Criação */}
+        <div>
+          <button
+            type="button"
+            aria-expanded={openFolders.criacao}
+            onClick={() => toggleFolder('criacao')}
+            className="group flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-[#A1A1AA] dark:hover:bg-white/[0.04] dark:hover:text-white"
           >
-            {({ isActive }) => (
-              <>
-                <item.icon
-                  className={`h-4 w-4 shrink-0 transition-colors ${
-                    isActive
-                      ? 'text-violet-700 dark:text-[#7C3AED]'
-                      : 'text-slate-500 group-hover:text-slate-800 dark:text-[#71717A] dark:group-hover:text-[#7C3AED]'
-                  }`}
-                  aria-hidden="true"
-                />
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              </>
+            {openFolders.criacao ? (
+              <FolderOpen className="h-3.5 w-3.5 shrink-0 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+            ) : (
+              <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             )}
-          </NavLink>
-        ))}
+            <span className="min-w-0 flex-1 truncate">Criação</span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 shrink-0 transition-transform duration-300 ${
+                openFolders.criacao ? 'rotate-0' : '-rotate-90'
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+
+          <div
+            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+              openFolders.criacao
+                ? 'grid-rows-[1fr] opacity-100'
+                : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+            }`}
+          >
+            <div className="overflow-hidden">
+              <div className="ml-3 mt-0.5 space-y-0.5 border-l border-slate-200 pl-2.5 dark:border-white/10">
+                {CREATION_NAV_ITEMS.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    onClick={onNavigate}
+                    className={navItemClass}
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <item.icon
+                          className={`h-4 w-4 shrink-0 transition-colors ${
+                            isActive
+                              ? 'text-violet-700 dark:text-[#7C3AED]'
+                              : 'text-slate-500 group-hover:text-slate-800 dark:text-[#71717A] dark:group-hover:text-[#7C3AED]'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                        {item.badge === 'count' && (
+                          <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono-num text-[11px] font-medium text-slate-600 dark:bg-white/[0.06] dark:text-[#A1A1AA]">
+                            {activeScenarioCount}
+                          </span>
+                        )}
+                        {item.badge === 'BETA' && (
+                          <span className="shrink-0 rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                            Beta
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </NavLink>
+                ))}
+
+                {/* Vídeo — em breve */}
+                <span
+                  aria-disabled="true"
+                  title="Criação de vídeos com o seu rosto — em breve"
+                  className="flex cursor-default items-center gap-2.5 rounded-xl border border-transparent px-3 py-2 text-[13px] font-medium text-slate-400 dark:text-[#71717A]"
+                >
+                  <Clapperboard className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 flex-1 truncate">Vídeo</span>
+                  <span className="shrink-0 rounded-md border border-violet-500/30 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:border-[#8B5CF6]/35 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
+                    Em breve
+                  </span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Subpasta: Meu Espaço */}
+        <div>
+          <button
+            type="button"
+            aria-expanded={openFolders.espaco}
+            onClick={() => toggleFolder('espaco')}
+            className="group flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-[#A1A1AA] dark:hover:bg-white/[0.04] dark:hover:text-white"
+          >
+            {openFolders.espaco ? (
+              <FolderOpen className="h-3.5 w-3.5 shrink-0 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+            ) : (
+              <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span className="min-w-0 flex-1 truncate">Meu Espaço</span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 shrink-0 transition-transform duration-300 ${
+                openFolders.espaco ? 'rotate-0' : '-rotate-90'
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+
+          <div
+            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+              openFolders.espaco
+                ? 'grid-rows-[1fr] opacity-100'
+                : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+            }`}
+          >
+            <div className="overflow-hidden">
+              <div className="ml-3 mt-0.5 space-y-0.5 border-l border-slate-200 pl-2.5 dark:border-white/10">
+                {SPACE_NAV_ITEMS.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    onClick={onNavigate}
+                    className={navItemClass}
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <item.icon
+                          className={`h-4 w-4 shrink-0 transition-colors ${
+                            isActive
+                              ? 'text-violet-700 dark:text-[#7C3AED]'
+                              : 'text-slate-500 group-hover:text-slate-800 dark:text-[#71717A] dark:group-hover:text-[#7C3AED]'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                      </>
+                    )}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
 
         {user?.role === 'admin' && (
           <NavLink to="/admin" onClick={onNavigate} className={navItemClass}>
