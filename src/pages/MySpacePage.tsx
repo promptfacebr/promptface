@@ -1036,6 +1036,11 @@ export function MySpacePage() {
     folders
   ).length;
 
+  // Fila — números REAIS das gerações (nada inventado): concluídas e
+  // pendentes vêm do status que já existe em GenerationItem.
+  const completedCount = generations.filter((g) => g.status === 'completed').length;
+  const pendingCount = generations.filter((g) => g.status === 'pending').length;
+
   return (
     <div
       className={`mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8 ${
@@ -1102,6 +1107,20 @@ export function MySpacePage() {
           </button>
         </div>
       </div>
+
+      {/* Fila — números reais das gerações */}
+      {!loading && (
+        <div className="flex flex-wrap items-center gap-2" aria-label="Status das gerações">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 dark:border-white/15 dark:bg-[#17171F] dark:text-white">
+            <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            Geradas: {completedCount} de {generations.length}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 dark:border-white/15 dark:bg-[#17171F] dark:text-white">
+            <History className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+            Em andamento: {pendingCount}
+          </span>
+        </div>
+      )}
 
       {/* Vídeo com seu rosto — em breve (anúncio visual, sem funcionalidade) */}
       <section
