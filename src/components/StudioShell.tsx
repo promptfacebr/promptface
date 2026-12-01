@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   Camera,
-  ChevronsRight,
   Clapperboard,
   Coins,
   Crown,
@@ -113,6 +112,13 @@ function DesktopFloatingSidebar({
   const navigate = useNavigate();
   const [tooltip, setTooltip] = useState<CollapsedTooltipState | null>(null);
   const [hasToggled, setHasToggled] = useState(false);
+  const [togglePulse, setTogglePulse] = useState(false);
+
+  useEffect(() => {
+    if (!togglePulse) return;
+    const timer = window.setTimeout(() => setTogglePulse(false), 240);
+    return () => window.clearTimeout(timer);
+  }, [togglePulse]);
 
   const planInfo = getPlanDisplayInfo(user?.planId);
   const credits = user?.credits ?? 0;
@@ -469,22 +475,59 @@ function DesktopFloatingSidebar({
               aria-label={expanded ? 'Recolher menu lateral' : 'Expandir menu lateral'}
               onClick={() => {
                 setHasToggled(true);
+                setTogglePulse(true);
                 onToggleExpanded();
               }}
               onMouseEnter={(e) => showTooltip(e.currentTarget, 'Expandir')}
               onMouseLeave={hideTooltip}
               onFocus={(e) => showTooltip(e.currentTarget, 'Expandir')}
               onBlur={hideTooltip}
-              className={`group flex h-8 items-center justify-center rounded-xl border border-white/10 bg-[#14141C] text-[#A1A1AA] transition-colors duration-150 hover:border-[#7C3AED]/55 hover:bg-[#22212E] hover:text-[#7C3AED] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] ${
-                expanded ? 'w-full' : 'mx-auto w-10'
+              className={`group flex h-9 items-center justify-center rounded-xl border border-white/10 bg-[#14141C] text-[#A1A1AA] transition-all duration-200 hover:border-[#7C3AED]/55 hover:bg-[#22212E] hover:text-[#A78BFA] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] motion-reduce:transition-none ${
+                expanded ? 'w-full' : 'mx-auto w-9'
               }`}
             >
-              <ChevronsRight
-                className={`h-4 w-4 transition-transform duration-300 ${
-                  expanded ? 'rotate-180' : ''
-                }`}
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
                 aria-hidden="true"
-              />
+                className={`h-[17px] w-[17px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                  togglePulse ? 'scale-90' : 'scale-100 group-hover:scale-105'
+                }`}
+              >
+                {/* Preenchimento sutil da coluna lateral do ícone ao expandir */}
+                <rect
+                  x="3.75"
+                  y="3.75"
+                  rx="2"
+                  height="16.5"
+                  className={`fill-[#7C3AED] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                    expanded ? 'w-[7px] opacity-35' : 'w-[4.75px] opacity-15 group-hover:opacity-25'
+                  }`}
+                />
+                {/* Moldura externa arredondada */}
+                <rect
+                  x="3"
+                  y="3"
+                  width="18"
+                  height="18"
+                  rx="3.5"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                />
+                {/* Divisória vertical que desliza ao abrir/recolher */}
+                <line
+                  x1="8.75"
+                  y1="3.5"
+                  x2="8.75"
+                  y2="20.5"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  className={`transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                    expanded ? 'translate-x-[2.25px]' : 'translate-x-0'
+                  }`}
+                />
+              </svg>
             </button>
           </div>
         </div>
