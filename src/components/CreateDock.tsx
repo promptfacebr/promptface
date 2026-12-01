@@ -521,8 +521,9 @@ export function CreateDock({
             e.preventDefault();
             onGenerate();
           }}
-          className="pf-dock-glow rounded-2xl border border-transparent bg-white p-2.5 sm:p-3 shadow-2xl shadow-slate-900/15 dark:bg-[#13121A] dark:shadow-black/80 space-y-2"
+          className="pf-dock-glow rounded-2xl p-[1.5px] shadow-2xl shadow-slate-900/15 dark:shadow-black/80"
         >
+          <div className="relative z-10 rounded-[calc(1rem-1.5px)] bg-white p-2.5 sm:p-3 dark:bg-[#13121A] space-y-2">
           {generating && generationProgress && (
             <div
               data-testid="create-dock-progress"
@@ -793,6 +794,7 @@ export function CreateDock({
                 )}
               </button>
             </div>
+          </div>
           </div>
         </form>
       </div>

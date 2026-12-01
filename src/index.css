@@ -263,8 +263,11 @@
 }
 
 /* Borda luminosa estilo Google/Gemini para a barra fixa de criação (/criar):
-   dois arcos complementares (violeta, brilho claro e magenta/índigo) percorrem
-   o contorno em loop contínuo, acompanhados por uma aura externa suave. */
+   a barra externa (::before) preenche exatamente o padding de 1.5px com arcos
+   luminosos contínuos em violeta, branco suave e magenta, enquanto a superfície
+   interna opaca (z-10, raio concêntrico calc(1rem - 1.5px)) cobre o centro sem
+   deixar vazamentos. A aura externa (::after) não usa mask, garantindo difusão
+   suave sem criar uma segunda borda cortada ao redor dos cantos. */
 .pf-dock-glow {
   position: relative;
   isolation: isolate;
@@ -275,89 +278,72 @@
   content: '';
   position: absolute;
   pointer-events: none;
-  border-radius: calc(1rem + 1px);
-  animation: pf-snake-spin 5.6s linear infinite;
+  animation: pf-snake-spin 5.8s linear infinite;
 }
 
 .pf-dock-glow::before {
-  inset: -1px;
-  z-index: 2;
-  padding: 1.5px;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
   background: conic-gradient(
     from var(--pf-snake-angle),
-    rgba(124, 58, 237, 0.24) 0deg,
-    rgba(168, 85, 247, 0.72) 32deg,
-    rgba(245, 243, 255, 0.96) 54deg,
-    rgba(236, 72, 153, 0.8) 78deg,
-    rgba(124, 58, 237, 0.18) 115deg,
-    rgba(99, 102, 241, 0.16) 175deg,
-    rgba(139, 92, 246, 0.68) 212deg,
-    rgba(233, 213, 255, 0.92) 236deg,
-    rgba(236, 72, 153, 0.78) 262deg,
-    rgba(124, 58, 237, 0.2) 305deg,
-    rgba(124, 58, 237, 0.24) 360deg
+    rgba(124, 58, 237, 0.32) 0deg,
+    rgba(168, 85, 247, 0.72) 28deg,
+    rgba(245, 243, 255, 0.96) 56deg,
+    rgba(236, 72, 153, 0.82) 86deg,
+    rgba(124, 58, 237, 0.34) 128deg,
+    rgba(99, 102, 241, 0.28) 172deg,
+    rgba(139, 92, 246, 0.68) 208deg,
+    rgba(233, 213, 255, 0.94) 238deg,
+    rgba(236, 72, 153, 0.78) 268deg,
+    rgba(124, 58, 237, 0.34) 312deg,
+    rgba(124, 58, 237, 0.32) 360deg
   );
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-  opacity: 0.78;
+  opacity: 0.85;
   transition: opacity 0.25s ease;
 }
 
 .dark .pf-dock-glow::before {
   background: conic-gradient(
     from var(--pf-snake-angle),
-    rgba(255, 255, 255, 0.12) 0deg,
-    rgba(168, 85, 247, 0.85) 30deg,
-    rgba(255, 255, 255, 0.98) 52deg,
-    rgba(236, 72, 153, 0.88) 76deg,
-    rgba(99, 102, 241, 0.22) 118deg,
-    rgba(255, 255, 255, 0.1) 175deg,
-    rgba(139, 92, 246, 0.82) 210deg,
-    rgba(245, 243, 255, 0.95) 235deg,
-    rgba(236, 72, 153, 0.85) 262deg,
-    rgba(99, 102, 241, 0.2) 305deg,
-    rgba(255, 255, 255, 0.12) 360deg
+    rgba(139, 92, 246, 0.3) 0deg,
+    rgba(168, 85, 247, 0.84) 28deg,
+    rgba(255, 255, 255, 0.98) 54deg,
+    rgba(236, 72, 153, 0.88) 84deg,
+    rgba(139, 92, 246, 0.34) 128deg,
+    rgba(99, 102, 241, 0.26) 174deg,
+    rgba(168, 85, 247, 0.82) 208deg,
+    rgba(245, 243, 255, 0.96) 236deg,
+    rgba(236, 72, 153, 0.86) 266deg,
+    rgba(139, 92, 246, 0.32) 312deg,
+    rgba(139, 92, 246, 0.3) 360deg
   );
-  opacity: 0.92;
+  opacity: 0.95;
 }
 
 .pf-dock-glow::after {
-  inset: -3px;
-  z-index: -1;
-  padding: 5px;
+  inset: -1px;
+  z-index: 0;
+  border-radius: calc(1rem + 1px);
   background: conic-gradient(
     from var(--pf-snake-angle),
     transparent 0deg,
-    rgba(139, 92, 246, 0.34) 42deg,
-    rgba(236, 72, 153, 0.32) 74deg,
-    transparent 125deg,
-    transparent 185deg,
-    rgba(99, 102, 241, 0.28) 222deg,
-    rgba(168, 85, 247, 0.36) 256deg,
-    transparent 310deg,
+    rgba(139, 92, 246, 0.28) 38deg,
+    rgba(236, 72, 153, 0.28) 78deg,
+    transparent 130deg,
+    transparent 184deg,
+    rgba(99, 102, 241, 0.24) 218deg,
+    rgba(168, 85, 247, 0.3) 258deg,
+    transparent 312deg,
     transparent 360deg
   );
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-  filter: blur(10px);
-  opacity: 0.4;
+  filter: blur(12px);
+  opacity: 0.38;
   transition: opacity 0.3s ease;
 }
 
 .dark .pf-dock-glow::after {
-  opacity: 0.65;
+  opacity: 0.58;
 }
 
 .pf-dock-glow:hover::before,
@@ -372,7 +358,7 @@
 
 .dark .pf-dock-glow:hover::after,
 .dark .pf-dock-glow:focus-within::after {
-  opacity: 0.88;
+  opacity: 0.8;
 }
 
 .pf-dock-glow[data-generating='true']::before,
