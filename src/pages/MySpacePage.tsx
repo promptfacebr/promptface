@@ -53,6 +53,7 @@ import {
 } from '../lib/db';
 import { useToast } from '../context/ToastContext';
 import { ImageWithFallback } from '../components/ImageWithFallback';
+import { MediaCardSkeletonGrid, MetricCardSkeletonRow } from '../components/CardSkeleton';
 import { MySpaceDashboard } from '../components/MySpaceDashboard';
 import { MySpaceActivityHistory } from '../components/MySpaceActivityHistory';
 import { PhotoLightboxModal } from '../components/PhotoLightboxModal';
@@ -1195,7 +1196,17 @@ export function MySpacePage() {
       )}
 
       {loading ? (
-        <div className="h-64 rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10" />
+        <div className="space-y-6" data-testid="myspace-loading-skeleton">
+          <MetricCardSkeletonRow count={4} />
+          <MediaCardSkeletonGrid
+            count={4}
+            aspectClassName="aspect-[5/6]"
+            columnsClassName="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+            showFooterLines
+            showActionBar
+            testId="myspace-cards-skeleton-grid"
+          />
+        </div>
       ) : (
         <>
           {!errorMsg && (
@@ -1296,6 +1307,7 @@ export function MySpacePage() {
                             <ImageWithFallback
                               src={project.coverUrl}
                               alt=""
+                              showSkeleton
                               className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.04]"
                             />
                           ) : (

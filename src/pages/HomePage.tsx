@@ -112,6 +112,7 @@ export function HomePage() {
                     key={item.image}
                     src={item.image}
                     alt={`${item.caption} — Demonstração com o mesmo modelo`}
+                    showSkeleton
                     decoding="async"
                     className="pf-hero-fade w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
                   />
@@ -203,6 +204,7 @@ export function HomePage() {
                 <ImageWithFallback
                   src={cat.image}
                   alt={cat.name}
+                  showSkeleton
                   loading="lazy"
                   decoding="async"
                   className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
@@ -252,6 +254,7 @@ export function HomePage() {
                 <ImageWithFallback
                   src={scenario.image}
                   alt={scenario.title}
+                  showSkeleton
                   loading="lazy"
                   decoding="async"
                   className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"

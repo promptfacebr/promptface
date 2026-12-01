@@ -129,6 +129,7 @@ export function MySpaceActivityHistory({
                     <ImageWithFallback
                       src={getMediaUrl(item.url)}
                       alt={item.scenarioTitle}
+                      showSkeleton
                       className="w-full h-full object-cover"
                     />
                   </button>

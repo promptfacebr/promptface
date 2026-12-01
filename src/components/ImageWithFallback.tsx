@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ImageOff } from 'lucide-react';
+import { resolveImageRenderMode } from '../shared/imageLoaderState';
 
 interface ImageWithFallbackProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   src: string;
   alt: string;
   className?: string;
+  wrapperClassName?: string;
   showSkeleton?: boolean;
 }
 
@@ -12,6 +14,7 @@ export function ImageWithFallback({
   src,
   alt,
   className = '',
+  wrapperClassName = 'w-full h-full',
   showSkeleton = false,
   onError,
   onLoad,
@@ -34,7 +37,14 @@ export function ImageWithFallback({
     }
   }, [src, showSkeleton]);
 
-  if (failed || !src) {
+  const mode = resolveImageRenderMode({
+    src,
+    failed,
+    loaded,
+    showSkeleton,
+  });
+
+  if (mode === 'fallback') {
     return (
       <div
         role="img"
@@ -68,14 +78,20 @@ export function ImageWithFallback({
     );
   }
 
+  const isLoading = mode === 'loading';
+
   return (
-    <div className="relative w-full h-full overflow-hidden">
-      {!loaded && (
+    <div className={`relative overflow-hidden ${wrapperClassName}`.trim()}>
+      {isLoading && (
         <div
           aria-hidden="true"
           data-testid="image-skeleton-loader"
-          className="absolute inset-0 skeleton-violet"
-        />
+          className="absolute inset-0 bg-slate-100 dark:bg-[#12111C]"
+        >
+          <div className="w-full h-full skeleton-violet flex items-center justify-center">
+            <span className="h-7 w-7 rounded-full border border-violet-500/35 bg-white/40 dark:border-[#A855F7]/35 dark:bg-[#8B5CF6]/15 animate-ping [animation-duration:2.2s]" />
+          </div>
+        </div>
       )}
       <img
         ref={imgRef}
@@ -92,7 +108,7 @@ export function ImageWithFallback({
           onError?.(e);
         }}
         className={`${className} transition-opacity duration-300 ${
-          loaded ? 'opacity-100' : 'opacity-0'
+          isLoading ? 'opacity-0' : 'opacity-100'
         }`}
         {...rest}
       />

@@ -28,6 +28,7 @@ import {
 import { ButtonSpinner } from '../components/ButtonSpinner';
 import { ExpandableTextField } from '../components/ExpandableTextField';
 import { ImageWithFallback } from '../components/ImageWithFallback';
+import { MediaCardSkeletonGrid } from '../components/CardSkeleton';
 import { ProfileAvatar } from '../components/ProfileAvatar';
 
 const EMPTY_PROFILE: VisualProfileData = {
@@ -328,7 +329,12 @@ export function VisualProfilePage() {
             Minhas referências faciais ({faces.length})
           </h3>
           {loading ? (
-            <div className="h-32 rounded-xl skeleton-violet" />
+            <MediaCardSkeletonGrid
+              count={4}
+              aspectClassName="aspect-[3/4]"
+              columnsClassName="grid-cols-2 sm:grid-cols-4"
+              testId="visual-profile-faces-skeleton"
+            />
           ) : faces.length === 0 ? (
             <div
               data-testid="default-avatar-showcase"
@@ -385,6 +391,7 @@ export function VisualProfilePage() {
                   <ImageWithFallback
                     src={getMediaUrl(face.url)}
                     alt="Referência facial privada"
+                    showSkeleton
                     className="w-full h-full object-cover"
                   />
                   <button

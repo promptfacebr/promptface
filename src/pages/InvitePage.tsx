@@ -217,7 +217,14 @@ export function InvitePage() {
               data-testid="invite-link-value"
               className="w-full min-h-[46px] px-3.5 sm:px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm text-slate-950 font-mono-num break-all select-all flex items-center dark:border-white/15 dark:bg-[#0D0D14] dark:text-white"
             >
-              {loading ? 'Carregando seu link...' : inviteLink ?? '—'}
+              {loading ? (
+                <span
+                  aria-label="Carregando seu link..."
+                  className="inline-block h-4 w-56 max-w-full skeleton-text"
+                />
+              ) : (
+                inviteLink ?? '—'
+              )}
             </div>
           </div>
 
@@ -289,9 +296,16 @@ export function InvitePage() {
                   </span>
                 </div>
 
-                <p className="font-display text-3xl font-bold text-slate-950 dark:text-white font-mono-num">
-                  {item.value}
-                </p>
+                {loading ? (
+                  <div
+                    aria-hidden="true"
+                    className="h-9 w-24 rounded-lg skeleton-violet"
+                  />
+                ) : (
+                  <p className="font-display text-3xl font-bold text-slate-950 dark:text-white font-mono-num">
+                    {item.value}
+                  </p>
+                )}
 
                 <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">{item.helper}</p>
               </div>
@@ -378,7 +392,31 @@ export function InvitePage() {
           </span>
         </div>
 
-        {friends.length === 0 ? (
+        {loading ? (
+          <ul className="divide-y divide-slate-200 dark:divide-white/10" aria-hidden="true">
+            {[0, 1, 2].map((slot) => (
+              <li
+                key={slot}
+                className="px-5 sm:px-6 py-4 flex items-center justify-between gap-4"
+              >
+                <div className="space-y-2 flex-1">
+                  <div
+                    className="h-3.5 w-40 skeleton-text"
+                    style={{ animationDelay: `${slot * 100}ms` }}
+                  />
+                  <div
+                    className="h-2.5 w-28 skeleton-text"
+                    style={{ animationDelay: `${slot * 100 + 60}ms` }}
+                  />
+                </div>
+                <div
+                  className="h-6 w-20 rounded-full skeleton-violet shrink-0"
+                  style={{ animationDelay: `${slot * 100 + 120}ms` }}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : friends.length === 0 ? (
           <p className="px-5 sm:px-6 py-8 text-center text-sm text-slate-600 dark:text-[#A1A1AA]">
             Ninguém entrou pelo seu link ainda. Compartilhe e ganhe{' '}
             {INVITE_REWARD_CREDITS} créditos por amigo.

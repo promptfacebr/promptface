@@ -46,6 +46,7 @@ import { CREATE_TOUR_SEEN_KEY, CreateTour } from '../components/CreateTour';
 import { isDesktopTourViewport } from '../shared/spotlightTour';
 import { PriorityWaitlistCard } from '../components/PriorityWaitlistCard';
 import { ImageWithFallback } from '../components/ImageWithFallback';
+import { MediaCardSkeletonGrid } from '../components/CardSkeleton';
 import { ProfileAvatar } from '../components/ProfileAvatar';
 import { CreateDock, type CreateDockKind } from '../components/CreateDock';
 import {
@@ -690,14 +691,12 @@ export function CreatePage() {
               </button>
             </div>
           ) : loadingLibrary ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
-              {[0, 1, 2, 3].map((slot) => (
-                <div
-                  key={slot}
-                  className="aspect-[3/4] rounded-2xl skeleton-violet border border-slate-200 dark:border-white/10"
-                />
-              ))}
-            </div>
+            <MediaCardSkeletonGrid
+              count={4}
+              aspectClassName="aspect-[3/4]"
+              columnsClassName="grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"
+              testId="create-library-skeleton-grid"
+            />
           ) : filteredLibraryItems.length === 0 && !generating ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 dark:border-white/12 dark:bg-[#121119]/80 px-6 py-10 sm:py-14 text-center space-y-4">
               <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-[#A855F7]">
@@ -801,6 +800,7 @@ export function CreatePage() {
                       <ImageWithFallback
                         src={getMediaUrl(item.url)}
                         alt={item.scenarioTitle}
+                        showSkeleton
                         className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
                       />
                       <div
@@ -1175,6 +1175,7 @@ export function CreatePage() {
                           <ImageWithFallback
                             src={getMediaUrl(s.image)}
                             alt={s.title}
+                            showSkeleton
                             className="w-full h-full object-cover object-top"
                           />
                           {active && (

@@ -38,24 +38,79 @@
   }
 }
 
-@keyframes shimmer-violet {
+@keyframes pf-shimmer-sweep {
   0% {
-    background-position: -200% 0;
+    transform: translate3d(-115%, 0, 0);
   }
   100% {
-    background-position: 200% 0;
+    transform: translate3d(115%, 0, 0);
   }
 }
 
-.skeleton-violet {
-  background: linear-gradient(
-    90deg,
-    rgba(226, 232, 240, 0.9) 0%,
-    rgba(124, 58, 237, 0.16) 50%,
-    rgba(226, 232, 240, 0.9) 100%
-  );
-  background-size: 200% 100%;
-  animation: shimmer-violet 2s infinite linear;
+@keyframes pf-skeleton-breathe {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@layer components {
+  .skeleton-violet {
+    position: relative;
+    overflow: hidden;
+    background-color: rgba(226, 232, 240, 0.9);
+    background-image: linear-gradient(
+      120deg,
+      rgba(226, 232, 240, 0.94) 0%,
+      rgba(237, 233, 254, 0.96) 50%,
+      rgba(226, 232, 240, 0.94) 100%
+    );
+    animation: pf-skeleton-breathe 2.1s ease-in-out infinite;
+  }
+
+  .skeleton-violet::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      105deg,
+      transparent 15%,
+      rgba(255, 255, 255, 0.72) 45%,
+      rgba(139, 92, 246, 0.2) 55%,
+      transparent 85%
+    );
+    transform: translate3d(-115%, 0, 0);
+    animation: pf-shimmer-sweep 1.65s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    will-change: transform;
+  }
+
+  .skeleton-text {
+    position: relative;
+    overflow: hidden;
+    border-radius: 9999px;
+    background-color: rgba(203, 213, 225, 0.72);
+    animation: pf-skeleton-breathe 2.1s ease-in-out infinite;
+  }
+
+  .skeleton-text::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      105deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.75) 50%,
+      transparent 80%
+    );
+    transform: translate3d(-115%, 0, 0);
+    animation: pf-shimmer-sweep 1.65s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    will-change: transform;
+  }
 }
 
 /* Entrada suave em cascata (listas: amigos convidados, galeria). */
@@ -166,13 +221,37 @@
 }
 
 .dark .skeleton-violet {
-  background: linear-gradient(
-    90deg,
-    rgba(23, 23, 31, 0.95) 0%,
-    rgba(124, 58, 237, 0.22) 50%,
-    rgba(23, 23, 31, 0.95) 100%
+  background-color: rgba(24, 24, 34, 0.96);
+  background-image: linear-gradient(
+    120deg,
+    rgba(23, 23, 33, 0.96) 0%,
+    rgba(38, 29, 58, 0.92) 50%,
+    rgba(23, 23, 33, 0.96) 100%
   );
-  background-size: 200% 100%;
+}
+
+.dark .skeleton-violet::after {
+  background: linear-gradient(
+    105deg,
+    transparent 15%,
+    rgba(139, 92, 246, 0.24) 45%,
+    rgba(236, 72, 153, 0.14) 54%,
+    rgba(255, 255, 255, 0.09) 60%,
+    transparent 85%
+  );
+}
+
+.dark .skeleton-text {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.dark .skeleton-text::after {
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(168, 85, 247, 0.28) 50%,
+    transparent 80%
+  );
 }
 
 .pf-filter-original {

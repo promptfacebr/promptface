@@ -293,7 +293,9 @@ export function CreateDock({
                       <ImageWithFallback
                         src={getMediaUrl(selectedScenario.image)}
                         alt={selectedScenario.title}
-                        className="h-12 w-10 shrink-0 rounded-lg object-cover object-top"
+                        showSkeleton
+                        wrapperClassName="h-12 w-10 shrink-0 rounded-lg"
+                        className="h-full w-full object-cover object-top"
                       />
                       <div className="min-w-0">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
@@ -528,7 +530,9 @@ export function CreateDock({
                   <ImageWithFallback
                     src={getMediaUrl(selectedScenario.image)}
                     alt={selectedScenario.title}
-                    className="h-9 w-8 shrink-0 rounded-lg object-cover object-top border border-slate-300 dark:border-white/15"
+                    showSkeleton
+                    wrapperClassName="h-9 w-8 shrink-0 rounded-lg border border-slate-300 dark:border-white/15"
+                    className="h-full w-full object-cover object-top"
                   />
                 )}
                 <span className="min-w-0 flex-1">

@@ -198,10 +198,10 @@ export function WaitlistPanelPage() {
         </header>
         {loading ? (
           <div className="space-y-4" role="status" aria-live="polite">
-            <div className="h-6 w-40 rounded-lg bg-slate-200 dark:bg-white/10 animate-pulse" />
-            <div className="h-44 rounded-2xl bg-slate-200 dark:bg-white/10 animate-pulse" />
-            <div className="h-36 rounded-2xl bg-slate-200 dark:bg-white/10 animate-pulse" />
-            <div className="h-28 rounded-2xl bg-slate-200 dark:bg-white/10 animate-pulse" />
+            <div className="h-6 w-40 skeleton-text" />
+            <div className="h-44 rounded-2xl skeleton-violet border border-slate-200 dark:border-white/10" />
+            <div className="h-36 rounded-2xl skeleton-violet border border-slate-200 dark:border-white/10" style={{ animationDelay: '110ms' }} />
+            <div className="h-28 rounded-2xl skeleton-violet border border-slate-200 dark:border-white/10" style={{ animationDelay: '220ms' }} />
             <p className="text-center text-sm text-slate-500 dark:text-[#A1A1AA]">Abrindo seu painel…</p>
           </div>
         ) : loadError || !data ? (

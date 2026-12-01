@@ -9,6 +9,7 @@ import {
   type CommunityGalleryItem,
 } from '../lib/db';
 import { ImageWithFallback } from '../components/ImageWithFallback';
+import { MediaCardSkeletonGrid } from '../components/CardSkeleton';
 import { buildWhatsAppShareUrl } from '../shared/socialShare';
 
 /**
@@ -120,20 +121,14 @@ export function GalleryPage() {
       </header>
 
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[0, 1, 2, 3, 4, 5].map((index) => (
-            <div
-              key={index}
-              className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface overflow-hidden animate-pulse"
-            >
-              <div className="aspect-[3/4] bg-slate-200 dark:bg-white/10" />
-              <div className="p-4 space-y-2">
-                <div className="h-4 w-2/3 rounded bg-slate-200 dark:bg-white/10" />
-                <div className="h-3 w-1/3 rounded bg-slate-200 dark:bg-white/10" />
-              </div>
-            </div>
-          ))}
-        </div>
+        <MediaCardSkeletonGrid
+          count={6}
+          aspectClassName="aspect-[3/4]"
+          columnsClassName="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+          showFooterLines
+          showActionBar
+          testId="gallery-skeleton-grid"
+        />
       ) : loadError ? (
         <div className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface p-8 text-center">
           <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">{loadError}</p>
@@ -178,11 +173,14 @@ export function GalleryPage() {
                 key={item.id}
                 className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface overflow-hidden"
               >
-                <ImageWithFallback
-                  src={item.imageUrl}
-                  alt={`Foto "${item.scenarioTitle}" criada por ${item.authorName}`}
-                  className="w-full aspect-[3/4] object-cover"
-                />
+                <div className="aspect-[3/4] w-full overflow-hidden bg-slate-900">
+                  <ImageWithFallback
+                    src={item.imageUrl}
+                    alt={`Foto "${item.scenarioTitle}" criada por ${item.authorName}`}
+                    showSkeleton
+                    className="w-full h-full object-cover"
+                  />
+                </div>
                 <div className="p-4">
                   <h2 className="font-display text-base font-semibold text-slate-950 dark:text-white truncate">
                     {item.scenarioTitle}

@@ -244,6 +244,7 @@ export function ScenariosPage() {
                 <ImageWithFallback
                   src={scenario.image}
                   alt={scenario.title}
+                  showSkeleton
                   loading="lazy"
                   decoding="async"
                   className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"

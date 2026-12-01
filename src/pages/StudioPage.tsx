@@ -450,11 +450,20 @@ export function StudioPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 xl:col-span-8 space-y-3">
             <div className="h-12 rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10" />
-            <div className="h-[460px] rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10" />
-            <div className="h-24 rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10" />
+            <div
+              className="h-[460px] rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10"
+              style={{ animationDelay: '100ms' }}
+            />
+            <div
+              className="h-24 rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10"
+              style={{ animationDelay: '200ms' }}
+            />
           </div>
           <div className="lg:col-span-5 xl:col-span-4 space-y-5">
-            <div className="h-96 rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10" />
+            <div
+              className="h-96 rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10"
+              style={{ animationDelay: '150ms' }}
+            />
           </div>
         </div>
       </div>
@@ -516,7 +525,9 @@ export function StudioPage() {
             <ImageWithFallback
               src={getMediaUrl(thumbUrl)}
               alt={g.scenarioTitle}
-              className="w-10 h-12 rounded-lg object-cover object-top shrink-0 border border-slate-200 dark:border-white/10"
+              showSkeleton
+              wrapperClassName="w-10 h-12 rounded-lg shrink-0 border border-slate-200 dark:border-white/10"
+              className="w-full h-full object-cover object-top"
             />
             <span className="min-w-0">
               <span className="block truncate text-sm font-medium text-slate-950 dark:text-white">
@@ -549,7 +560,9 @@ export function StudioPage() {
           <ImageWithFallback
             src={getMediaUrl(selectedGen.url)}
             alt="Versão original"
-            className="w-10 h-12 rounded-lg object-cover object-top shrink-0 border border-slate-200 dark:border-white/10"
+            showSkeleton
+            wrapperClassName="w-10 h-12 rounded-lg shrink-0 border border-slate-200 dark:border-white/10"
+            className="w-full h-full object-cover object-top"
           />
           <span className="min-w-0 text-left">
             <span className="font-semibold text-slate-950 dark:text-white block">
@@ -582,7 +595,9 @@ export function StudioPage() {
               <ImageWithFallback
                 src={getMediaUrl(ver.url)}
                 alt={`Edição v${idx + 1}`}
-                className="w-10 h-12 rounded-lg object-cover object-top shrink-0 border border-slate-200 dark:border-white/10"
+                showSkeleton
+                wrapperClassName="w-10 h-12 rounded-lg shrink-0 border border-slate-200 dark:border-white/10"
+                className="w-full h-full object-cover object-top"
               />
               <span className="min-w-0 text-left">
                 <span className="font-semibold text-slate-950 dark:text-white block">
@@ -999,6 +1014,7 @@ export function StudioPage() {
                     <ImageWithFallback
                       src={getMediaUrl(thumbUrl)}
                       alt={g.scenarioTitle}
+                      showSkeleton
                       className="w-full h-full object-cover object-top"
                     />
                     {g.versions.length > 0 && (
