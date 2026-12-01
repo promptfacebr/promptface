@@ -4,7 +4,6 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
-  Clapperboard,
   Copy,
   Gift,
   Image as ImageIcon,
@@ -791,35 +790,6 @@ export function CreateDock({
                 >
                   <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Livre</span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={isCopy}
-                  onClick={() => {
-                    onDockKindChange('copy');
-                    onModeChange('copy');
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
-                    isCopy
-                      ? 'bg-white text-slate-950 shadow-xs dark:bg-[#7C3AED] dark:text-white'
-                      : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
-                  }`}
-                >
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Copiar</span>
-                </button>
-                <button
-                  type="button"
-                  disabled
-                  aria-disabled="true"
-                  title="Criação de vídeos com o seu rosto — em breve"
-                  className="hidden cursor-not-allowed items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-400 opacity-70 sm:inline-flex dark:text-[#71717A]"
-                >
-                  <Clapperboard className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Vídeo</span>
-                  <span className="rounded bg-violet-600/15 px-1 py-px text-[9px] font-bold uppercase tracking-wider text-violet-700 dark:bg-white/15 dark:text-[#E9D5FF]">
-                    Em breve
-                  </span>
                 </button>
               </div>
 

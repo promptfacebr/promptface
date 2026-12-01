@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Clapperboard,
   Coins,
+  Copy,
   Crown,
   Folder,
   FolderOpen,
@@ -55,6 +56,14 @@ const CREATION_NAV_ITEMS = [
     end: false,
     icon: Camera,
     tour: 'geracao' as string | undefined,
+    badge: undefined as string | undefined,
+  },
+  {
+    to: '/criar?modo=copiar',
+    label: 'Copiar foto',
+    end: false,
+    icon: Copy,
+    tour: undefined,
     badge: undefined as string | undefined,
   },
   {
@@ -132,6 +141,20 @@ function DesktopFloatingSidebar({
   const location = useLocation();
   const navigate = useNavigate();
   const [tooltip, setTooltip] = useState<CollapsedTooltipState | null>(null);
+  /**
+   * O modo Copiar vive em /criar?modo=copiar. O NavLink sozinho marcaria
+   * 'Criar foto' e 'Copiar foto' como ativos ao mesmo tempo (só olha o
+   * caminho e ignora a query), então o ativo real é resolvido aqui.
+   */
+  const isCopyMode =
+    location.pathname === '/criar' &&
+    new URLSearchParams(location.search).get('modo') === 'copiar';
+  const resolveCreationNavActive = (to: string, navIsActive: boolean) =>
+    to === '/criar?modo=copiar'
+      ? isCopyMode
+      : to === '/criar'
+        ? navIsActive && !isCopyMode
+        : navIsActive;
   const [hasToggled, setHasToggled] = useState(false);
   const [togglePulse, setTogglePulse] = useState(false);
   const [openFolders, setOpenFolders] = useState<Record<StudioFolderId, boolean>>({
@@ -312,13 +335,20 @@ function DesktopFloatingSidebar({
                           tabIndex={openFolders.criacao ? 0 : -1}
                           {...(item.tour ? { 'data-welcome-tour': item.tour } : {})}
                           className={({ isActive }) =>
-                            getDesktopNavItemClasses({ isActive, expanded: true, nested: true })
+                            getDesktopNavItemClasses({
+                              isActive: resolveCreationNavActive(item.to, isActive),
+                              expanded: true,
+                              nested: true,
+                            })
                           }
                         >
                           {({ isActive }) => (
                             <>
                               <item.icon
-                                className={getDesktopNavIconClasses(isActive, true)}
+                                className={getDesktopNavIconClasses(
+                                  resolveCreationNavActive(item.to, isActive),
+                                  true,
+                                )}
                                 aria-hidden="true"
                               />
                               <span className="min-w-0 flex-1 truncate whitespace-nowrap">
@@ -458,10 +488,20 @@ function DesktopFloatingSidebar({
                   onMouseLeave={hideTooltip}
                   onFocus={(e) => showTooltip(e.currentTarget, item.label)}
                   onBlur={hideTooltip}
-                  className={({ isActive }) => getDesktopNavItemClasses({ isActive, expanded: false })}
+                  className={({ isActive }) =>
+                    getDesktopNavItemClasses({
+                      isActive: resolveCreationNavActive(item.to, isActive),
+                      expanded: false,
+                    })
+                  }
                 >
                   {({ isActive }) => (
-                    <item.icon className={getDesktopNavIconClasses(isActive)} aria-hidden="true" />
+                    <item.icon
+                      className={getDesktopNavIconClasses(
+                        resolveCreationNavActive(item.to, isActive),
+                      )}
+                      aria-hidden="true"
+                    />
                   )}
                 </NavLink>
               ))}
@@ -787,6 +827,20 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
     criacao: true,
     espaco: true,
   });
+  /**
+   * O modo Copiar vive em /criar?modo=copiar. O NavLink sozinho marcaria
+   * 'Criar foto' e 'Copiar foto' como ativos ao mesmo tempo (só olha o
+   * caminho e ignora a query), então o ativo real é resolvido aqui.
+   */
+  const isCopyMode =
+    location.pathname === '/criar' &&
+    new URLSearchParams(location.search).get('modo') === 'copiar';
+  const resolveCreationNavActive = (to: string, navIsActive: boolean) =>
+    to === '/criar?modo=copiar'
+      ? isCopyMode
+      : to === '/criar'
+        ? navIsActive && !isCopyMode
+        : navIsActive;
 
   const activeFolder = getActiveFolderForPath(location.pathname);
 
@@ -896,13 +950,15 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
                     to={item.to}
                     end={item.end}
                     onClick={onNavigate}
-                    className={navItemClass}
+                    className={({ isActive }) =>
+                      navItemClass({ isActive: resolveCreationNavActive(item.to, isActive) })
+                    }
                   >
                     {({ isActive }) => (
                       <>
                         <item.icon
                           className={`h-4 w-4 shrink-0 transition-colors ${
-                            isActive
+                            resolveCreationNavActive(item.to, isActive)
                               ? 'text-violet-700 dark:text-[#7C3AED]'
                               : 'text-slate-500 group-hover:text-slate-800 dark:text-[#71717A] dark:group-hover:text-[#7C3AED]'
                           }`}
