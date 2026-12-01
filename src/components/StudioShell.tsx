@@ -545,11 +545,7 @@ function DesktopFloatingSidebar({
                     aria-hidden="true"
                     className="h-6 w-6 rounded-full object-cover"
                   />
-                  <span
-                    aria-hidden="true"
-                    className="pf-coin-shine"
-                    style={{ '--pf-coin-mask': `url("${CREDIT_COIN_P_URL}")` } as React.CSSProperties}
-                  />
+                  <span aria-hidden="true" className="pf-coin-shine" />
                 </span>
               </div>
 
@@ -594,11 +590,7 @@ function DesktopFloatingSidebar({
                   aria-hidden="true"
                   className="h-6 w-6 rounded-full object-cover"
                 />
-                <span
-                  aria-hidden="true"
-                  className="pf-coin-shine"
-                  style={{ '--pf-coin-mask': `url("${CREDIT_COIN_P_URL}")` } as React.CSSProperties}
-                />
+                <span aria-hidden="true" className="pf-coin-shine" />
               </span>
               <span className="font-mono-num text-[10px] font-bold leading-none text-white">
                 {compactCredits}
