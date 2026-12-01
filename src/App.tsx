@@ -243,7 +243,7 @@ function AppShell() {
   }
 
   return (
-    <div className="relative min-h-screen flex flex-col bg-slate-50 text-slate-950 dark:bg-[#08080C] dark:text-white overflow-x-hidden transition-colors duration-200">
+    <div className="relative min-h-screen flex flex-col bg-slate-50 text-slate-950 dark:bg-[#08080C] dark:text-white overflow-x-clip transition-colors duration-200">
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 pf-ambient-bg" />
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 pf-ambient-grid" />
       <NeonBackdrop />

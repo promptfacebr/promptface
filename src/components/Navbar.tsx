@@ -37,14 +37,15 @@ export function Navbar() {
   return (
     <>
     <header className="sticky top-0 z-40 border-b border-slate-300/90 bg-white/95 dark:border-white/10 dark:bg-[#08080C]/90 backdrop-blur-md transition-colors duration-200">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between gap-3 md:gap-6">
+      <div className="mx-auto max-w-6xl px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4 md:gap-6">
         {/* Zone 1: Brand lockup */}
         <Link
           to="/"
           aria-label="PromptFace — Página inicial"
-          className="inline-flex items-center whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6] rounded-lg"
+          className="inline-flex min-w-0 items-center whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6] rounded-lg"
         >
-          <BrandLogo size="md" animateEntrance />
+          <BrandLogo size="sm" animateEntrance className="sm:hidden" />
+          <BrandLogo size="md" animateEntrance className="hidden sm:inline-flex" />
         </Link>
 
         {/* Zone 2: Concise single-line navigation links */}
@@ -126,7 +127,7 @@ export function Navbar() {
             dentro do menu (não cabia no cabeçalho junto com o resto). Em telas
             muito estreitas (< 360px) o saldo some do cabeçalho — ele continua
             no menu, em "Meu Espaço (X créditos)". */}
-        <div className="md:hidden flex items-center gap-2 shrink-0">
+        <div className="md:hidden flex items-center gap-1.5 sm:gap-2 shrink-0">
           <span className="max-[359px]:hidden inline-flex">
             {user && <CreditIndicator compact />}
           </span>
@@ -136,7 +137,7 @@ export function Navbar() {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? 'Fechar menu' : 'Abrir menu'}
-            className="inline-flex items-center justify-center w-11 h-11 rounded-xl border border-slate-300 text-slate-950 hover:bg-slate-100 dark:border-white/10 dark:text-white dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6]"
+            className="inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 shrink-0 rounded-xl border border-slate-300 text-slate-950 hover:bg-slate-100 dark:border-white/10 dark:text-white dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6]"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>

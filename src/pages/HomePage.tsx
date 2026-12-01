@@ -45,7 +45,7 @@ export function HomePage() {
   }, {});
 
   return (
-    <div className="relative overflow-x-hidden">
+    <div className="relative overflow-x-clip">
       {/* Subtle ambient violet glow behind Hero */}
       <div
         aria-hidden="true"

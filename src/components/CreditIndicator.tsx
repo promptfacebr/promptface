@@ -54,16 +54,21 @@ export function CreditIndicator({ compact = false }: CreditIndicatorProps) {
           ? 'Seus créditos estão acabando — ver planos'
           : 'Seus créditos — ver Meu Espaço'
       }
-      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6] ${
+      className={`inline-flex items-center rounded-xl border font-semibold whitespace-nowrap shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6] ${
+        compact ? 'gap-1 px-2.5 py-1.5 text-[11px]' : 'gap-1.5 px-3 py-2 text-xs'
+      } ${
         lowCredits
           ? 'border-amber-500/60 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 dark:text-amber-300 dark:hover:bg-amber-500/25'
           : 'border-violet-300/70 bg-violet-100 text-violet-800 hover:bg-violet-200 dark:border-violet-400/30 dark:bg-violet-500/15 dark:text-violet-100 dark:hover:border-[#8B5CF6] dark:hover:bg-violet-500/25'
       } ${justChanged ? 'animate-pulse ring-2 ring-violet-500/60' : ''}`}
     >
       {lowCredits ? (
-        <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <AlertTriangle className={compact ? 'w-3.5 h-3.5 shrink-0' : 'w-4 h-4 shrink-0'} aria-hidden="true" />
       ) : (
-        <Coins className="w-4 h-4 shrink-0 text-violet-700 dark:text-[#8B5CF6]" aria-hidden="true" />
+        <Coins
+          className={`${compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} shrink-0 text-violet-700 dark:text-[#8B5CF6]`}
+          aria-hidden="true"
+        />
       )}
       <span className="font-mono-num">
         {compact ? `${user.credits} cr` : `${user.credits} créditos`}

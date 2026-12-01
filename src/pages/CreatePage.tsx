@@ -48,7 +48,7 @@ import { PriorityWaitlistCard } from '../components/PriorityWaitlistCard';
 import { ExpandableTextField } from '../components/ExpandableTextField';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { ProfileAvatar } from '../components/ProfileAvatar';
-import { PromptBar, type PromptBarMode } from '../components/PromptBar';
+import { formatCreditsPtBr } from '../shared/studioShell';
 
 interface FaceSummary {
   id: string;
@@ -135,10 +135,6 @@ export function CreatePage() {
       ? (fromUrl as string)
       : '3:4';
   });
-
-  // Barra de prompt fixa embaixo (Foto/Vídeo): o modo Vídeo só mostra o
-  // estado honesto "em breve" — a criação de vídeo chega na Fase 3.
-  const [promptBarMode, setPromptBarMode] = useState<PromptBarMode>('foto');
 
   // Free mode
   const [freePrompt, setFreePrompt] = useState(initialPromptParam);
@@ -573,14 +569,14 @@ export function CreatePage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12 pb-24 sm:pb-24 lg:pb-12 space-y-6 sm:space-y-8">
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-5 sm:py-7 lg:py-8 space-y-5 sm:space-y-6">
       {/* Studio Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-2 border-b border-slate-200 dark:border-white/10">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
             Estúdio de geração
           </p>
-          <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
+          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
             Criar nova fotografia
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-[#A1A1AA]">
@@ -593,7 +589,7 @@ export function CreatePage() {
             type="button"
             onClick={() => setTourOpen((prev) => !prev)}
             aria-expanded={tourOpen}
-            className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors ${
               tourOpen
                 ? 'border-violet-600 bg-violet-50 text-violet-900 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/20 dark:text-white'
                 : 'border-slate-300 bg-white text-slate-700 hover:border-violet-600 hover:text-slate-950 dark:border-white/10 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6] dark:hover:text-white'
@@ -603,10 +599,10 @@ export function CreatePage() {
             <span>Como usar</span>
           </button>
 
-          <div className="inline-flex items-center gap-3 rounded-xl border border-slate-300 bg-white dark:border-[#8B5CF6]/30 dark:bg-[#17171F] px-4 py-2.5 shadow-sm dark:shadow-none">
+          <div className="inline-flex items-center gap-2.5 rounded-xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#13121B] px-3.5 py-2 shadow-xs dark:shadow-none">
             <span className="text-xs text-slate-600 dark:text-[#A1A1AA]">Seu saldo</span>
             <span className="text-sm font-bold text-slate-950 dark:text-white font-mono-num">
-              {user?.credits ?? 0} créditos
+              {formatCreditsPtBr(user?.credits)} créditos
             </span>
           </div>
         </div>
@@ -1557,38 +1553,6 @@ export function CreatePage() {
         </div>
       )}
 
-      {/* Barra de prompt fixa embaixo — aciona o fluxo que já existe */}
-      <PromptBar
-        mode={promptBarMode}
-        onModeChange={setPromptBarMode}
-        prompt={freePrompt}
-        onPromptChange={(value) => {
-          setFreePrompt(value);
-          if (mode !== 'free') setMode('free');
-        }}
-        modelLabel={getPreferredAiModelOption(effectiveGenerationModel.model).shortLabel}
-        costCredits={promptBarMode === 'video' ? null : generationCost}
-        aspectRatio={aspectRatio}
-        onAspectRatioChange={setAspectRatio}
-        aspectOptions={CUSTOMIZATION_OPTIONS.aspectRatios}
-        hasFace={hasFaces}
-        onGenerate={() => {
-          if (promptBarMode === 'video') {
-            setErrorMsg(
-              'Criação de vídeos com o seu rosto em breve — chega na Fase 3. Nenhum crédito foi descontado.'
-            );
-            return;
-          }
-          void runGeneration(false);
-        }}
-        generateDisabled={
-          promptBarMode === 'foto' &&
-          (!hasFaces || !hasEnoughCredits || falBlocked || generating)
-        }
-        generateLabel={
-          promptBarMode === 'video' ? 'Vídeo em breve' : 'Gerar foto'
-        }
-      />
     </div>
   );
 }

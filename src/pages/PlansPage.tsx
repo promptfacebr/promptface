@@ -227,7 +227,7 @@ export function PlansPage() {
     : null;
 
   return (
-    <div className="relative overflow-x-hidden">
+    <div className="relative overflow-x-clip">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-24 left-1/2 w-[820px] h-[420px] rounded-full bg-[radial-gradient(circle_at_center,rgba(124,58,237,0.1)_0%,rgba(168,85,247,0.03)_48%,transparent_72%)] dark:bg-[radial-gradient(circle_at_center,rgba(124,58,237,0.2)_0%,rgba(168,85,247,0.06)_48%,transparent_72%)] blur-3xl pf-hero-glow"
