@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom';
 import {
   ArrowUp,
   Check,
+  ChevronDown,
   Clapperboard,
   Copy,
   Gift,
   Image as ImageIcon,
   LayoutGrid,
+  Lock,
   PenLine,
   RotateCcw,
   SlidersHorizontal,
@@ -18,6 +20,11 @@ import {
 import type { CategoryItem, ScenarioItem } from '../shared/catalog';
 import { CUSTOMIZATION_OPTIONS } from '../shared/catalog';
 import { CREDIT_COSTS } from '../shared/rules';
+import {
+  PREFERRED_AI_MODELS,
+  canUseProModel,
+  type PreferredAiModelId,
+} from '../shared/aiModels';
 import { ButtonSpinner } from './ButtonSpinner';
 import { ExpandableTextField } from './ExpandableTextField';
 import { ImageWithFallback } from './ImageWithFallback';
@@ -62,6 +69,9 @@ interface CreateDockProps {
   hasAnyCustomization: boolean;
   onRestoreDefaults: () => void;
   modelLabel: string;
+  preferredModel: PreferredAiModelId;
+  onPreferredModelChange: (model: PreferredAiModelId) => void;
+  userCredits: number;
   costCredits: number;
   hasFaces: boolean;
   hasEnoughCredits: boolean;
@@ -124,6 +134,9 @@ export function CreateDock({
   hasAnyCustomization,
   onRestoreDefaults,
   modelLabel,
+  preferredModel,
+  onPreferredModelChange,
+  userCredits,
   costCredits,
   hasFaces,
   hasEnoughCredits,
@@ -138,15 +151,92 @@ export function CreateDock({
   getMediaUrl,
 }: CreateDockProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
 
   useEffect(() => {
-    if (!settingsOpen) return;
+    if (!settingsOpen && !modelMenuOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSettingsOpen(false);
+      if (e.key === 'Escape') {
+        setSettingsOpen(false);
+        setModelMenuOpen(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [settingsOpen]);
+  }, [settingsOpen, modelMenuOpen]);
+
+  const canUsePro = canUseProModel(userCredits);
+
+  /**
+   * Escolha do modelo ali mesmo no /criar, sem sair da página: as 3
+   * opções do Perfil Visual, com o custo de cada uma. O Pro fica travado
+   * quando o saldo não cobre 1 foto Pro (20 créditos) — mesma trava do
+   * Perfil Visual — e o botão some para o plano quando travado.
+   */
+  const renderModelOptions = () => (
+    <div role="listbox" aria-label="Modelo da foto" className="space-y-1.5">
+      {PREFERRED_AI_MODELS.map((option) => {
+        const isPro = option.id === 'gemini-nano-banana-pro';
+        const locked = isPro && !canUsePro;
+        const selected = preferredModel === option.id;
+        const cost = isPro ? CREDIT_COSTS.generate_pro : CREDIT_COSTS.generate;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            role="option"
+            aria-selected={selected}
+            disabled={locked}
+            onClick={() => {
+              onPreferredModelChange(option.id);
+              setModelMenuOpen(false);
+            }}
+            className={`flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
+              selected
+                ? 'border-violet-600/60 bg-violet-50 dark:border-[#8B5CF6]/60 dark:bg-[#7C3AED]/20'
+                : 'border-slate-200 bg-white hover:border-violet-400 dark:border-white/10 dark:bg-[#0B0B10] dark:hover:border-white/25'
+            } ${locked ? 'cursor-not-allowed opacity-70' : ''}`}
+          >
+            <span
+              className={`mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
+                selected
+                  ? 'border-[#7C3AED] bg-[#7C3AED] text-white'
+                  : 'border-slate-300 dark:border-white/25'
+              }`}
+              aria-hidden="true"
+            >
+              {selected && <Check className="h-3 w-3" />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="text-xs font-semibold text-slate-950 dark:text-white">
+                  {option.label}
+                </span>
+                <span className="rounded-full bg-violet-600/10 px-1.5 py-px text-[10px] font-bold text-violet-700 dark:bg-white/10 dark:text-[#C4B5FD]">
+                  {cost} créditos
+                </span>
+              </span>
+              <span className="mt-0.5 block text-[11px] leading-snug text-slate-600 dark:text-[#A1A1AA]">
+                {locked
+                  ? 'Precisa de 20 créditos para 1 foto Pro — recarregue para desbloquear.'
+                  : option.description}
+              </span>
+              {locked && (
+                <Link
+                  to="/planos"
+                  onClick={(e) => e.stopPropagation()}
+                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-violet-700 hover:underline dark:text-[#A855F7]"
+                >
+                  <Lock className="h-3 w-3" aria-hidden="true" />
+                  Ver planos
+                </Link>
+              )}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
 
   const isVideo = dockKind === 'video';
   const isPreset = dockKind === 'preset';
@@ -162,6 +252,16 @@ export function CreateDock({
           aria-label="Fechar ajustes da criação"
           onClick={() => setSettingsOpen(false)}
           className="fixed inset-0 z-20 bg-black/40 backdrop-blur-[1px]"
+        />
+      )}
+
+      {/* Backdrop transparente para fechar o menu de modelo ao clicar fora */}
+      {modelMenuOpen && (
+        <button
+          type="button"
+          aria-label="Fechar escolha de modelo"
+          onClick={() => setModelMenuOpen(false)}
+          className="fixed inset-0 z-20 bg-transparent"
         />
       )}
 
@@ -203,23 +303,13 @@ export function CreateDock({
               </div>
             </div>
 
-            {/* Mobile: alternância rápida de modo + qualidade + rosto */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:hidden">
+            {/* Mobile: escolha do modelo ali mesmo + formato */}
+            <div className="grid grid-cols-1 gap-3 md:hidden">
               <div className="space-y-1.5">
                 <span className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]">
-                  Qualidade PromptFace
+                  Modelo da foto — toque para trocar sem sair daqui
                 </span>
-                <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-white/10 dark:bg-[#0B0B10]">
-                  <span className="font-semibold text-slate-950 dark:text-white truncate">
-                    {modelLabel}
-                  </span>
-                  <Link
-                    to="/perfil-visual"
-                    className="font-semibold text-violet-700 dark:text-[#A855F7] underline shrink-0"
-                  >
-                    Alterar
-                  </Link>
-                </div>
+                {renderModelOptions()}
               </div>
 
               <div className="space-y-1.5">
@@ -671,14 +761,10 @@ export function CreateDock({
                 </button>
                 <button
                   type="button"
-                  aria-pressed={isVideo}
-                  onClick={() => onDockKindChange('video')}
+                  disabled
+                  aria-disabled="true"
                   title="Criação de vídeos com o seu rosto — em breve"
-                  className={`hidden sm:inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
-                    isVideo
-                      ? 'bg-white text-slate-950 shadow-xs dark:bg-[#7C3AED] dark:text-white'
-                      : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
-                  }`}
+                  className="hidden cursor-not-allowed items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-400 opacity-70 sm:inline-flex dark:text-[#71717A]"
                 >
                   <Clapperboard className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Vídeo</span>
@@ -708,14 +794,31 @@ export function CreateDock({
                 )}
               </button>
 
-              {/* Controles rápidos extras visíveis em telas maiores */}
-              <Link
-                to="/perfil-visual"
-                title="Qualidade da IA configurada no Perfil Visual"
-                className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-violet-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-[#D4D4D8] dark:hover:border-[#8B5CF6]"
-              >
-                <span className="max-w-32 truncate">{modelLabel}</span>
-              </Link>
+              {/* Modelo da foto: escolhe ali mesmo, sem sair do /criar */}
+              <div className="relative hidden md:block">
+                <button
+                  type="button"
+                  onClick={() => setModelMenuOpen((prev) => !prev)}
+                  aria-expanded={modelMenuOpen}
+                  aria-haspopup="listbox"
+                  title="Escolher o modelo da foto sem sair daqui"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-violet-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-[#D4D4D8] dark:hover:border-[#8B5CF6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+                >
+                  <span className="max-w-32 truncate">{modelLabel}</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 transition-transform ${modelMenuOpen ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {modelMenuOpen && (
+                  <div className="absolute bottom-full right-0 z-30 mb-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-300 bg-white p-3 shadow-2xl shadow-slate-900/20 dark:border-white/15 dark:bg-[#13121A] dark:shadow-black/80">
+                    <p className="mb-2 px-1 text-xs font-semibold text-slate-950 dark:text-white">
+                      Modelo da foto
+                    </p>
+                    {renderModelOptions()}
+                  </div>
+                )}
+              </div>
 
               <select
                 value={aspectRatio}

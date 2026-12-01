@@ -36,6 +36,7 @@ import {
   listFaces,
   listGenerations,
   toggleFavorite,
+  updateMyPreferredModel,
   type GenerationItem,
 } from '../lib/db';
 import { buildScenarioInviteLink, saveInviteCode } from '../shared/invites';
@@ -431,6 +432,15 @@ export function CreatePage() {
         description: 'Tente novamente em instantes.',
       });
     }
+  };
+
+  // Troca de modelo ali mesmo no /criar: vale na hora para a próxima
+  // foto (custo recalculado pelo modelo efetivo) e é salva no Perfil
+  // Visual para valer nas próximas visitas. Se o salvamento falhar, a
+  // escolha local continua valendo nesta sessão.
+  const handlePreferredModelChange = (next: PreferredAiModelId) => {
+    setPreferredModel(next);
+    void updateMyPreferredModel(next).catch(() => {});
   };
 
   const hasFaces = faces.length > 0;
@@ -965,6 +975,9 @@ export function CreatePage() {
         hasAnyCustomization={hasAnyCustomization}
         onRestoreDefaults={handleRestoreDefaults}
         modelLabel={modelLabel}
+        preferredModel={preferredModel}
+        onPreferredModelChange={handlePreferredModelChange}
+        userCredits={user?.credits ?? 0}
         costCredits={generationCost}
         hasFaces={hasFaces}
         hasEnoughCredits={hasEnoughCredits}
