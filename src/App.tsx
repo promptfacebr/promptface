@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { Navbar } from './components/Navbar';
+import { StudioShell } from './components/StudioShell';
 import { Footer } from './components/Footer';
 import { Toaster } from './components/Toaster';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -161,6 +162,82 @@ function AppShell() {
     !user &&
     !isPrelaunchPublicRoute;
 
+  // Rotas da área logada que usam o shell do estúdio (sidebar) em vez da
+  // Navbar de topo: Início, Cenários, Criar, Studio, Planos, Galeria e
+  // Meu Espaço. As demais rotas (login, convites, perfil visual, admin,
+  // termos etc.) continuam com Navbar + Footer normais.
+  const STUDIO_ROUTES = [
+    '/',
+    '/cenarios',
+    '/criar',
+    '/studio',
+    '/planos',
+    '/galeria',
+    '/meu-espaco',
+  ];
+  const useStudioShell = Boolean(user) && STUDIO_ROUTES.includes(location.pathname);
+
+  const routesElement = (
+    <Routes>
+      <Route path="/" element={<HomePage />} />
+      <Route path="/lista-de-espera" element={<WaitlistLeadPage />} />
+      <Route path="/minha-fila/:token" element={<WaitlistPanelPage />} />
+      <Route path={ADMIN_ACCESS_PATH} element={<LoginPage />} />
+      <Route path="/cenarios" element={<ScenariosPage />} />
+      <Route path="/planos" element={<PlansPage />} />
+      <Route path="/convites" element={<InvitePage />} />
+      <Route path="/galeria" element={<GalleryPage />} />
+      <Route path="/convite/:code" element={<InviteRedirect />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/termos" element={<TermsPage />} />
+      <Route path="/privacidade" element={<PrivacyPage />} />
+      <Route path="/lgpd" element={<LgpdPage />} />
+
+      <Route
+        path="/criar"
+        element={
+          <ProtectedRoute>
+            <CreatePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/studio"
+        element={
+          <ProtectedRoute>
+            <StudioPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/perfil-visual"
+        element={
+          <ProtectedRoute>
+            <VisualProfilePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/meu-espaco"
+        element={
+          <ProtectedRoute>
+            <MySpacePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute requireAdmin>
+            <AdminPage />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+
   if (prelaunchGateActive) {
     return <Navigate to="/" replace />;
   }
@@ -198,71 +275,18 @@ function AppShell() {
         ) : (
           <>
             {maintenanceActive && isAdmin && <AdminMaintenanceBanner />}
-            {!isWaitlistPanelRoute && <Navbar />}
+            {!isWaitlistPanelRoute && !useStudioShell && <Navbar />}
             <Toaster />
             <main className="flex-1">
               <Suspense fallback={<RouteLoadingFallback />}>
-                <Routes>
-                  <Route path="/" element={<HomePage />} />
-                  <Route path="/lista-de-espera" element={<WaitlistLeadPage />} />
-                  <Route path="/minha-fila/:token" element={<WaitlistPanelPage />} />
-                  <Route path={ADMIN_ACCESS_PATH} element={<LoginPage />} />
-                  <Route path="/cenarios" element={<ScenariosPage />} />
-                  <Route path="/planos" element={<PlansPage />} />
-                  <Route path="/convites" element={<InvitePage />} />
-                  <Route path="/galeria" element={<GalleryPage />} />
-                  <Route path="/convite/:code" element={<InviteRedirect />} />
-                  <Route path="/login" element={<LoginPage />} />
-                  <Route path="/termos" element={<TermsPage />} />
-                  <Route path="/privacidade" element={<PrivacyPage />} />
-                  <Route path="/lgpd" element={<LgpdPage />} />
-
-                  <Route
-                    path="/criar"
-                    element={
-                      <ProtectedRoute>
-                        <CreatePage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/studio"
-                    element={
-                      <ProtectedRoute>
-                        <StudioPage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/perfil-visual"
-                    element={
-                      <ProtectedRoute>
-                        <VisualProfilePage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/meu-espaco"
-                    element={
-                      <ProtectedRoute>
-                        <MySpacePage />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/admin"
-                    element={
-                      <ProtectedRoute requireAdmin>
-                        <AdminPage />
-                      </ProtectedRoute>
-                    }
-                  />
-
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
+                {useStudioShell ? (
+                  <StudioShell>{routesElement}</StudioShell>
+                ) : (
+                  routesElement
+                )}
               </Suspense>
             </main>
-            {!isWaitlistPanelRoute && <Footer />}
+            {!isWaitlistPanelRoute && !useStudioShell && <Footer />}
           </>
         )}
       </div>
