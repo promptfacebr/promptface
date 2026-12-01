@@ -8,6 +8,7 @@ import {
   Download,
   FolderHeart,
   Gift,
+  GripVertical,
   Heart,
   HelpCircle,
   Image as ImageIcon,
@@ -21,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { CUSTOMIZATION_OPTIONS } from '../shared/catalog';
+import { motion } from 'motion/react';
 import { useCatalog } from '../shared/useCatalog';
 import { CREDIT_COSTS } from '../shared/rules';
 import {
@@ -35,6 +37,7 @@ import {
   getVisualProfile,
   listFaces,
   listGenerations,
+  saveGenerationOrder,
   toggleFavorite,
   updateMyPreferredModel,
   type GenerationItem,
@@ -141,6 +144,73 @@ export function CreatePage() {
   const [libraryQuery, setLibraryQuery] = useState('');
   const [selectedItem, setSelectedItem] = useState<GenerationItem | null>(null);
   const [togglingFavoriteId, setTogglingFavoriteId] = useState<string | null>(null);
+
+  // Reordenação da biblioteca por arrastar e soltar (mouse): a ordem é
+  // aplicada na hora com animação e salva no banco ao soltar — vale para
+  // a lista inteira, mesmo com filtro/busca ativos. Se o salvamento
+  // falhar, a ordem volta ao que era.
+  const [draggedLibraryId, setDraggedLibraryId] = useState<string | null>(null);
+  const [dragOverLibraryId, setDragOverLibraryId] = useState<string | null>(null);
+  const libraryItemsRef = useRef<GenerationItem[]>([]);
+  const libraryOrderBeforeDragRef = useRef<GenerationItem[] | null>(null);
+  useEffect(() => {
+    libraryItemsRef.current = libraryItems;
+  }, [libraryItems]);
+
+  const moveLibraryItem = useCallback((fromId: string, toId: string) => {
+    setLibraryItems((prev) => {
+      const from = prev.findIndex((item) => item.id === fromId);
+      const to = prev.findIndex((item) => item.id === toId);
+      if (from < 0 || to < 0 || from === to) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+  }, []);
+
+  const finishLibraryReorder = useCallback(() => {
+    const draggedId = draggedLibraryId;
+    if (!draggedId) return;
+    const order = libraryItemsRef.current.map((item) => item.id);
+    setDraggedLibraryId(null);
+    setDragOverLibraryId(null);
+    void saveGenerationOrder(order).catch(() => {
+      if (libraryOrderBeforeDragRef.current) {
+        setLibraryItems(libraryOrderBeforeDragRef.current);
+      }
+      addToast({
+        variant: 'error',
+        title: 'Não foi possível salvar a nova ordem',
+        description: 'A ordem voltou ao que era. Tente arrastar de novo.',
+      });
+    });
+  }, [draggedLibraryId, addToast]);
+
+  const handleLibraryDragStart = (id: string) => (e: React.DragEvent) => {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', id);
+    libraryOrderBeforeDragRef.current = libraryItemsRef.current;
+    setDraggedLibraryId(id);
+  };
+
+  const handleLibraryDragOver = (id: string) => (e: React.DragEvent) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (draggedLibraryId && draggedLibraryId !== id) {
+      setDragOverLibraryId(id);
+      moveLibraryItem(draggedLibraryId, id);
+    }
+  };
+
+  const handleLibraryDrop = () => (e: React.DragEvent) => {
+    e.preventDefault();
+    finishLibraryReorder();
+  };
+
+  const handleLibraryDragEnd = () => {
+    finishLibraryReorder();
+  };
 
   // Preset customizations (restaurados do rascunho se aplicável)
   const [outfit, setOutfit] = useState(initialDraft.outfit);
@@ -590,6 +660,13 @@ export function CreatePage() {
                 </span>
               </div>
 
+              {libraryItems.length > 1 && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-[#A1A1AA]">
+                  <GripVertical className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                  Arraste as fotos para mudar a ordem
+                </span>
+              )}
+
               <div
                 role="tablist"
                 aria-label="Filtrar resultados"
@@ -840,11 +917,28 @@ export function CreatePage() {
                 const shortDate = formatShortCreationDate(item.createdAt);
                 const staggerMs = Math.min(idx, 10) * 40;
 
+                const isDragging = draggedLibraryId === item.id;
+                const isDragOver = dragOverLibraryId === item.id && !isDragging;
+
                 return (
-                  <article
+                  <motion.article
                     key={item.id}
+                    layout
+                    transition={{ type: 'spring', stiffness: 380, damping: 32 }}
                     style={{ animationDelay: `${staggerMs}ms` }}
-                    className="pf-card-enter group relative aspect-[3/4] rounded-2xl border border-slate-300 bg-slate-950 overflow-hidden shadow-sm hover:scale-[1.02] hover:shadow-xl hover:shadow-[#7C3AED]/15 hover:border-violet-500/70 dark:border-white/10 dark:hover:border-[#8B5CF6]/70 dark:hover:shadow-[#8B5CF6]/20 transition-all duration-200 ease-out"
+                    draggable
+                    onDragStartCapture={handleLibraryDragStart(item.id)}
+                    onDragOver={handleLibraryDragOver(item.id)}
+                    onDrop={handleLibraryDrop()}
+                    onDragEndCapture={handleLibraryDragEnd}
+                    aria-grabbed={isDragging}
+                    className={`pf-card-enter group relative aspect-[3/4] rounded-2xl border border-slate-300 bg-slate-950 overflow-hidden shadow-sm hover:shadow-xl hover:shadow-[#7C3AED]/15 hover:border-violet-500/70 dark:border-white/10 dark:hover:border-[#8B5CF6]/70 dark:hover:shadow-[#8B5CF6]/20 transition-all duration-200 ease-out cursor-grab active:cursor-grabbing ${
+                      isDragging
+                        ? 'scale-[1.04] opacity-60 ring-2 ring-violet-500 z-10'
+                        : isDragOver
+                          ? 'ring-2 ring-violet-400/80'
+                          : 'hover:scale-[1.02]'
+                    }`}
                   >
                     <button
                       type="button"
@@ -905,7 +999,7 @@ export function CreatePage() {
                         />
                       )}
                     </button>
-                  </article>
+                  </motion.article>
                 );
               })}
             </div>

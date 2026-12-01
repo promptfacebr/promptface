@@ -123,6 +123,8 @@ export interface GenerationItem {
   synthIdMarked: boolean;
   versions: GenerationVersionItem[];
   createdAt: string;
+  /** Posição manual na galeria (arrastar e soltar no /criar); null = nunca ordenada. */
+  sortOrder: number | null;
   /** URL assinada do Storage (válida por 7 dias). */
   url: string;
 }
@@ -378,6 +380,7 @@ function generationFromRow(r: Row, url: string, versions: GenerationVersionItem[
     favorite: Boolean(r.favorite),
     isPublic: Boolean(r.is_public),
     folderId: (r.folder_id as string | null) ?? undefined,
+    sortOrder: (r.sort_order as number | null) ?? null,
     tags: normalizeTagList(r.tags),
     synthIdMarked: Boolean(r.synth_id_marked),
     versions,
@@ -865,9 +868,35 @@ export async function listGenerations(): Promise<GenerationItem[]> {
     .from('generations')
     .select('*')
     .eq('user_id', profileId)
+    // Ordem manual primeiro (NULL = nunca ordenada, fica no topo com as
+    // fotos novas) e, dentro dela, as mais recentes primeiro.
+    .order('sort_order', { ascending: true, nullsFirst: true })
     .order('created_at', { ascending: false });
   if (error) throw toError(error, 'Não foi possível carregar suas fotos.');
   return Promise.all(((data ?? []) as Row[]).map((row) => resolveGenerationUrls(row)));
+}
+
+/**
+ * Salva a ordem manual da galeria (arrastar e soltar no /criar).
+ * A policy generations_update_own já permite ao navegador atualizar as
+ * próprias linhas; cada foto recebe sua posição (1..N).
+ */
+export async function saveGenerationOrder(ids: string[]): Promise<void> {
+  const profileId = await getMyProfileId();
+  const supabase = getSupabase();
+  const results = await Promise.all(
+    ids.map((id, index) =>
+      supabase
+        .from('generations')
+        .update({ sort_order: index + 1 })
+        .eq('id', id)
+        .eq('user_id', profileId)
+    )
+  );
+  const failed = results.find((r) => r.error);
+  if (failed?.error) {
+    throw toError(failed.error, 'Não foi possível salvar a nova ordem das fotos.');
+  }
 }
 
 export async function toggleFavorite(id: string): Promise<boolean> {
