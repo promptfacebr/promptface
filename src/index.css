@@ -61,12 +61,12 @@
    poucos segundos e descansa — chama a atenção sem piscar sem parar. O
    brilho é recortado pelo alfa da própria moeda (fundo transparente do
    PNG): ele pega SÓ no desenho do P e do anel, nunca no círculo inteiro
-   nem fora da moeda. Para isso a máscara precisa de 3 coisas juntas —
-   mask-mode: alpha (vale qualquer pixel opaco, não só os mais claros),
-   mask-size: 100% 100% (a imagem da máscara tem 256 px e a moeda na tela
-   tem 24 px; sem isso só um canto da máscara cobriria o elemento) e a
-   URL com o mesmo ?v= da moeda atual. A fase visível é longa (~40% do
-   ciclo) para o reflexo ser fácil de ver mesmo numa moeda pequena. */
+   nem fora da moeda. A máscara fica no .pf-coin-mask — o elemento FIXO
+   que envolve a moeda — e NUNCA no elemento que anima: máscara é pintada
+   no espaço local do elemento, então se ela vai no .pf-coin-shine ela
+   viaja junto com o brilho e nunca fica alinhada com a moeda (foi o que
+   quebrou as duas tentativas anteriores). A fase visível é longa (~40%
+   do ciclo) para o reflexo ser fácil de ver mesmo numa moeda pequena. */
 @keyframes pf-coin-shine {
   0% {
     transform: translateX(-160%) skewX(-18deg);
@@ -88,6 +88,17 @@
     rgba(255, 255, 255, 0.85) 50%,
     transparent 70%
   );
+  animation: pf-coin-shine 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Máscara da moeda: recorta tudo o que está dentro do invólucro (moeda +
+   reflexo) pelo alfa da própria imagem da moeda. mask-mode: alpha faz
+   valer qualquer pixel opaco, não só os mais claros; mask-size: 100% 100%
+   porque a imagem da máscara tem 256 px e a moeda na tela tem 24 px. Se
+   a máscara falhar, o rounded-full + overflow-hidden do invólucro segue
+   segurando o brilho dentro do círculo. */
+.pf-coin-mask {
   -webkit-mask-image: url('https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/credit-coin-p.webp?v=3');
   -webkit-mask-size: 100% 100%;
   -webkit-mask-position: center;
@@ -97,8 +108,6 @@
   mask-size: 100% 100%;
   mask-position: center;
   mask-repeat: no-repeat;
-  animation: pf-coin-shine 4.5s ease-in-out infinite;
-  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

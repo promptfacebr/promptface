@@ -578,7 +578,7 @@ function DesktopFloatingSidebar({
                 <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#A855F7]">
                   {planInfo.label}
                 </p>
-                <span className="relative h-6 w-6 shrink-0 overflow-hidden rounded-full">
+                <span className="relative h-6 w-6 shrink-0 overflow-hidden rounded-full pf-coin-mask">
                   <img
                     src={CREDIT_COIN_P_URL}
                     alt=""
@@ -623,7 +623,7 @@ function DesktopFloatingSidebar({
               onBlur={hideTooltip}
               className="group mx-auto flex w-12 flex-col items-center justify-center gap-0.5 rounded-2xl border border-white/10 bg-[#14141C] py-2 text-center transition-colors hover:border-[#7C3AED]/60 hover:bg-[#22212E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
             >
-              <span className="relative h-6 w-6 overflow-hidden rounded-full">
+              <span className="relative h-6 w-6 overflow-hidden rounded-full pf-coin-mask">
                 <img
                   src={CREDIT_COIN_P_URL}
                   alt=""
