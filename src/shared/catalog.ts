@@ -66,7 +66,7 @@ export const LOGO_P_LINE_URL =
  * Usada no lugar do ícone genérico de moedas no card de créditos da sidebar.
  */
 export const CREDIT_COIN_P_URL =
-  'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/credit-coin-p.webp';
+  'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/credit-coin-p.webp?v=2';
 
 export const HERO_SHOWCASE_IMAGES = [
   {
