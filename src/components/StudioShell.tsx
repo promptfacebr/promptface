@@ -1106,14 +1106,38 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+// O menu lateral abre por padrão e lembra a escolha da pessoa: quando ela
+// recolhe (ou expande) a barra, a preferência fica salva no navegador e a
+// próxima visita/atualização abre do jeito que ela deixou.
+const SIDEBAR_EXPANDED_STORAGE_KEY = 'promptface_sidebar_expanded';
+
+function readSidebarExpanded(): boolean {
+  try {
+    const raw = window.localStorage.getItem(SIDEBAR_EXPANDED_STORAGE_KEY);
+    return raw === null ? true : raw === 'true';
+  } catch {
+    return true;
+  }
+}
+
 /**
  * Shell do estúdio (área logada): barra lateral flutuante em pílula no desktop
- * (iniciando recolhida com tooltips e expansão suave pela base) e gaveta com
- * hambúrguer no celular.
+ * (aberta por padrão; lembra a escolha da pessoa no navegador e não fecha
+ * sozinha ao atualizar a página) e gaveta com hambúrguer no celular.
  */
 export function StudioShell({ children }: { children: ReactNode }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState<boolean>(() => readSidebarExpanded());
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const handleToggleExpanded = () => {
+    const next = !expanded;
+    try {
+      window.localStorage.setItem(SIDEBAR_EXPANDED_STORAGE_KEY, String(next));
+    } catch {
+      // Navegador sem acesso ao armazenamento: a escolha só não persiste.
+    }
+    setExpanded(next);
+  };
 
   return (
     <div className="flex min-h-screen items-start">
@@ -1121,7 +1145,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
       <aside className="sticky top-0 hidden h-screen shrink-0 z-30 lg:flex">
         <DesktopFloatingSidebar
           expanded={expanded}
-          onToggleExpanded={() => setExpanded((prev) => !prev)}
+          onToggleExpanded={handleToggleExpanded}
         />
       </aside>
 
