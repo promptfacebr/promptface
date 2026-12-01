@@ -1183,15 +1183,39 @@ export async function listFolders(): Promise<FolderItem[]> {
   const supabase = getSupabase();
   const { data, error } = await supabase
     .from('folders')
-    .select('id, name, created_at')
+    .select('id, name, created_at, cover_filename, sort_order')
     .eq('user_id', profileId)
+    .order('sort_order', { ascending: true, nullsFirst: true })
     .order('created_at', { ascending: true });
   if (error) throw toError(error, 'Não foi possível carregar suas pastas.');
-  return ((data ?? []) as Row[]).map((row) => ({
-    id: String(row.id),
-    name: String(row.name ?? ''),
-    createdAt: String(row.created_at ?? ''),
-  }));
+  return Promise.all(
+    ((data ?? []) as Row[]).map(async (row) => {
+      const coverFilename = row.cover_filename
+        ? String(row.cover_filename)
+        : null;
+      let coverUrl: string | null = null;
+      if (coverFilename) {
+        try {
+          coverUrl = await getSignedMediaUrl(
+            GENERATED_IMAGES_BUCKET,
+            coverFilename
+          );
+        } catch {
+          coverUrl = null;
+        }
+      }
+      return {
+        id: String(row.id),
+        name: String(row.name ?? ''),
+        createdAt: String(row.created_at ?? ''),
+        coverUrl,
+        sortOrder:
+          row.sort_order === null || row.sort_order === undefined
+            ? null
+            : Number(row.sort_order),
+      };
+    })
+  );
 }
 
 export async function createFolder(rawName: unknown): Promise<FolderItem> {
@@ -1207,7 +1231,7 @@ export async function createFolder(rawName: unknown): Promise<FolderItem> {
       name: validation.name,
       created_at: new Date().toISOString(),
     })
-    .select('id, name, created_at')
+    .select('id, name, created_at, cover_filename, sort_order')
     .single();
   if (error) throw toError(error, 'Não foi possível criar a pasta.');
   const row = data as Row;
@@ -1215,6 +1239,8 @@ export async function createFolder(rawName: unknown): Promise<FolderItem> {
     id: String(row.id),
     name: String(row.name ?? ''),
     createdAt: String(row.created_at ?? ''),
+    coverUrl: null,
+    sortOrder: null,
   };
 }
 
@@ -1229,27 +1255,195 @@ export async function renameFolder(id: string, rawName: unknown): Promise<Folder
     .update({ name: validation.name })
     .eq('id', id)
     .eq('user_id', profileId)
-    .select('id, name, created_at')
+    .select('id, name, created_at, cover_filename, sort_order')
     .single();
   if (error) throw toError(error, 'Não foi possível renomear a pasta.');
   const row = data as Row;
+  const coverFilename =
+    row.cover_filename != null ? String(row.cover_filename) : null;
+  let coverUrl: string | null = null;
+  if (coverFilename) {
+    try {
+      coverUrl = await getSignedMediaUrl(
+        GENERATED_IMAGES_BUCKET,
+        coverFilename
+      );
+    } catch {
+      coverUrl = null;
+    }
+  }
   return {
     id: String(row.id),
     name: String(row.name ?? ''),
     createdAt: String(row.created_at ?? ''),
+    coverUrl,
+    sortOrder:
+      row.sort_order === null || row.sort_order === undefined
+        ? null
+        : Number(row.sort_order),
   };
 }
 
 export async function deleteFolder(id: string): Promise<string> {
   const profileId = await getMyProfileId();
   const supabase = getSupabase();
+  const { data: current } = await supabase
+    .from('folders')
+    .select('cover_filename')
+    .eq('id', id)
+    .eq('user_id', profileId)
+    .single();
   const { error } = await supabase
     .from('folders')
     .delete()
     .eq('id', id)
     .eq('user_id', profileId);
   if (error) throw toError(error, 'Não foi possível excluir a pasta.');
+  const coverPath =
+    current?.cover_filename != null ? String(current.cover_filename) : null;
+  if (coverPath) {
+    try {
+      await supabase.storage
+        .from(GENERATED_IMAGES_BUCKET)
+        .remove([coverPath]);
+    } catch {
+      // Melhor esforço: a pasta já foi excluída; a capa órfã não bloqueia nada.
+    }
+  }
   return id;
+}
+
+export async function saveFolderOrder(ids: string[]): Promise<void> {
+  const profileId = await getMyProfileId();
+  const supabase = getSupabase();
+  const results = await Promise.all(
+    ids.map((id, index) =>
+      supabase
+        .from('folders')
+        .update({ sort_order: index + 1 })
+        .eq('id', id)
+        .eq('user_id', profileId)
+    )
+  );
+  const failed = results.find((r) => r.error);
+  if (failed?.error) {
+    throw toError(failed.error, 'Não foi possível salvar a nova ordem das pastas.');
+  }
+}
+
+/**
+ * Define a foto de capa de uma pasta. A imagem passa pelo mesmo tratamento
+ * das fotos de referência (máx. 1024 px, WebP q0.85) para não pesar no
+ * Storage — e no site ela aparece no card da pasta (~200 px), então a
+ * qualidade percebida se mantém.
+ */
+export async function setFolderCover(
+  folderId: string,
+  file: File
+): Promise<FolderItem> {
+  if (file.size > MAX_FACE_FILE_BYTES) {
+    throw new Error('Envie uma foto válida (máximo 6 MB).');
+  }
+  const profileId = await getMyProfileId();
+  const supabase = getSupabase();
+  const { data: current, error: currentError } = await supabase
+    .from('folders')
+    .select('id, name, created_at, cover_filename, sort_order')
+    .eq('id', folderId)
+    .eq('user_id', profileId)
+    .single();
+  if (currentError || !current) {
+    throw toError(currentError, 'Pasta não encontrada.');
+  }
+  const prepared = await prepareImageForUpload(file);
+  const storagePath = `${profileId}/folder-covers/${folderId}-${crypto
+    .randomUUID()
+    .slice(0, 8)}.${extensionForMime(prepared.mimeType)}`;
+  const { error: uploadError } = await supabase.storage
+    .from(GENERATED_IMAGES_BUCKET)
+    .upload(storagePath, prepared.blob, {
+      contentType: prepared.mimeType,
+      upsert: false,
+    });
+  if (uploadError) {
+    throw toError(uploadError, 'Não foi possível enviar a foto de capa.');
+  }
+  const { data, error } = await supabase
+    .from('folders')
+    .update({ cover_filename: storagePath })
+    .eq('id', folderId)
+    .eq('user_id', profileId)
+    .select('id, name, created_at, cover_filename, sort_order')
+    .single();
+  if (error) {
+    await supabase.storage
+      .from(GENERATED_IMAGES_BUCKET)
+      .remove([storagePath]);
+    throw toError(error, 'Não foi possível salvar a foto de capa.');
+  }
+  const oldPath =
+    current.cover_filename != null ? String(current.cover_filename) : null;
+  if (oldPath && oldPath !== storagePath) {
+    try {
+      await supabase.storage
+        .from(GENERATED_IMAGES_BUCKET)
+        .remove([oldPath]);
+    } catch {
+      // Melhor esforço: a capa nova já está salva.
+    }
+  }
+  const row = data as Row;
+  return {
+    id: String(row.id),
+    name: String(row.name ?? ''),
+    createdAt: String(row.created_at ?? ''),
+    coverUrl: await getSignedMediaUrl(GENERATED_IMAGES_BUCKET, storagePath),
+    sortOrder:
+      row.sort_order === null || row.sort_order === undefined
+        ? null
+        : Number(row.sort_order),
+  };
+}
+
+export async function removeFolderCover(folderId: string): Promise<FolderItem> {
+  const profileId = await getMyProfileId();
+  const supabase = getSupabase();
+  const { data: current } = await supabase
+    .from('folders')
+    .select('cover_filename')
+    .eq('id', folderId)
+    .eq('user_id', profileId)
+    .single();
+  const { data, error } = await supabase
+    .from('folders')
+    .update({ cover_filename: null })
+    .eq('id', folderId)
+    .eq('user_id', profileId)
+    .select('id, name, created_at, cover_filename, sort_order')
+    .single();
+  if (error) throw toError(error, 'Não foi possível remover a foto de capa.');
+  const oldPath =
+    current?.cover_filename != null ? String(current.cover_filename) : null;
+  if (oldPath) {
+    try {
+      await supabase.storage
+        .from(GENERATED_IMAGES_BUCKET)
+        .remove([oldPath]);
+    } catch {
+      // Melhor esforço: a capa já saiu da pasta.
+    }
+  }
+  const row = data as Row;
+  return {
+    id: String(row.id),
+    name: String(row.name ?? ''),
+    createdAt: String(row.created_at ?? ''),
+    coverUrl: null,
+    sortOrder:
+      row.sort_order === null || row.sort_order === undefined
+        ? null
+        : Number(row.sort_order),
+  };
 }
 
 // --------------------- créditos e assinatura -------------------------------

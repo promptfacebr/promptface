@@ -2,6 +2,10 @@ export interface FolderItem {
   id: string;
   name: string;
   createdAt?: string;
+  /** URL assinada da foto de capa (null = capa com ícone de pasta). */
+  coverUrl?: string | null;
+  /** Ordem manual da pasta (null = nunca ordenada). */
+  sortOrder?: number | null;
 }
 
 export const SUGGESTED_FOLDER_NAMES = [

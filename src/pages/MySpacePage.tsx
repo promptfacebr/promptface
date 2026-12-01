@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import { Link, useSearchParams } from 'react-router-dom';
 import JSZip from 'jszip';
 import {
@@ -11,14 +12,15 @@ import {
   FileText,
   Folder,
   FolderInput,
-  FolderOpen,
   FolderPlus,
   Heart,
   HelpCircle,
   History,
+  ImagePlus,
   Info,
   LogOut,
   Maximize2,
+  MoreVertical,
   Palette,
   Pencil,
   Plus,
@@ -45,7 +47,10 @@ import {
   listFolders,
   listGenerations,
   moveGenerationToFolder,
+  removeFolderCover,
   renameFolder,
+  saveFolderOrder,
+  setFolderCover,
   setGenerationPublic,
   setGenerationTags,
   toggleFavorite,
@@ -241,6 +246,14 @@ export function MySpacePage() {
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [renamingFolder, setRenamingFolder] = useState(false);
   const [deletingFolderId, setDeletingFolderId] = useState<string | null>(null);
+  const [folderMenuId, setFolderMenuId] = useState<string | null>(null);
+  const [uploadingCoverFolderId, setUploadingCoverFolderId] = useState<string | null>(null);
+  const [draggedFolderId, setDraggedFolderId] = useState<string | null>(null);
+  const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null);
+  const coverFileInputRef = useRef<HTMLInputElement | null>(null);
+  const coverUploadFolderIdRef = useRef<string | null>(null);
+  const foldersRef = useRef<FolderItem[]>([]);
+  const foldersOrderBeforeDragRef = useRef<FolderItem[] | null>(null);
   const [assigningFolderPhotoId, setAssigningFolderPhotoId] = useState<string | null>(null);
   const [updatingTagPhotoId, setUpdatingTagPhotoId] = useState<string | null>(null);
   const [togglingFavoriteId, setTogglingFavoriteId] = useState<string | null>(null);
@@ -326,6 +339,10 @@ export function MySpacePage() {
     void loadSpaceData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    foldersRef.current = folders;
+  }, [folders]);
 
   const switchTab = (tab: TabId) => {
     setActiveTab(tab);
@@ -491,6 +508,7 @@ export function MySpacePage() {
       );
       setEditingFolderId(null);
       setEditingFolderName('');
+      setFolderMenuId(null);
       setFolderFeedback({
         type: 'success',
         text: `Pasta renomeada para "${folder.name}".`,
@@ -519,10 +537,11 @@ export function MySpacePage() {
       if (folderFilter === folderId) setFolderFilter('all');
       if (batchTargetFolderId === folderId) setBatchTargetFolderId('');
       setConfirmDeleteFolderId(null);
+      setFolderMenuId(null);
       setFolderFeedback({
         type: 'success',
         text: target
-          ? `Pasta "${target.name}" excluída. Suas fotos permanecem em "Sem pasta".`
+          ? `Pasta "${target.name}" excluída. Suas fotos continuam em "Todas as fotografias".`
           : 'Pasta excluída.',
       });
     } catch (err) {
@@ -672,8 +691,8 @@ export function MySpacePage() {
     }
   };
 
-  const handleSelectCurrentFolderPhotos = () => {
-    const scopeItems = filterGenerationsByFolder(generations, folderFilter, folders);
+  const handleSelectFolderPhotos = (folderId: string) => {
+    const scopeItems = filterGenerationsByFolder(generations, folderId, folders);
     const scopeIds = scopeItems.map((item) => item.id);
     if (scopeIds.length === 0) return;
     const allInScopeSelected = scopeIds.every((id) => selectedIds.includes(id));
@@ -684,6 +703,82 @@ export function MySpacePage() {
       const merged = new Set(selectedIds);
       for (const id of scopeIds) merged.add(id);
       setSelectedIds(Array.from(merged));
+    }
+  };
+
+  const handleCoverFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const folderId = coverUploadFolderIdRef.current;
+    e.target.value = '';
+    if (!file || !folderId) return;
+    setFolderMenuId(null);
+    setFolderFeedback(null);
+    setUploadingCoverFolderId(folderId);
+    try {
+      const folder = await setFolderCover(folderId, file);
+      setFolders((prev) => prev.map((f) => (f.id === folder.id ? folder : f)));
+      setFolderFeedback({
+        type: 'success',
+        text: `Foto de capa da pasta "${folder.name}" atualizada.`,
+      });
+    } catch (err) {
+      setFolderFeedback({
+        type: 'error',
+        text: errorMessage(err, 'Erro de conexão ao salvar a foto de capa.'),
+      });
+    } finally {
+      setUploadingCoverFolderId(null);
+    }
+  };
+
+  const handleRemoveFolderCover = async (folderId: string) => {
+    setFolderMenuId(null);
+    setFolderFeedback(null);
+    setUploadingCoverFolderId(folderId);
+    try {
+      const folder = await removeFolderCover(folderId);
+      setFolders((prev) => prev.map((f) => (f.id === folder.id ? folder : f)));
+      setFolderFeedback({
+        type: 'success',
+        text: `Foto de capa da pasta "${folder.name}" removida.`,
+      });
+    } catch (err) {
+      setFolderFeedback({
+        type: 'error',
+        text: errorMessage(err, 'Erro de conexão ao remover a foto de capa.'),
+      });
+    } finally {
+      setUploadingCoverFolderId(null);
+    }
+  };
+
+  const moveFolder = (fromId: string, toId: string) => {
+    if (fromId === toId) return;
+    setFolders((prev) => {
+      const fromIndex = prev.findIndex((f) => f.id === fromId);
+      const toIndex = prev.findIndex((f) => f.id === toId);
+      if (fromIndex < 0 || toIndex < 0) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return next;
+    });
+  };
+
+  const finishFolderReorder = async () => {
+    const before = foldersOrderBeforeDragRef.current;
+    foldersOrderBeforeDragRef.current = null;
+    setDraggedFolderId(null);
+    setDragOverFolderId(null);
+    const current = foldersRef.current;
+    if (!before || before.map((f) => f.id).join(',') === current.map((f) => f.id).join(',')) {
+      return;
+    }
+    try {
+      await saveFolderOrder(current.map((f) => f.id));
+    } catch {
+      if (before) setFolders(before);
+      addToast({ variant: 'error', title: 'Não foi possível salvar a nova ordem das pastas.' });
     }
   };
 
@@ -1029,19 +1124,6 @@ export function MySpacePage() {
     { id: 'assinatura', label: 'Minha assinatura' },
   ];
 
-  const activeFolderDisplayName =
-    folderFilter === 'all'
-      ? 'Todas as fotografias'
-      : folderFilter === 'unfiled'
-      ? 'Sem pasta'
-      : folderById.get(folderFilter)?.name || 'Álbum PromptFace';
-
-  const currentFolderScopeCount = filterGenerationsByFolder(
-    generations,
-    folderFilter,
-    folders
-  ).length;
-
   // Fila — números REAIS das gerações (nada inventado): concluídas e
   // pendentes vêm do status que já existe em GenerationItem.
   const completedCount = generations.filter((g) => g.status === 'completed').length;
@@ -1230,31 +1312,26 @@ export function MySpacePage() {
               activeExtraFilters > 0 ||
               (tourOpen && tourStep === 0);
             const isBatchVisible = showBatchBar || selectedIds.length > 0;
-            const projects: { id: string; name: string; count: number; coverUrl: string | null }[] = [
+            const projects: {
+              id: string;
+              name: string;
+              count: number;
+              coverUrl: string | null;
+              folderId?: string;
+            }[] = [
               {
                 id: 'all',
                 name: 'Todas as fotografias',
                 count: generations.length,
                 coverUrl: generations[0] ? getMediaUrl(generations[0].url) : null,
               },
-              ...folders.map((folder) => {
-                const first = generations.find((g) => g.folderId === folder.id);
-                return {
-                  id: folder.id,
-                  name: folder.name,
-                  count: folderCounts.byFolderId[folder.id] || 0,
-                  coverUrl: first ? getMediaUrl(first.url) : null,
-                };
-              }),
-              {
-                id: 'unfiled',
-                name: 'Sem pasta',
-                count: folderCounts.unfiled,
-                coverUrl: (() => {
-                  const first = generations.find((g) => !g.folderId);
-                  return first ? getMediaUrl(first.url) : null;
-                })(),
-              },
+              ...folders.map((folder) => ({
+                id: folder.id,
+                name: folder.name,
+                count: folderCounts.byFolderId[folder.id] || 0,
+                coverUrl: folder.coverUrl ?? null,
+                folderId: folder.id,
+              })),
             ];
 
             return (
@@ -1272,13 +1349,16 @@ export function MySpacePage() {
                 <div className="flex gap-3 overflow-x-auto pb-1 [scrollbar-width:thin]">
                   {projects.map((project) => {
                     const isActive = folderFilter === project.id;
-                    return (
+                    const isFolder = Boolean(project.folderId);
+                    const isDragged = draggedFolderId === project.id;
+                    const isDropTarget =
+                      dragOverFolderId === project.id && draggedFolderId !== project.id;
+                    const card = (
                       <button
-                        key={project.id}
                         type="button"
                         aria-pressed={isActive}
                         onClick={() => setFolderFilter(project.id)}
-                        className={`group w-44 shrink-0 overflow-hidden rounded-2xl border text-left transition-all sm:w-52 ${
+                        className={`group w-full overflow-hidden rounded-2xl border text-left transition-all ${
                           isActive
                             ? 'border-[#8B5CF6] shadow-lg shadow-[#7C3AED]/15 ring-2 ring-[#8B5CF6]/40'
                             : 'border-slate-300 hover:border-violet-400 dark:border-white/10 dark:hover:border-[#8B5CF6]/60'
@@ -1293,8 +1373,16 @@ export function MySpacePage() {
                               className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.04]"
                             />
                           ) : (
-                            <div className="flex h-full w-full items-center justify-center">
-                              <FolderOpen className="h-7 w-7 text-[#8B5CF6]/60" aria-hidden="true" />
+                            <div
+                              className={`flex h-full w-full flex-col items-center justify-center gap-1.5 ${
+                                isFolder
+                                  ? 'bg-gradient-to-br from-[#7C3AED]/35 via-[#1B1030] to-[#08080C]'
+                                  : ''
+                              }`}
+                            >
+                              <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#8B5CF6]/40 bg-[#7C3AED]/20 shadow-lg shadow-[#7C3AED]/20">
+                                <Folder className="h-6 w-6 text-[#C4B5FD]" aria-hidden="true" />
+                              </span>
                             </div>
                           )}
                           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08080C]/70 via-transparent to-transparent" />
@@ -1309,12 +1397,241 @@ export function MySpacePage() {
                         </div>
                       </button>
                     );
+
+                    if (!isFolder) {
+                      return (
+                        <div key={project.id} className="w-44 shrink-0 sm:w-52">
+                          {card}
+                        </div>
+                      );
+                    }
+
+                    const menuOpen = folderMenuId === project.id;
+                    const menuItemClass =
+                      'flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-slate-800 hover:bg-slate-100 dark:text-white dark:hover:bg-white/5 disabled:opacity-50';
+                    return (
+                      <motion.div
+                        key={project.id}
+                        layout
+                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                        draggable
+                        onDragStartCapture={(e) => {
+                          foldersOrderBeforeDragRef.current = [...foldersRef.current];
+                          setDraggedFolderId(project.id);
+                          setFolderMenuId(null);
+                          e.dataTransfer.effectAllowed = 'move';
+                          try {
+                            e.dataTransfer.setData('text/plain', project.id);
+                          } catch {
+                            // Ignora: nem todo navegador exige o payload.
+                          }
+                        }}
+                        onDragOver={(e) => {
+                          if (!draggedFolderId || draggedFolderId === project.id) return;
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = 'move';
+                          setDragOverFolderId(project.id);
+                          moveFolder(draggedFolderId, project.id);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          void finishFolderReorder();
+                        }}
+                        onDragEndCapture={() => {
+                          void finishFolderReorder();
+                        }}
+                        className={`relative w-44 shrink-0 cursor-grab sm:w-52 ${
+                          isDragged ? 'opacity-60' : ''
+                        } ${isDropTarget ? 'ring-2 ring-[#8B5CF6]/60 rounded-2xl' : ''}`}
+                        title="Arraste para mudar a ordem"
+                      >
+                        {card}
+                        <button
+                          type="button"
+                          aria-label={`Opções da pasta ${project.name}`}
+                          aria-expanded={menuOpen}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingFolderId(null);
+                            setConfirmDeleteFolderId(null);
+                            setFolderMenuId(menuOpen ? null : project.id);
+                          }}
+                          className="absolute right-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-lg border border-white/20 bg-[#08080C]/80 text-white shadow-md backdrop-blur-sm hover:bg-[#08080C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+                        >
+                          <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        {uploadingCoverFolderId === project.id && (
+                          <span className="absolute left-2 top-2 z-10 rounded-full bg-[#08080C]/80 px-2 py-0.5 text-[11px] font-medium text-white">
+                            Enviando capa…
+                          </span>
+                        )}
+                        {menuOpen && (
+                          <>
+                            <button
+                              type="button"
+                              aria-label="Fechar menu da pasta"
+                              onClick={() => {
+                                setFolderMenuId(null);
+                                setEditingFolderId(null);
+                                setConfirmDeleteFolderId(null);
+                              }}
+                              className="fixed inset-0 z-20 cursor-default bg-transparent"
+                            />
+                            <div className="absolute right-2 top-10 z-30 w-56 overflow-hidden rounded-2xl border border-slate-300 bg-white py-1 shadow-xl dark:border-white/10 dark:bg-[#17171F]">
+                              {editingFolderId === project.id ? (
+                                <form
+                                  onSubmit={handleRenameFolder}
+                                  className="space-y-2 px-3 py-2"
+                                >
+                                  <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-[#A1A1AA]">
+                                    Novo nome da pasta
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={editingFolderName}
+                                    onChange={(e) => setEditingFolderName(e.target.value)}
+                                    aria-label={`Novo nome para ${project.name}`}
+                                    maxLength={32}
+                                    autoFocus
+                                    className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs text-slate-950 focus:outline-none focus:border-[#7C3AED] dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                                  />
+                                  <div className="flex gap-1.5">
+                                    <button
+                                      type="submit"
+                                      disabled={renamingFolder}
+                                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#7C3AED] text-xs font-semibold text-white hover:brightness-110 disabled:opacity-60"
+                                    >
+                                      {renamingFolder ? 'Salvando…' : 'Salvar'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingFolderId(null);
+                                        setEditingFolderName('');
+                                      }}
+                                      className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white"
+                                    >
+                                      Cancelar
+                                    </button>
+                                  </div>
+                                </form>
+                              ) : confirmDeleteFolderId === project.id ? (
+                                <div className="space-y-2 px-3 py-2">
+                                  <p className="text-xs text-slate-800 dark:text-white">
+                                    Excluir “{project.name}”? As fotos continuam em
+                                    “Todas as fotografias”.
+                                  </p>
+                                  <div className="flex gap-1.5">
+                                    <button
+                                      type="button"
+                                      disabled={deletingFolderId === project.id}
+                                      onClick={() => void handleDeleteFolder(project.id)}
+                                      className="flex-1 px-2.5 py-1.5 rounded-lg bg-red-600 text-xs font-semibold text-white hover:bg-red-500 disabled:opacity-60"
+                                    >
+                                      {deletingFolderId === project.id
+                                        ? 'Excluindo…'
+                                        : 'Excluir pasta'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmDeleteFolderId(null)}
+                                      className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white"
+                                    >
+                                      Cancelar
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setConfirmDeleteFolderId(null);
+                                      setEditingFolderId(project.id);
+                                      setEditingFolderName(project.name);
+                                    }}
+                                    className={menuItemClass}
+                                  >
+                                    <Pencil className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                                    Renomear pasta
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      coverUploadFolderIdRef.current = project.id;
+                                      coverFileInputRef.current?.click();
+                                    }}
+                                    className={menuItemClass}
+                                  >
+                                    <ImagePlus className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                                    Colocar foto de capa
+                                  </button>
+                                  {project.coverUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleRemoveFolderCover(project.id)}
+                                      className={menuItemClass}
+                                    >
+                                      <X className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                                      Remover foto de capa
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={project.count === 0 || exportingPdf}
+                                    onClick={() => {
+                                      setFolderMenuId(null);
+                                      void handleExportPdfAlbum(
+                                        filterGenerationsByFolder(
+                                          generations,
+                                          project.id,
+                                          folders
+                                        ),
+                                        project.name
+                                      );
+                                    }}
+                                    className={menuItemClass}
+                                  >
+                                    <FileText className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                                    {exportingPdf ? 'Gerando PDF…' : 'Exportar álbum PDF'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={project.count === 0}
+                                    onClick={() => {
+                                      setFolderMenuId(null);
+                                      handleSelectFolderPhotos(project.id);
+                                    }}
+                                    className={menuItemClass}
+                                  >
+                                    <CheckSquare className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                                    Selecionar fotos da pasta
+                                  </button>
+                                  <div className="my-1 border-t border-slate-200 dark:border-white/10" />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingFolderId(null);
+                                      setConfirmDeleteFolderId(project.id);
+                                    }}
+                                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                    Excluir pasta
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </>
+                        )}
+                      </motion.div>
+                    );
                   })}
                   <button
                     type="button"
                     onClick={() => {
-                      setShowOrganizePanel(true);
                       setShowNewFolderForm(true);
+                      setFolderFeedback(null);
                     }}
                     className="flex w-44 shrink-0 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 text-slate-700 transition-colors hover:border-[#8B5CF6] hover:text-violet-700 sm:w-52 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6] dark:hover:text-white"
                   >
@@ -1323,6 +1640,86 @@ export function MySpacePage() {
                   </button>
                 </div>
               </section>
+
+              {/* Nova pasta + avisos de pasta (ficavam dentro do card
+                  "Pastas por tema ou evento", removido para liberar espaço) */}
+              <input
+                ref={coverFileInputRef}
+                type="file"
+                accept="image/*"
+                aria-label="Foto de capa da pasta"
+                className="hidden"
+                onChange={(e) => void handleCoverFileChange(e)}
+              />
+              {showNewFolderForm && (
+                <div className="rounded-2xl border border-violet-500/45 bg-slate-50 dark:border-[#8B5CF6]/40 dark:bg-[#08080C] p-3 space-y-2.5">
+                  <form onSubmit={handleCreateFolder} className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={newFolderInput}
+                      onChange={(e) => setNewFolderInput(e.target.value)}
+                      placeholder="Ex.: Viagens, Formatura, LinkedIn"
+                      aria-label="Nome da nova pasta"
+                      maxLength={32}
+                      className="flex-1 min-w-[180px] px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-950 focus:outline-none focus:border-violet-700 dark:bg-[#17171F] dark:border-white/15 dark:text-white dark:focus:border-[#8B5CF6]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={creatingFolder}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-60"
+                    >
+                      {creatingFolder && <ButtonSpinner size="xs" />}
+                      <span>{creatingFolder ? 'Criando...' : 'Criar pasta'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowNewFolderForm(false);
+                        setNewFolderInput('');
+                      }}
+                      className="px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white"
+                    >
+                      Cancelar
+                    </button>
+                  </form>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-slate-700 dark:text-[#A1A1AA]">Sugestões rápidas:</span>
+                    {SUGGESTED_FOLDER_NAMES.filter(
+                      (s) => !folders.some((f) => f.name.toLowerCase() === s.toLowerCase())
+                    ).map((suggestion) => (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        disabled={creatingFolder}
+                        onClick={() => void handleCreateFolderByName(suggestion)}
+                        className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-[11px] text-slate-800 hover:text-slate-950 hover:border-violet-700 dark:border-white/10 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:text-white dark:hover:border-[#8B5CF6] disabled:opacity-50 transition-colors"
+                      >
+                        + {suggestion}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {folderFeedback && (
+                <div
+                  role="status"
+                  className={`rounded-xl px-3 py-2 text-xs flex items-center justify-between gap-2 ${
+                    folderFeedback.type === 'error'
+                      ? 'border border-red-600/45 bg-red-50 text-red-950 dark:border-red-500/40 dark:bg-red-950/30 dark:text-red-200'
+                      : 'border border-emerald-600/45 bg-emerald-50 text-emerald-950 dark:border-emerald-500/35 dark:bg-emerald-950/25 dark:text-emerald-200'
+                  }`}
+                >
+                  <span>{folderFeedback.text}</span>
+                  <button
+                    type="button"
+                    onClick={() => setFolderFeedback(null)}
+                    aria-label="Fechar aviso de pasta"
+                    className="text-current opacity-80 hover:opacity-100"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
 
               <div className="flex flex-col md:flex-row md:items-center gap-2.5 rounded-2xl transition-all">
                 <div data-myspace-tour="search" className="relative flex-1 min-w-0 rounded-xl">
@@ -1450,319 +1847,6 @@ export function MySpacePage() {
                     <option value="30d">Últimos 30 dias</option>
                   </select>
                 </div>
-
-              {/* Pastas (Folders) navigation & CRUD panel */}
-              <section
-                aria-label="Pastas da biblioteca"
-                className={`rounded-2xl border pf-card-surface p-4 space-y-3 transition-all shadow-sm dark:shadow-none ${
-                  tourOpen && tourStep === 0
-                    ? 'border-[#A855F7] ring-2 ring-[#A855F7]/40'
-                    : 'border-slate-300 dark:border-white/10'
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Folder className="w-4 h-4 text-violet-700 dark:text-[#8B5CF6]" aria-hidden="true" />
-                    <h2 className="font-display text-sm font-semibold text-slate-950 dark:text-white">
-                      Pastas por tema ou evento
-                    </h2>
-                    <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-                      ({folders.length} {folders.length === 1 ? 'pasta' : 'pastas'})
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    {currentFolderScopeCount > 0 && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={handleSelectCurrentFolderPhotos}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium text-slate-950 hover:border-violet-700 dark:border-white/15 dark:bg-[#08080C] dark:text-white dark:hover:border-[#8B5CF6] transition-colors whitespace-nowrap"
-                        >
-                          <CheckSquare className="w-3.5 h-3.5 text-violet-700 dark:text-[#8B5CF6]" aria-hidden="true" />
-                          <span>Selecionar pasta ({currentFolderScopeCount})</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={exportingPdf}
-                          onClick={() =>
-                            void handleExportPdfAlbum(
-                              filterGenerationsByFolder(generations, folderFilter, folders),
-                              activeFolderDisplayName
-                            )
-                          }
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium text-slate-950 hover:border-violet-700 dark:border-white/15 dark:bg-[#08080C] dark:text-white dark:hover:border-[#A855F7] disabled:opacity-50 transition-colors whitespace-nowrap"
-                        >
-                          {exportingPdf ? (
-                            <ButtonSpinner size="sm" className="text-violet-700 dark:text-[#A855F7]" />
-                          ) : (
-                            <FileText className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
-                          )}
-                          <span>{exportingPdf ? 'Gerando PDF...' : 'Exportar álbum PDF'}</span>
-                        </button>
-                      </>
-                    )}
-
-                    {!showNewFolderForm && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowNewFolderForm(true);
-                          setFolderFeedback(null);
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-violet-700 bg-violet-100 text-xs font-semibold text-violet-950 hover:bg-violet-200 dark:border-[#7C3AED]/70 dark:bg-[#7C3AED]/15 dark:text-white dark:hover:bg-[#7C3AED]/30 transition-colors whitespace-nowrap"
-                      >
-                        <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Nova pasta</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {showNewFolderForm && (
-                  <div className="rounded-xl border border-violet-500/45 bg-slate-50 dark:border-[#8B5CF6]/40 dark:bg-[#08080C] p-3 space-y-2.5">
-                    <form onSubmit={handleCreateFolder} className="flex flex-wrap items-center gap-2">
-                      <input
-                        type="text"
-                        value={newFolderInput}
-                        onChange={(e) => setNewFolderInput(e.target.value)}
-                        placeholder="Ex.: Viagens, Formatura, LinkedIn"
-                        aria-label="Nome da nova pasta"
-                        maxLength={32}
-                        className="flex-1 min-w-[180px] px-3 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-950 focus:outline-none focus:border-violet-700 dark:bg-[#17171F] dark:border-white/15 dark:text-white dark:focus:border-[#8B5CF6]"
-                      />
-                      <button
-                        type="submit"
-                        disabled={creatingFolder}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-60"
-                      >
-                        {creatingFolder && <ButtonSpinner size="xs" />}
-                        <span>{creatingFolder ? 'Criando...' : 'Criar pasta'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowNewFolderForm(false);
-                          setNewFolderInput('');
-                        }}
-                        className="px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white"
-                      >
-                        Cancelar
-                      </button>
-                    </form>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] text-slate-700 dark:text-[#A1A1AA]">Sugestões rápidas:</span>
-                      {SUGGESTED_FOLDER_NAMES.filter(
-                        (s) => !folders.some((f) => f.name.toLowerCase() === s.toLowerCase())
-                      ).map((suggestion) => (
-                        <button
-                          key={suggestion}
-                          type="button"
-                          disabled={creatingFolder}
-                          onClick={() => void handleCreateFolderByName(suggestion)}
-                          className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-[11px] text-slate-800 hover:text-slate-950 hover:border-violet-700 dark:border-white/10 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:text-white dark:hover:border-[#8B5CF6] disabled:opacity-50 transition-colors"
-                        >
-                          + {suggestion}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setFolderFilter('all')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
-                      folderFilter === 'all'
-                        ? 'bg-[#7C3AED] border-[#A855F7] text-white'
-                        : 'bg-slate-50 border-slate-300 text-slate-800 hover:text-slate-950 dark:bg-[#08080C] dark:border-white/10 dark:text-[#A1A1AA] dark:hover:text-white'
-                    }`}
-                  >
-                    Todas ({folderCounts.total})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFolderFilter(folderFilter === 'unfiled' ? 'all' : 'unfiled')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
-                      folderFilter === 'unfiled'
-                        ? 'bg-[#7C3AED] border-[#A855F7] text-white'
-                        : 'bg-slate-50 border-slate-300 text-slate-800 hover:text-slate-950 dark:bg-[#08080C] dark:border-white/10 dark:text-[#A1A1AA] dark:hover:text-white'
-                    }`}
-                  >
-                    Sem pasta ({folderCounts.unfiled})
-                  </button>
-
-                  {folders.map((folder) => {
-                    const isActive = folderFilter === folder.id;
-                    const count = folderCounts.byFolderId[folder.id] || 0;
-
-                    if (editingFolderId === folder.id) {
-                      return (
-                        <form
-                          key={folder.id}
-                          onSubmit={handleRenameFolder}
-                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-xl border border-violet-700 bg-slate-50 dark:border-[#8B5CF6] dark:bg-[#08080C]"
-                        >
-                          <input
-                            type="text"
-                            value={editingFolderName}
-                            onChange={(e) => setEditingFolderName(e.target.value)}
-                            aria-label={`Novo nome para ${folder.name}`}
-                            maxLength={32}
-                            className="w-32 px-2 py-1 rounded-lg bg-white border border-slate-300 text-xs text-slate-950 focus:outline-none dark:bg-[#17171F] dark:border-white/15 dark:text-white"
-                          />
-                          <button
-                            type="submit"
-                            disabled={renamingFolder}
-                            aria-label={`Salvar nome da pasta ${folder.name}`}
-                            className="p-1.5 rounded-lg bg-[#7C3AED] text-white hover:brightness-110 disabled:opacity-60"
-                          >
-                            {renamingFolder ? (
-                              <ButtonSpinner size="sm" />
-                            ) : (
-                              <Check className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Cancelar renomeação"
-                            onClick={() => {
-                              setEditingFolderId(null);
-                              setEditingFolderName('');
-                            }}
-                            className="p-1.5 rounded-lg text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </form>
-                      );
-                    }
-
-                    if (confirmDeleteFolderId === folder.id) {
-                      return (
-                        <div
-                          key={folder.id}
-                          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-red-600/50 bg-red-50 text-xs text-red-950 dark:border-red-500/50 dark:bg-red-950/30 dark:text-white"
-                        >
-                          <span>Excluir "{folder.name}"?</span>
-                          <button
-                            type="button"
-                            disabled={deletingFolderId === folder.id}
-                            onClick={() => void handleDeleteFolder(folder.id)}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-600 text-white font-medium hover:bg-red-500 disabled:opacity-60"
-                          >
-                            {deletingFolderId === folder.id && <ButtonSpinner size="xs" />}
-                            <span>{deletingFolderId === folder.id ? 'Excluindo...' : 'Confirmar'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteFolderId(null)}
-                            className="px-2 py-0.5 rounded-md border border-slate-300 text-slate-800 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white"
-                          >
-                            Cancelar
-                          </button>
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <div
-                        key={folder.id}
-                        className={`inline-flex items-center rounded-xl border transition-colors ${
-                          isActive
-                            ? 'bg-[#7C3AED] border-[#A855F7] text-white'
-                            : 'bg-slate-50 border-slate-300 text-slate-800 hover:border-slate-500 dark:bg-[#08080C] dark:border-white/10 dark:text-[#A1A1AA] dark:hover:border-white/25'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setFolderFilter(isActive ? 'all' : folder.id)}
-                          className={`inline-flex items-center gap-1.5 pl-3 pr-2 py-1.5 text-xs font-medium ${
-                            isActive ? 'text-white' : 'text-slate-900 hover:text-slate-950 dark:text-white/90 dark:hover:text-white'
-                          }`}
-                        >
-                          {isActive ? (
-                            <FolderOpen className="w-3.5 h-3.5" aria-hidden="true" />
-                          ) : (
-                            <Folder className="w-3.5 h-3.5 text-violet-700 dark:text-[#8B5CF6]" aria-hidden="true" />
-                          )}
-                          <span>{folder.name}</span>
-                          <span className="text-[11px] opacity-80 font-mono-num">({count})</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConfirmDeleteFolderId(null);
-                            setEditingFolderId(folder.id);
-                            setEditingFolderName(folder.name);
-                          }}
-                          aria-label={`Renomear pasta ${folder.name}`}
-                          className={`p-1.5 rounded-lg transition-colors ${
-                            isActive
-                              ? 'text-white/80 hover:text-white hover:bg-white/10'
-                              : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
-                          }`}
-                        >
-                          <Pencil className="w-3 h-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingFolderId(null);
-                            setConfirmDeleteFolderId(folder.id);
-                          }}
-                          aria-label={`Excluir pasta ${folder.name}`}
-                          className={`p-1.5 pr-2.5 rounded-lg transition-colors ${
-                            isActive
-                              ? 'text-white/80 hover:text-red-200 hover:bg-white/10'
-                              : 'text-slate-600 hover:text-red-700 dark:text-[#A1A1AA] dark:hover:text-red-400'
-                          }`}
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </div>
-                    );
-                  })}
-
-                  {folders.length === 0 && !showNewFolderForm && (
-                    <div className="flex flex-wrap items-center gap-1.5 pl-1">
-                      <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">Comece rápido:</span>
-                      {SUGGESTED_FOLDER_NAMES.slice(0, 3).map((suggestion) => (
-                        <button
-                          key={suggestion}
-                          type="button"
-                          onClick={() => void handleCreateFolderByName(suggestion)}
-                          className="px-2.5 py-1 rounded-xl border border-dashed border-slate-400 text-xs text-slate-700 hover:text-slate-950 hover:border-violet-700 dark:border-white/20 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:border-[#8B5CF6] transition-colors"
-                        >
-                          + {suggestion}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {folderFeedback && (
-                  <div
-                    role="status"
-                    className={`rounded-xl px-3 py-2 text-xs flex items-center justify-between gap-2 ${
-                      folderFeedback.type === 'error'
-                        ? 'border border-red-600/45 bg-red-50 text-red-950 dark:border-red-500/40 dark:bg-red-950/30 dark:text-red-200'
-                        : 'border border-emerald-600/45 bg-emerald-50 text-emerald-950 dark:border-emerald-500/35 dark:bg-emerald-950/25 dark:text-emerald-200'
-                    }`}
-                  >
-                    <span>{folderFeedback.text}</span>
-                    <button
-                      type="button"
-                      onClick={() => setFolderFeedback(null)}
-                      aria-label="Fechar aviso de pasta"
-                      className="text-current opacity-80 hover:opacity-100"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
-              </section>
 
               {/* Barra rápida de organização por Tags */}
               <section
