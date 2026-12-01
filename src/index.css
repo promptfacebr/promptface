@@ -83,6 +83,14 @@
     rgba(255, 255, 255, 0.85) 50%,
     transparent 70%
   );
+  /* Máscara com o alfa da própria moeda: o reflexo só aparece onde a moeda
+     tem pixel opaco (o anel e o P), nunca no fundo transparente em volta. */
+  -webkit-mask-image: var(--pf-coin-mask);
+  mask-image: var(--pf-coin-mask);
+  -webkit-mask-size: cover;
+  mask-size: cover;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
   animation: pf-coin-shine 4.5s ease-in-out infinite;
   pointer-events: none;
 }

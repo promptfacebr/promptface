@@ -538,14 +538,18 @@ function DesktopFloatingSidebar({
                 <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#A855F7]">
                   {planInfo.label}
                 </p>
-                <span className="relative h-5 w-5 shrink-0 overflow-hidden rounded-full">
+                <span className="relative h-6 w-6 shrink-0 overflow-hidden rounded-full">
                   <img
                     src={CREDIT_COIN_P_URL}
                     alt=""
                     aria-hidden="true"
-                    className="h-5 w-5 rounded-full object-cover"
+                    className="h-6 w-6 rounded-full object-cover"
                   />
-                  <span aria-hidden="true" className="pf-coin-shine" />
+                  <span
+                    aria-hidden="true"
+                    className="pf-coin-shine"
+                    style={{ '--pf-coin-mask': `url("${CREDIT_COIN_P_URL}")` } as React.CSSProperties}
+                  />
                 </span>
               </div>
 
@@ -583,14 +587,18 @@ function DesktopFloatingSidebar({
               onBlur={hideTooltip}
               className="group mx-auto flex w-12 flex-col items-center justify-center gap-0.5 rounded-2xl border border-white/10 bg-[#14141C] py-2 text-center transition-colors hover:border-[#7C3AED]/60 hover:bg-[#22212E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
             >
-              <span className="relative h-5 w-5 overflow-hidden rounded-full">
+              <span className="relative h-6 w-6 overflow-hidden rounded-full">
                 <img
                   src={CREDIT_COIN_P_URL}
                   alt=""
                   aria-hidden="true"
-                  className="h-5 w-5 rounded-full object-cover"
+                  className="h-6 w-6 rounded-full object-cover"
                 />
-                <span aria-hidden="true" className="pf-coin-shine" />
+                <span
+                  aria-hidden="true"
+                  className="pf-coin-shine"
+                  style={{ '--pf-coin-mask': `url("${CREDIT_COIN_P_URL}")` } as React.CSSProperties}
+                />
               </span>
               <span className="font-mono-num text-[10px] font-bold leading-none text-white">
                 {compactCredits}
