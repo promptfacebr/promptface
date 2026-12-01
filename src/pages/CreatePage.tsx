@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   Camera,
   Check,
+  Copy,
   Download,
   FolderHeart,
   Gift,
@@ -24,7 +25,7 @@ import {
 import { CUSTOMIZATION_OPTIONS } from '../shared/catalog';
 import { motion } from 'motion/react';
 import { useCatalog } from '../shared/useCatalog';
-import { CREDIT_COSTS } from '../shared/rules';
+import { CREDIT_COSTS, buildGenerationPrompt } from '../shared/rules';
 import {
   getPreferredAiModelOption,
   normalizePreferredAiModel,
@@ -33,14 +34,21 @@ import {
 } from '../shared/aiModels';
 import { useAuth } from '../context/AuthContext';
 import {
+  deleteUserScenario,
+  describeUserSceneFromFile,
   getMyInviteCode,
   getVisualProfile,
   listFaces,
   listGenerations,
+  listUserScenarios,
   saveGenerationOrder,
+  saveUserScenario,
   toggleFavorite,
   updateMyPreferredModel,
+  uploadUserScenePhoto,
   type GenerationItem,
+  type UserScenarioItem,
+  type UserSceneDescription,
 } from '../lib/db';
 import { buildScenarioInviteLink, saveInviteCode } from '../shared/invites';
 import { useToast } from '../context/ToastContext';
@@ -52,6 +60,7 @@ import { ImageWithFallback } from '../components/ImageWithFallback';
 import { MediaCardSkeletonGrid } from '../components/CardSkeleton';
 import { ProfileAvatar } from '../components/ProfileAvatar';
 import { CreateDock, type CreateDockKind } from '../components/CreateDock';
+import type { CopySceneFields } from '../components/CopyScenePanel';
 import {
   countCustomizedSceneFields,
   filterCreateLibraryItems,
@@ -110,7 +119,7 @@ export function CreatePage() {
     []
   );
 
-  const [mode, setMode] = useState<'preset' | 'free'>(initialDraft.mode);
+  const [mode, setMode] = useState<'preset' | 'free' | 'copy'>(initialDraft.mode);
   const [dockKind, setDockKind] = useState<CreateDockKind>(initialDraft.dockKind);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>(
     initialDraft.selectedCategoryFilter
@@ -397,16 +406,315 @@ export function CreatePage() {
     setStyle(selectedScenario.defaultStyle);
   };
 
-  const handleModeSwitch = (nextMode: 'preset' | 'free') => {
+  const handleModeSwitch = (nextMode: 'preset' | 'free' | 'copy') => {
     setMode(nextMode);
     setDockKind(nextMode);
     setErrorMsg(null);
     if (nextMode === 'free') {
       searchParams.set('modo', 'livre');
+    } else if (nextMode === 'copy') {
+      searchParams.set('modo', 'copiar');
     } else {
       searchParams.delete('modo');
     }
     setSearchParams(searchParams, { replace: true });
+  };
+
+  // --- Copiar foto: a pessoa manda uma foto, a IA descreve só o cenário
+  // (5 campos, nunca o rosto) e monta o prompt pronto. Se tem pessoa na
+  // foto, o app pergunta se ela quer copiar o estilo e a roupa também. ---
+  const emptyCopyFields: CopySceneFields = { outfit: '', environment: '', pose: '', lighting: '', style: '' };
+  const [copyPhoto, setCopyPhoto] = useState<{ file: File | null; previewUrl: string } | null>(null);
+  const [copyDescription, setCopyDescription] = useState<UserSceneDescription | null>(null);
+  const [copyDescribing, setCopyDescribing] = useState(false);
+  const [copyDescribeError, setCopyDescribeError] = useState<string | null>(null);
+  const [copyTitle, setCopyTitle] = useState('');
+  const [copyFields, setCopyFields] = useState<CopySceneFields>(emptyCopyFields);
+  const [copyBaseFields, setCopyBaseFields] = useState<CopySceneFields>(emptyCopyFields);
+  const [copyWithPersonStyle, setCopyWithPersonStyle] = useState<boolean | null>(null);
+  const [copyVariation, setCopyVariation] = useState<string | null>(null);
+  const [copyImagePath, setCopyImagePath] = useState<string | null>(null);
+  const [copySaving, setCopySaving] = useState(false);
+  const [copySavedNotice, setCopySavedNotice] = useState(false);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [myScenarios, setMyScenarios] = useState<UserScenarioItem[]>([]);
+  const [myScenariosLoading, setMyScenariosLoading] = useState(false);
+  const [myScenariosLoaded, setMyScenariosLoaded] = useState(false);
+
+  const loadMyScenarios = useCallback(async () => {
+    setMyScenariosLoading(true);
+    try {
+      setMyScenarios(await listUserScenarios());
+      setMyScenariosLoaded(true);
+    } catch (err) {
+      addToast({
+        variant: 'error',
+        title: 'Não foi possível carregar seus cenários',
+        description: err instanceof Error ? err.message : 'Tente de novo.',
+      });
+    } finally {
+      setMyScenariosLoading(false);
+    }
+  }, [addToast]);
+
+  useEffect(() => {
+    if (mode === 'copy' && !myScenariosLoaded) {
+      void loadMyScenarios();
+    }
+  }, [mode, myScenariosLoaded, loadMyScenarios]);
+
+  const resetCopyDescription = () => {
+    setCopyDescription(null);
+    setCopyDescribeError(null);
+    setCopyTitle('');
+    setCopyFields(emptyCopyFields);
+    setCopyBaseFields(emptyCopyFields);
+    setCopyWithPersonStyle(null);
+    setCopyVariation(null);
+    setCopyImagePath(null);
+    setCopySavedNotice(false);
+  };
+
+  const handleCopyPhotoSelect = (file: File) => {
+    if (copyPhoto) URL.revokeObjectURL(copyPhoto.previewUrl);
+    setCopyPhoto({ file, previewUrl: URL.createObjectURL(file) });
+    resetCopyDescription();
+  };
+
+  const handleCopyPhotoClear = () => {
+    if (copyPhoto) URL.revokeObjectURL(copyPhoto.previewUrl);
+    setCopyPhoto(null);
+    resetCopyDescription();
+  };
+
+  const handleCopyDescribe = async () => {
+    if (!copyPhoto?.file || copyDescribing) return;
+    setCopyDescribing(true);
+    setCopyDescribeError(null);
+    try {
+      const result = await describeUserSceneFromFile(copyPhoto.file);
+      setCopyDescription(result);
+      const fields: CopySceneFields = {
+        outfit: result.outfit,
+        environment: result.environment,
+        pose: result.pose,
+        lighting: result.lighting,
+        style: result.style,
+      };
+      setCopyFields(fields);
+      setCopyBaseFields(fields);
+      setCopyTitle(result.title);
+      setCopyWithPersonStyle(null);
+      setCopyVariation(null);
+      setCopySavedNotice(false);
+    } catch (err) {
+      setCopyDescribeError(err instanceof Error ? err.message : 'Não foi possível descrever a foto.');
+    } finally {
+      setCopyDescribing(false);
+    }
+  };
+
+  const handleCopyChoosePersonStyle = (value: boolean | null) => {
+    setCopyWithPersonStyle(value);
+    if (!copyDescription) return;
+    if (value === true) {
+      setCopyFields((prev) => ({
+        ...prev,
+        outfit: copyDescription.personOutfit || prev.outfit,
+        pose: copyDescription.personPose || prev.pose,
+        style: copyDescription.personStyle || prev.style,
+      }));
+    } else {
+      // "Não" ou "Trocar": volta para os valores da cena.
+      setCopyFields((prev) => ({
+        ...prev,
+        outfit: copyBaseFields.outfit,
+        pose: copyBaseFields.pose,
+        style: copyBaseFields.style,
+      }));
+    }
+  };
+
+  const COPY_VARIATION_PRESETS: Record<string, { lighting: string; environmentSuffix: string }> = {
+    dia: { lighting: 'luz natural do dia, sol suave e céu claro', environmentSuffix: '' },
+    noite: { lighting: 'iluminação noturna, luzes quentes da cidade', environmentSuffix: '' },
+    chuva: { lighting: 'luz difusa de dia nublado e chuvoso', environmentSuffix: ', sob chuva, rua molhada refletindo as luzes' },
+    'por-do-sol': { lighting: 'luz dourada de pôr do sol, céu alaranjado', environmentSuffix: '' },
+  };
+
+  const handleCopyVariationChange = (id: string | null) => {
+    setCopyVariation(id);
+    if (id === null) {
+      setCopyFields((prev) => ({ ...prev, lighting: copyBaseFields.lighting, environment: copyBaseFields.environment }));
+      return;
+    }
+    const preset = COPY_VARIATION_PRESETS[id];
+    if (!preset) return;
+    setCopyFields((prev) => ({
+      ...prev,
+      lighting: preset.lighting,
+      environment: preset.environmentSuffix
+        ? `${copyBaseFields.environment}${preset.environmentSuffix}`
+        : copyBaseFields.environment,
+    }));
+  };
+
+  const copyPromptPreview = useMemo(() => {
+    if (!copyDescription) return '';
+    return buildGenerationPrompt({
+      mode: 'free',
+      baseDescription: copyDescription.description,
+      outfit: copyFields.outfit,
+      environment: copyFields.environment,
+      pose: copyFields.pose,
+      lighting: copyFields.lighting,
+      style: copyFields.style,
+      aspectRatio,
+    });
+  }, [copyDescription, copyFields, aspectRatio]);
+
+  const handleCopyPromptCopy = async () => {
+    if (!copyPromptPreview) return;
+    try {
+      await navigator.clipboard.writeText(copyPromptPreview);
+    } catch {
+      // Fallback para navegadores sem acesso à área de transferência.
+      const textarea = document.createElement('textarea');
+      textarea.value = copyPromptPreview;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
+    setCopiedPrompt(true);
+    window.setTimeout(() => setCopiedPrompt(false), 2000);
+  };
+
+  const handleCopyGenerateHere = () => {
+    if (!copyDescription) return;
+    hasEditedScenarioFieldsRef.current = true;
+    setHasCustomizedScenarioState(true);
+    setOutfit(copyFields.outfit);
+    setEnvironment(copyFields.environment);
+    setPose(copyFields.pose);
+    setLighting(copyFields.lighting);
+    setStyle(copyFields.style);
+    setFreePrompt(copyPromptPreview);
+    handleModeSwitch('free');
+  };
+
+  const handleCopySaveScenario = async () => {
+    if (!copyDescription || copySaving) return;
+    if (!copyTitle.trim()) {
+      setCopyDescribeError('Dê um título para o cenário antes de salvar.');
+      return;
+    }
+    setCopySaving(true);
+    try {
+      let imagePath = copyImagePath;
+      if (!imagePath && copyPhoto?.file) {
+        imagePath = await uploadUserScenePhoto(copyPhoto.file);
+        setCopyImagePath(imagePath);
+      }
+      const saved = await saveUserScenario({
+        title: copyTitle,
+        description: copyDescription.description,
+        outfit: copyFields.outfit,
+        environment: copyFields.environment,
+        pose: copyFields.pose,
+        lighting: copyFields.lighting,
+        style: copyFields.style,
+        imagePath,
+        hasPerson: copyDescription.hasPerson,
+        personOutfit: copyDescription.personOutfit,
+        personPose: copyDescription.personPose,
+        personStyle: copyDescription.personStyle,
+      });
+      setMyScenarios((prev) => [saved, ...prev]);
+      setCopySavedNotice(true);
+    } catch (err) {
+      setCopyDescribeError(err instanceof Error ? err.message : 'Não foi possível salvar o cenário.');
+    } finally {
+      setCopySaving(false);
+    }
+  };
+
+  const handleCopyLoadScenario = (item: UserScenarioItem) => {
+    const fields: CopySceneFields = {
+      outfit: item.outfit,
+      environment: item.environment,
+      pose: item.pose,
+      lighting: item.lighting,
+      style: item.style,
+    };
+    setCopyPhoto(item.coverUrl !== null ? { file: null, previewUrl: item.coverUrl } : null);
+    setCopyImagePath(item.imagePath);
+    setCopyDescription({
+      title: item.title,
+      description: item.description,
+      outfit: item.outfit,
+      environment: item.environment,
+      pose: item.pose,
+      lighting: item.lighting,
+      style: item.style,
+      hasPerson: item.hasPerson,
+      personOutfit: item.personOutfit,
+      personPose: item.personPose,
+      personStyle: item.personStyle,
+      creditsCharged: false,
+      credits: null,
+    });
+    setCopyFields(fields);
+    setCopyBaseFields(fields);
+    setCopyTitle(item.title);
+    setCopyWithPersonStyle(null);
+    setCopyVariation(null);
+    setCopySavedNotice(false);
+    setCopyDescribeError(null);
+    if (mode !== 'copy') handleModeSwitch('copy');
+  };
+
+  const handleCopyDeleteScenario = async (id: string) => {
+    try {
+      await deleteUserScenario(id);
+      setMyScenarios((prev) => prev.filter((item) => item.id !== id));
+    } catch (err) {
+      addToast({
+        variant: 'error',
+        title: 'Não foi possível excluir o cenário',
+        description: err instanceof Error ? err.message : 'Tente de novo.',
+      });
+    }
+  };
+
+  const copyPanelProps = {
+    userCredits: user?.credits ?? 0,
+    photo: copyPhoto,
+    onPhotoSelect: handleCopyPhotoSelect,
+    onPhotoClear: handleCopyPhotoClear,
+    description: copyDescription,
+    describing: copyDescribing,
+    onDescribe: handleCopyDescribe,
+    describeError: copyDescribeError,
+    title: copyTitle,
+    onTitleChange: setCopyTitle,
+    fields: copyFields,
+    onFieldsChange: setCopyFields,
+    withPersonStyle: copyWithPersonStyle,
+    onChoosePersonStyle: handleCopyChoosePersonStyle,
+    variation: copyVariation,
+    onVariationChange: handleCopyVariationChange,
+    promptPreview: copyPromptPreview,
+    copiedPrompt,
+    onCopyPrompt: handleCopyPromptCopy,
+    onGenerateHere: handleCopyGenerateHere,
+    onSaveScenario: handleCopySaveScenario,
+    saving: copySaving,
+    savedNotice: copySavedNotice,
+    myScenarios,
+    myScenariosLoading,
+    onLoadScenario: handleCopyLoadScenario,
+    onDeleteScenario: handleCopyDeleteScenario,
   };
 
   const handleEnhanceDescription = async () => {
@@ -854,6 +1162,14 @@ export function CreatePage() {
                       <PenLine className="w-4 h-4" aria-hidden="true" />
                       <span>Modo Criação Livre</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => handleModeSwitch('copy')}
+                      className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:border-violet-600 dark:border-white/12 dark:bg-transparent dark:text-[#D4D4D8] dark:hover:text-white transition-colors"
+                    >
+                      <Copy className="w-4 h-4" aria-hidden="true" />
+                      <span>Copiar foto</span>
+                    </button>
                   </>
                 ) : (
                   <button
@@ -1014,10 +1330,11 @@ export function CreatePage() {
         dockKind={dockKind}
         onDockKindChange={(nextKind) => {
           setDockKind(nextKind);
-          if (nextKind === 'preset' || nextKind === 'free') {
+          if (nextKind === 'preset' || nextKind === 'free' || nextKind === 'copy') {
             handleModeSwitch(nextKind);
           }
         }}
+        copy={copyPanelProps}
         categories={categories}
         selectedCategoryFilter={selectedCategoryFilter}
         onCategoryChange={handleCategoryChange}

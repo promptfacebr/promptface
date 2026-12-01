@@ -7,6 +7,8 @@ export const CREDIT_COSTS = {
   variation: 10,
   studio_edit: 10,
   enhance_prompt: 1,
+  /** Descrição de uma foto enviada para copiar o cenário (Copiar foto). */
+  describe_scene: 1,
 } as const;
 
 export const INITIAL_SIGNUP_CREDITS = 10;

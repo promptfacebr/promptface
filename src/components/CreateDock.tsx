@@ -26,18 +26,21 @@ import {
   type PreferredAiModelId,
 } from '../shared/aiModels';
 import { ButtonSpinner } from './ButtonSpinner';
+import { CopyScenePanel, type CopyScenePanelProps } from './CopyScenePanel';
 import { ExpandableTextField } from './ExpandableTextField';
 import { ImageWithFallback } from './ImageWithFallback';
 import { Tooltip } from './Tooltip';
 import type { GenerationProgressSnapshot } from '../shared/generationStatus';
 
-export type CreateDockKind = 'preset' | 'free' | 'video';
+export type CreateDockKind = 'preset' | 'free' | 'copy' | 'video';
 
 interface CreateDockProps {
-  mode: 'preset' | 'free';
-  onModeChange: (nextMode: 'preset' | 'free') => void;
+  mode: 'preset' | 'free' | 'copy';
+  onModeChange: (nextMode: 'preset' | 'free' | 'copy') => void;
   dockKind: CreateDockKind;
   onDockKindChange: (kind: CreateDockKind) => void;
+  /** Estado do painel Copiar foto (só usado quando dockKind é 'copy'). */
+  copy: CopyScenePanelProps;
   categories: CategoryItem[];
   selectedCategoryFilter: string;
   onCategoryChange: (categoryId: string) => void;
@@ -103,6 +106,7 @@ export function CreateDock({
   onModeChange,
   dockKind,
   onDockKindChange,
+  copy,
   categories,
   selectedCategoryFilter,
   onCategoryChange,
@@ -241,6 +245,7 @@ export function CreateDock({
   const isVideo = dockKind === 'video';
   const isPreset = dockKind === 'preset';
   const isFree = dockKind === 'free';
+  const isCopy = dockKind === 'copy';
   const generateDisabled = !isVideo && (!hasFaces || !hasEnoughCredits || falBlocked || generating);
 
   return (
@@ -603,12 +608,20 @@ export function CreateDock({
           </section>
         )}
 
+        {/* Painel Copiar foto — fica acima da barra, como o painel de Ajustes */}
+        {isCopy && (
+          <div className="mb-2">
+            <CopyScenePanel {...copy} />
+          </div>
+        )}
+
         {/* Barra principal fixa embaixo (estilo estúdio de criação em massa) */}
         <form
           data-tour="scenario"
           data-generating={generating ? 'true' : 'false'}
           onSubmit={(e) => {
             e.preventDefault();
+            if (isCopy) return;
             onGenerate();
           }}
           className="pf-dock-glow rounded-2xl p-[1.5px] shadow-2xl shadow-slate-900/15 dark:shadow-black/80"
@@ -643,7 +656,7 @@ export function CreateDock({
               </div>
             </div>
           )}
-          {/* Linha 1: Cenário ativo (Modo 1) OU Prompt livre/vídeo */}
+          {/* Linha 1: Cenário ativo (Modo 1) OU Prompt livre/vídeo OU resumo do Copiar foto */}
           {isPreset ? (
             <div className="flex items-center justify-between gap-2.5 rounded-xl bg-slate-100/80 px-2.5 py-2 dark:bg-white/[0.04]">
               <button
@@ -679,6 +692,33 @@ export function CreateDock({
                 <span className="hidden sm:inline">Trocar cenário ({scenarios.length})</span>
                 <span className="sm:hidden">Trocar</span>
               </button>
+            </div>
+          ) : isCopy ? (
+            <div className="flex items-center gap-2.5 rounded-xl bg-slate-100/80 px-2.5 py-2 dark:bg-white/[0.04]">
+              {copy.photo !== null ? (
+                <img
+                  src={copy.photo.previewUrl}
+                  alt=""
+                  aria-hidden="true"
+                  className="h-9 w-8 shrink-0 rounded-lg border border-slate-300 object-cover dark:border-white/15"
+                />
+              ) : (
+                <span className="flex h-9 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white dark:border-white/15 dark:bg-[#1B1A24]">
+                  <Copy className="h-4 w-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                </span>
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[10px] font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
+                  Copiar foto
+                </span>
+                <span className="block truncate text-xs sm:text-sm font-semibold text-slate-950 dark:text-white">
+                  {copy.description !== null
+                    ? copy.title || 'Cenário copiado'
+                    : copy.photo !== null
+                      ? 'Foto enviada — descreva para ver o cenário'
+                      : 'Envie uma foto para copiar o cenário'}
+                </span>
+              </span>
             </div>
           ) : (
             <div className="flex items-center gap-2">
@@ -758,6 +798,22 @@ export function CreateDock({
                 >
                   <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Livre</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={isCopy}
+                  onClick={() => {
+                    onDockKindChange('copy');
+                    onModeChange('copy');
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
+                    isCopy
+                      ? 'bg-white text-slate-950 shadow-xs dark:bg-[#7C3AED] dark:text-white'
+                      : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
+                  }`}
+                >
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Copiar</span>
                 </button>
                 <button
                   type="button"
@@ -857,10 +913,12 @@ export function CreateDock({
             {/* Direita: custo + CTA principal */}
             <div className="flex shrink-0 items-center gap-2 ml-auto">
               <span
-                title={isVideo ? 'Chega na Fase 3' : `${costCredits} créditos por foto`}
+                title={isCopy ? '1 crédito por descrição' : isVideo ? 'Chega na Fase 3' : `${costCredits} créditos por foto`}
                 className="hidden sm:inline text-xs font-medium text-slate-500 dark:text-[#A1A1AA] font-mono-num whitespace-nowrap"
               >
-                {isVideo ? (
+                {isCopy ? (
+                  '1 crédito por descrição'
+                ) : isVideo ? (
                   'Fase 3'
                 ) : (
                   <>
@@ -868,6 +926,7 @@ export function CreateDock({
                   </>
                 )}
               </span>
+              {!isCopy && (
               <button
                 type="submit"
                 data-tour="generate"
@@ -896,6 +955,7 @@ export function CreateDock({
                   </>
                 )}
               </button>
+              )}
             </div>
           </div>
           </div>

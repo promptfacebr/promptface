@@ -29,7 +29,7 @@ export function filterCreateLibraryItems<T extends CreateLibrarySearchable>(
 }
 
 export function countCustomizedSceneFields(params: {
-  mode: 'preset' | 'free';
+  mode: 'preset' | 'free' | 'copy';
   outfit: string;
   environment: string;
   pose: string;
@@ -45,7 +45,7 @@ export function countCustomizedSceneFields(params: {
   defaultLightingFallback: string;
   defaultStyleFallback: string;
 }): number {
-  if (params.mode === 'free') {
+  if (params.mode === 'free' || params.mode === 'copy') {
     let count = 0;
     if (params.lighting !== params.defaultLightingFallback) count += 1;
     if (params.style !== params.defaultStyleFallback) count += 1;

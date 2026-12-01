@@ -1,7 +1,7 @@
 export const CREATE_DRAFT_STORAGE_KEY = 'promptface_create_draft_v1';
 
-export type CreateModeValue = 'preset' | 'free';
-export type CreateDockKindValue = 'preset' | 'free' | 'video';
+export type CreateModeValue = 'preset' | 'free' | 'copy';
+export type CreateDockKindValue = 'preset' | 'free' | 'copy' | 'video';
 
 export interface CreateDraftData {
   mode: CreateModeValue;
@@ -65,10 +65,10 @@ export function sanitizeCreateDraft(
 
   const result: Partial<CreateDraftData> = {};
 
-  if (obj.mode === 'preset' || obj.mode === 'free') {
+  if (obj.mode === 'preset' || obj.mode === 'free' || obj.mode === 'copy') {
     result.mode = obj.mode;
   }
-  if (obj.dockKind === 'preset' || obj.dockKind === 'free' || obj.dockKind === 'video') {
+  if (obj.dockKind === 'preset' || obj.dockKind === 'free' || obj.dockKind === 'copy' || obj.dockKind === 'video') {
     result.dockKind = obj.dockKind;
   }
   if (typeof obj.selectedCategoryFilter === 'string' && obj.selectedCategoryFilter.trim()) {
@@ -157,10 +157,13 @@ export function resolveInitialCreateDraft(
   const urlFormat = sanitizeString(urlParams.formato);
 
   const hasExplicitFreeUrl = urlModeParam === 'livre' || (Boolean(urlPrompt) && !urlScenario);
+  const hasExplicitCopyUrl = urlModeParam === 'copiar';
   const hasExplicitScenarioUrl = Boolean(urlScenario);
 
   let mode: CreateModeValue;
-  if (hasExplicitFreeUrl) {
+  if (hasExplicitCopyUrl) {
+    mode = 'copy';
+  } else if (hasExplicitFreeUrl) {
     mode = 'free';
   } else if (hasExplicitScenarioUrl) {
     mode = 'preset';
@@ -169,7 +172,9 @@ export function resolveInitialCreateDraft(
   }
 
   let dockKind: CreateDockKindValue;
-  if (hasExplicitFreeUrl) {
+  if (hasExplicitCopyUrl) {
+    dockKind = 'copy';
+  } else if (hasExplicitFreeUrl) {
     dockKind = 'free';
   } else if (hasExplicitScenarioUrl) {
     dockKind = 'preset';

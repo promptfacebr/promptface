@@ -2588,6 +2588,245 @@ export async function describeScene(
   };
 }
 
+/**
+ * Descrição da foto enviada para copiar o cenário (Copiar foto, qualquer
+ * usuário logado). A Edge Function describe-user-scene descreve só a cena
+ * (5 campos) e, quando há uma pessoa na foto, diz que há pessoa e descreve
+ * roupa/pose/estilo DELA em campos separados — nunca o rosto. Custa
+ * 1 crédito, debitado no servidor só quando a descrição sai.
+ */
+export interface UserSceneDescription {
+  title: string;
+  description: string;
+  outfit: string;
+  environment: string;
+  pose: string;
+  lighting: string;
+  style: string;
+  hasPerson: boolean;
+  personOutfit: string;
+  personPose: string;
+  personStyle: string;
+  creditsCharged: boolean;
+  credits: number | null;
+}
+
+export async function describeUserSceneFromFile(file: File): Promise<UserSceneDescription> {
+  if (file.size > MAX_FACE_FILE_BYTES) {
+    throw new Error('Envie uma imagem válida (máximo 6 MB).');
+  }
+  // Mesma compressão leve das fotos de referência: a foto pesa ~90% menos
+  // e a descrição sai igual — e o base64 fica pequeno para a função.
+  const prepared = await prepareImageForUpload(file);
+  const base64 = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result ?? '');
+      const comma = result.indexOf(',');
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.onerror = () => reject(new Error('Não foi possível ler a imagem.'));
+    reader.readAsDataURL(prepared.blob);
+  });
+  const supabase = getSupabase();
+  const { data, error } = await supabase.functions.invoke('describe-user-scene', {
+    body: { imageBase64: base64, mimeType: prepared.mimeType },
+  });
+  if (error) {
+    const context = (error as { context?: unknown }).context;
+    const serverError =
+      context && typeof context === 'object' && 'error' in context
+        ? String((context as { error?: unknown }).error ?? '')
+        : typeof context === 'string'
+          ? context
+          : '';
+    throw new Error(serverError !== '' ? serverError : 'Não foi possível descrever a foto.');
+  }
+  const result = (data ?? {}) as Partial<UserSceneDescription>;
+  const title = asString(result.title, '');
+  const description = asString(result.description, '');
+  if (!title || !description) {
+    throw new Error('A IA não devolveu título e descrição. Tente de novo.');
+  }
+  if (result.creditsCharged === true) notifyCreditsChanged();
+  return {
+    title,
+    description,
+    outfit: asString(result.outfit, ''),
+    environment: asString(result.environment, ''),
+    pose: asString(result.pose, ''),
+    lighting: asString(result.lighting, ''),
+    style: asString(result.style, ''),
+    hasPerson: result.hasPerson === true,
+    personOutfit: asString(result.personOutfit, ''),
+    personPose: asString(result.personPose, ''),
+    personStyle: asString(result.personStyle, ''),
+    creditsCharged: result.creditsCharged === true,
+    credits: typeof result.credits === 'number' ? result.credits : null,
+  };
+}
+
+/**
+ * Sobe a foto enviada para copiar o cenário no bucket privado
+ * generated-images, na pasta do usuário. Devolve o caminho no Storage
+ * (para guardar em user_scenarios.image_path); a leitura usa URL assinada.
+ */
+export async function uploadUserScenePhoto(file: File): Promise<string> {
+  if (file.size > MAX_FACE_FILE_BYTES) {
+    throw new Error('Envie uma imagem válida (máximo 6 MB).');
+  }
+  const prepared = await prepareImageForUpload(file);
+  const profileId = await getMyProfileId();
+  const supabase = getSupabase();
+  const storagePath = `${profileId}/user-scenes/${crypto.randomUUID()}.${extensionForMime(prepared.mimeType)}`;
+  const { error: uploadError } = await supabase.storage
+    .from(GENERATED_IMAGES_BUCKET)
+    .upload(storagePath, prepared.blob, { contentType: prepared.mimeType, upsert: false });
+  if (uploadError) throw toError(uploadError, 'Não foi possível enviar a foto.');
+  return storagePath;
+}
+
+export interface UserScenarioItem {
+  id: string;
+  title: string;
+  description: string;
+  outfit: string;
+  environment: string;
+  pose: string;
+  lighting: string;
+  style: string;
+  imagePath: string | null;
+  coverUrl: string | null;
+  hasPerson: boolean;
+  personOutfit: string;
+  personPose: string;
+  personStyle: string;
+  createdAt: string;
+}
+
+export interface SaveUserScenarioInput {
+  title: string;
+  description: string;
+  outfit: string;
+  environment: string;
+  pose: string;
+  lighting: string;
+  style: string;
+  imagePath: string | null;
+  hasPerson: boolean;
+  personOutfit: string;
+  personPose: string;
+  personStyle: string;
+}
+
+export async function listUserScenarios(): Promise<UserScenarioItem[]> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from('user_scenarios')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (error) throw toError(error, 'Não foi possível carregar seus cenários.');
+  const rows = (data ?? []) as Row[];
+  return await Promise.all(
+    rows.map(async (row) => {
+      const imagePath = asString(row.image_path, '') || null;
+      let coverUrl: string | null = null;
+      if (imagePath) {
+        try {
+          coverUrl = await getSignedMediaUrl(GENERATED_IMAGES_BUCKET, imagePath);
+        } catch {
+          coverUrl = null;
+        }
+      }
+      return {
+        id: asString(row.id),
+        title: asString(row.title),
+        description: asString(row.description, ''),
+        outfit: asString(row.outfit, ''),
+        environment: asString(row.environment, ''),
+        pose: asString(row.pose, ''),
+        lighting: asString(row.lighting, ''),
+        style: asString(row.style, ''),
+        imagePath,
+        coverUrl,
+        hasPerson: row.has_person === true,
+        personOutfit: asString(row.person_outfit, ''),
+        personPose: asString(row.person_pose, ''),
+        personStyle: asString(row.person_style, ''),
+        createdAt: asString(row.created_at, ''),
+      };
+    }),
+  );
+}
+
+export async function saveUserScenario(input: SaveUserScenarioInput): Promise<UserScenarioItem> {
+  const profileId = await getMyProfileId();
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from('user_scenarios')
+    .insert({
+      user_id: profileId,
+      title: input.title.trim(),
+      description: input.description.trim(),
+      outfit: input.outfit.trim(),
+      environment: input.environment.trim(),
+      pose: input.pose.trim(),
+      lighting: input.lighting.trim(),
+      style: input.style.trim(),
+      image_path: input.imagePath,
+      has_person: input.hasPerson,
+      person_outfit: input.personOutfit.trim(),
+      person_pose: input.personPose.trim(),
+      person_style: input.personStyle.trim(),
+    })
+    .select('*')
+    .single();
+  if (error) throw toError(error, 'Não foi possível salvar o cenário.');
+  const row = data as Row;
+  let coverUrl: string | null = null;
+  if (input.imagePath) {
+    try {
+      coverUrl = await getSignedMediaUrl(GENERATED_IMAGES_BUCKET, input.imagePath);
+    } catch {
+      coverUrl = null;
+    }
+  }
+  return {
+    id: asString(row.id),
+    title: asString(row.title),
+    description: asString(row.description, ''),
+    outfit: asString(row.outfit, ''),
+    environment: asString(row.environment, ''),
+    pose: asString(row.pose, ''),
+    lighting: asString(row.lighting, ''),
+    style: asString(row.style, ''),
+    imagePath: input.imagePath,
+    coverUrl,
+    hasPerson: row.has_person === true,
+    personOutfit: asString(row.person_outfit, ''),
+    personPose: asString(row.person_pose, ''),
+    personStyle: asString(row.person_style, ''),
+    createdAt: asString(row.created_at, ''),
+  };
+}
+
+export async function deleteUserScenario(id: string): Promise<void> {
+  const supabase = getSupabase();
+  const { data: row, error: readError } = await supabase
+    .from('user_scenarios')
+    .select('image_path')
+    .eq('id', id)
+    .maybeSingle();
+  if (readError) throw toError(readError, 'Não foi possível excluir o cenário.');
+  const { error } = await supabase.from('user_scenarios').delete().eq('id', id);
+  if (error) throw toError(error, 'Não foi possível excluir o cenário.');
+  const imagePath = asString((row as Row | null)?.image_path, '');
+  if (imagePath) {
+    // Melhor esforço: a foto some junto; se falhar, a linha já foi.
+    await supabase.storage.from(GENERATED_IMAGES_BUCKET).remove([imagePath]).catch(() => undefined);
+  }
+}
+
 export async function adminSetFalQuota(
   falFreeLimit: number,
   falImagesUsed: number
