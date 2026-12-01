@@ -59,9 +59,14 @@
 
 /* Reflexo da moeda de crédito: um brilho diagonal atravessa a moeda a cada
    poucos segundos e descansa — chama a atenção sem piscar sem parar. O
-   elemento .pf-coin-shine vive dentro de um recorte redondo (a moeda), então
-   o brilho nunca sai do círculo. A fase visível é longa (~40% do ciclo) para
-   o reflexo ser fácil de ver mesmo numa moeda pequena. */
+   brilho é recortado pelo alfa da própria moeda (fundo transparente do
+   PNG): ele pega SÓ no desenho do P e do anel, nunca no círculo inteiro
+   nem fora da moeda. Para isso a máscara precisa de 3 coisas juntas —
+   mask-mode: alpha (vale qualquer pixel opaco, não só os mais claros),
+   mask-size: 100% 100% (a imagem da máscara tem 256 px e a moeda na tela
+   tem 24 px; sem isso só um canto da máscara cobriria o elemento) e a
+   URL com o mesmo ?v= da moeda atual. A fase visível é longa (~40% do
+   ciclo) para o reflexo ser fácil de ver mesmo numa moeda pequena. */
 @keyframes pf-coin-shine {
   0% {
     transform: translateX(-160%) skewX(-18deg);
@@ -83,6 +88,15 @@
     rgba(255, 255, 255, 0.85) 50%,
     transparent 70%
   );
+  -webkit-mask-image: url('https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/credit-coin-p.webp?v=3');
+  -webkit-mask-size: 100% 100%;
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-image: url('https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/credit-coin-p.webp?v=3');
+  mask-mode: alpha;
+  mask-size: 100% 100%;
+  mask-position: center;
+  mask-repeat: no-repeat;
   animation: pf-coin-shine 4.5s ease-in-out infinite;
   pointer-events: none;
 }
