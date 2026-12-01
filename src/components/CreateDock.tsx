@@ -673,7 +673,7 @@ export function CreateDock({
               <button
                 type="button"
                 onClick={onOpenScenarioPicker}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:border-violet-600 hover:text-violet-950 dark:border-white/12 dark:bg-[#1B1A24] dark:text-white dark:hover:border-[#8B5CF6]"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 hover:border-violet-600 hover:text-violet-950 dark:border-white/12 dark:bg-[#1B1A24] dark:text-white dark:hover:border-[#8B5CF6] dark:hover:bg-[#7C3AED]/15 dark:hover:text-[#C4B5FD]"
               >
                 <LayoutGrid className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
                 <span className="hidden sm:inline">Trocar cenário ({scenarios.length})</span>
