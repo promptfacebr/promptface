@@ -60,12 +60,13 @@
 /* Reflexo da moeda de crédito: um brilho diagonal atravessa a moeda a cada
    poucos segundos e descansa — chama a atenção sem piscar sem parar. O
    elemento .pf-coin-shine vive dentro de um recorte redondo (a moeda), então
-   o brilho nunca sai do círculo. */
+   o brilho nunca sai do círculo. A fase visível é longa (~40% do ciclo) para
+   o reflexo ser fácil de ver mesmo numa moeda pequena. */
 @keyframes pf-coin-shine {
   0% {
     transform: translateX(-160%) skewX(-18deg);
   }
-  30% {
+  40% {
     transform: translateX(160%) skewX(-18deg);
   }
   100% {
@@ -78,11 +79,11 @@
   inset: 0;
   background: linear-gradient(
     115deg,
-    transparent 35%,
-    rgba(255, 255, 255, 0.65) 50%,
-    transparent 65%
+    transparent 30%,
+    rgba(255, 255, 255, 0.85) 50%,
+    transparent 70%
   );
-  animation: pf-coin-shine 3.2s ease-in-out infinite;
+  animation: pf-coin-shine 4.5s ease-in-out infinite;
   pointer-events: none;
 }
 
