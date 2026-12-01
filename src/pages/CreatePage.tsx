@@ -18,7 +18,6 @@ import {
   Search,
   Share2,
   SlidersHorizontal,
-  UserCheck,
   X,
 } from 'lucide-react';
 import { CUSTOMIZATION_OPTIONS } from '../shared/catalog';
@@ -466,68 +465,6 @@ export function CreatePage() {
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-5 min-h-[calc(100vh-4rem)] flex flex-col justify-between gap-6">
       <div className="space-y-5 sm:space-y-6">
-        {/* Top Workspace Header */}
-        <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
-              Estúdio de geração
-            </p>
-            <h1 className="mt-0.5 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
-              Criar nova fotografia
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-slate-600 dark:text-[#A1A1AA]">
-              Configure sua cena na barra inferior e acompanhe todas as fotos geradas aqui na sua biblioteca.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-auto">
-            {/* Status do Perfil Visual sempre acessível e alvo do tour */}
-            {!loadingProfile && !hasFaces ? (
-              <Link
-                to="/perfil-visual"
-                data-tour="upload"
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] px-3.5 py-2 text-xs font-semibold text-white shadow-md shadow-[#7C3AED]/25 hover:brightness-110 transition-all"
-              >
-                <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Enviar meu rosto</span>
-              </Link>
-            ) : (
-              <Link
-                to="/perfil-visual"
-                data-tour="upload"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white pl-2 pr-3 py-1.5 text-xs font-medium text-slate-800 hover:border-violet-600 dark:border-white/12 dark:bg-[#17171F] dark:text-white dark:hover:border-[#8B5CF6] transition-colors"
-              >
-                <ProfileAvatar
-                  faces={faces}
-                  seed={user?.id || user?.email}
-                  getMediaUrl={getMediaUrl}
-                  size="sm"
-                />
-                <span className="flex items-center gap-1 font-semibold">
-                  <UserCheck className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
-                  <span>
-                    {faces.length} {faces.length === 1 ? 'rosto salvo' : 'rostos salvos'}
-                  </span>
-                </span>
-              </Link>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setTourOpen((prev) => !prev)}
-              aria-expanded={tourOpen}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
-                tourOpen
-                  ? 'border-violet-600 bg-violet-50 text-violet-900 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/20 dark:text-white'
-                  : 'border-slate-300 bg-white text-slate-700 hover:border-violet-600 hover:text-slate-950 dark:border-white/10 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6] dark:hover:text-white'
-              }`}
-            >
-              <HelpCircle className="w-4 h-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
-              <span>Como usar</span>
-            </button>
-          </div>
-        </header>
-
         <CreateTour open={tourOpen} onOpenChange={setTourOpen} />
 
         {/* Alertas de status contextuais (sem esconder a biblioteca) */}
@@ -629,15 +566,15 @@ export function CreatePage() {
 
         {/* Biblioteca de Resultados Gerados */}
         <section aria-labelledby="results-library-heading" className="space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-3.5 border-b border-slate-200/80 dark:border-white/10">
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
-                <h2
+                <h1
                   id="results-library-heading"
-                  className="font-display text-lg font-bold text-slate-950 dark:text-white"
+                  className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-950 dark:text-white"
                 >
                   Resultados
-                </h2>
+                </h1>
                 <span className="rounded-lg border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-semibold font-mono-num text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-[#A1A1AA]">
                   {filteredLibraryItems.length}
                 </span>
@@ -646,7 +583,7 @@ export function CreatePage() {
               <div
                 role="tablist"
                 aria-label="Filtrar resultados"
-                className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10"
+                className="inline-flex h-9 items-center rounded-xl bg-slate-100 p-1 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10"
               >
                 <button
                   type="button"
@@ -680,8 +617,8 @@ export function CreatePage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <div className="relative flex-1 sm:w-64 sm:flex-initial">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 min-w-[200px] sm:w-56 sm:flex-initial">
                 <Search
                   className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-[#A1A1AA] pointer-events-none"
                   aria-hidden="true"
@@ -692,7 +629,7 @@ export function CreatePage() {
                   onChange={(e) => setLibraryQuery(e.target.value)}
                   placeholder="Buscar por cenário ou descrição..."
                   aria-label="Buscar fotos geradas"
-                  className="w-full rounded-xl border border-slate-300 bg-white pl-8 pr-8 py-1.5 text-xs text-slate-950 placeholder:text-slate-400 focus:border-violet-600 focus:outline-none dark:border-white/12 dark:bg-[#13121B] dark:text-white dark:placeholder:text-[#71717A] dark:focus:border-[#8B5CF6]"
+                  className="h-9 w-full rounded-xl border border-slate-300 bg-white pl-8 pr-8 text-xs text-slate-950 placeholder:text-slate-400 focus:border-violet-600 focus:outline-none dark:border-white/12 dark:bg-[#13121B] dark:text-white dark:placeholder:text-[#71717A] dark:focus:border-[#8B5CF6]"
                 />
                 {libraryQuery && (
                   <button
@@ -708,12 +645,58 @@ export function CreatePage() {
 
               <Link
                 to="/meu-espaco"
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-violet-600 hover:text-slate-950 dark:border-white/10 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6] dark:hover:text-white transition-colors"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:border-violet-600 hover:text-slate-950 dark:border-white/10 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6] dark:hover:text-white transition-colors"
               >
                 <FolderHeart className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
                 <span>Meu Espaço</span>
                 <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
               </Link>
+
+              {/* Status do Perfil Visual compacto e refinado */}
+              {!loadingProfile && !hasFaces ? (
+                <Link
+                  to="/perfil-visual"
+                  data-tour="upload"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] px-3 text-xs font-semibold text-white shadow-sm shadow-[#7C3AED]/25 hover:brightness-110 transition-all"
+                >
+                  <Camera className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Enviar rosto</span>
+                </Link>
+              ) : (
+                <Link
+                  to="/perfil-visual"
+                  data-tour="upload"
+                  className="group inline-flex h-9 items-center gap-2 rounded-xl border border-slate-300 bg-white pl-1.5 pr-3 text-xs font-medium text-slate-800 shadow-xs transition-all hover:border-violet-600 hover:bg-violet-50/40 dark:border-white/12 dark:bg-[#161520] dark:text-zinc-100 dark:hover:border-[#8B5CF6]/70 dark:hover:bg-[#1D1B2A]"
+                >
+                  <ProfileAvatar
+                    faces={faces}
+                    seed={user?.id || user?.email}
+                    getMediaUrl={getMediaUrl}
+                    size="xs"
+                    className="shadow-none ring-1 ring-[#8B5CF6]/35 group-hover:ring-[#A855F7]/70 transition-all"
+                  />
+                  <span className="flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
+                    <span>
+                      {faces.length} {faces.length === 1 ? 'rosto salvo' : 'rostos salvos'}
+                    </span>
+                  </span>
+                </Link>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setTourOpen((prev) => !prev)}
+                aria-expanded={tourOpen}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors ${
+                  tourOpen
+                    ? 'border-violet-600 bg-violet-50 text-violet-900 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/20 dark:text-white'
+                    : 'border-slate-300 bg-white text-slate-700 hover:border-violet-600 hover:text-slate-950 dark:border-white/10 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6] dark:hover:text-white'
+                }`}
+              >
+                <HelpCircle className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                <span>Como usar</span>
+              </button>
             </div>
           </div>
 

@@ -5,11 +5,12 @@ interface ProfileAvatarProps {
   faces?: readonly ProfileFaceLike[] | null;
   seed?: string | null;
   getMediaUrl?: (path: string) => string;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
 }
 
 const SIZE_CLASSES: Record<NonNullable<ProfileAvatarProps['size']>, string> = {
+  xs: 'w-6 h-6 rounded-lg',
   sm: 'w-11 h-11 rounded-xl',
   md: 'w-14 h-14 rounded-2xl',
   lg: 'w-20 h-20 rounded-2xl',
