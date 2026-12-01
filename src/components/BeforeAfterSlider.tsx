@@ -11,6 +11,7 @@ export interface ImageCompareSliderProps {
   afterLabel?: string;
   beforeClassName?: string;
   afterClassName?: string;
+  afterStyle?: React.CSSProperties;
   aspectClassName?: string;
   objectPositionClass?: string;
 }
@@ -23,6 +24,7 @@ export function ImageCompareSlider({
   afterLabel = 'Depois',
   beforeClassName = '',
   afterClassName = '',
+  afterStyle,
   aspectClassName = 'aspect-[3/4]',
   objectPositionClass = 'object-cover object-top',
 }: ImageCompareSliderProps) {
@@ -105,6 +107,7 @@ export function ImageCompareSlider({
         src={afterImage}
         alt={`${title} — ${afterLabel}`}
         draggable={false}
+        style={afterStyle}
         className={`absolute inset-0 w-full h-full ${objectPositionClass} ${afterClassName}`}
       />
 

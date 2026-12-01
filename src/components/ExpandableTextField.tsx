@@ -40,7 +40,7 @@ export function ExpandableTextField({
 
   return (
     <>
-    <div className="rounded-xl border border-slate-200 bg-slate-50/80 dark:border-white/10 dark:bg-[#0D0D14] p-3.5 sm:p-4 transition-colors focus-within:border-violet-600 dark:focus-within:border-[#8B5CF6]/80">
+    <div className="rounded-xl border border-slate-200 bg-slate-50/80 dark:border-white/10 dark:bg-[#0D0D14] p-3.5 sm:p-4 focus-within:border-violet-600 dark:focus-within:border-[#8B5CF6]/80">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-2 min-w-0">
           <label
@@ -62,7 +62,7 @@ export function ExpandableTextField({
             onClick={() => setFullscreen(true)}
             aria-haspopup="dialog"
             title="Editar em tela cheia"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-violet-500 hover:text-violet-800 dark:border-white/15 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6]/60 dark:hover:text-white transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-violet-500 hover:text-violet-800 dark:border-white/15 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6]/60 dark:hover:text-white"
           >
             <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Tela cheia</span>
@@ -73,7 +73,7 @@ export function ExpandableTextField({
             aria-expanded={expanded}
             aria-controls={id}
             title={expanded ? 'Reduzir altura do campo' : 'Aumentar altura do campo'}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-violet-500 hover:text-violet-800 dark:border-white/15 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6]/60 dark:hover:text-white transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-violet-500 hover:text-violet-800 dark:border-white/15 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6]/60 dark:hover:text-white"
           >
             {expanded ? (
               <>

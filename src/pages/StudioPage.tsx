@@ -1,10 +1,8 @@
-// Nota de deploy (27/11/2026): este commit só existe para disparar um novo
-// deployment na Vercel — o webhook do commit anterior (0e858bf, Studio em
-// 4 abas) não disparou e o site ficou na versão antiga.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Brush,
+  Check,
   Crown,
   Download,
   History,
@@ -14,20 +12,21 @@ import {
   Maximize2,
   MoveHorizontal,
   PenLine,
+  Plus,
+  RotateCcw,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { listFaces, listGenerations, type FaceItem } from '../lib/db';
+import { listGenerations } from '../lib/db';
 import { useToast } from '../context/ToastContext';
 import { CREDIT_COSTS } from '../shared/rules';
-import { CUSTOMIZATION_OPTIONS } from '../shared/catalog';
+import { ARTISTIC_FILTERS } from '../shared/artisticFilters';
 import {
-  getPreferredAiModelOption,
-  normalizePreferredAiModel,
-  resolveEffectiveModel,
-} from '../shared/aiModels';
-import { PromptBar, type PromptBarMode } from '../components/PromptBar';
+  canCompareStudioState,
+  describeStudioActiveChanges,
+  formatStudioVersionLabel,
+} from '../shared/studioWorkspace';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { ImageCompareSlider } from '../components/BeforeAfterSlider';
 import { ButtonSpinner } from '../components/ButtonSpinner';
@@ -172,30 +171,10 @@ export function StudioPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [betaNotice, setBetaNotice] = useState<string | null>(null);
 
-  // Barra de prompt fixa embaixo: Foto navega para o /criar (fluxo que já
-  // existe, com o texto e o formato via URL); Vídeo só mostra o estado
-  // honesto "em breve" — a criação de vídeo chega na Fase 3.
-  const navigate = useNavigate();
-  const [promptBarText, setPromptBarText] = useState('');
-  const [promptBarMode, setPromptBarMode] = useState<PromptBarMode>('foto');
-  const [promptBarAspect, setPromptBarAspect] = useState('3:4');
-  const [faces, setFaces] = useState<FaceItem[]>([]);
-
   void updateCredits;
   void refreshConfig;
 
   const isPremium = user?.planId === 'premium';
-
-  // Modelo/custo da foto para a barra (mesma regra do /criar).
-  const promptBarEffectiveModel = resolveEffectiveModel(
-    user?.planId ?? 'free_trial',
-    normalizePreferredAiModel(user?.preferredModel),
-    user?.credits ?? 0
-  );
-  const promptBarCost =
-    promptBarEffectiveModel.model === 'gemini-nano-banana-pro'
-      ? CREDIT_COSTS.generate_pro
-      : CREDIT_COSTS.generate;
 
   useEffect(() => {
     listGenerations()
@@ -214,9 +193,6 @@ export function StudioPage() {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-    listFaces()
-      .then(setFaces)
-      .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestedId]);
 
@@ -236,10 +212,36 @@ export function StudioPage() {
 
   const currentDisplayUrl = activeVersionUrl || selectedGen?.url || '';
   const resolvedDisplayUrl = currentDisplayUrl ? getMediaUrl(currentDisplayUrl) : '';
-  const canCompare = Boolean(selectedGen && currentDisplayUrl !== selectedGen.url);
-  const imageReady = Boolean(resolvedDisplayUrl && loadedUrl === resolvedDisplayUrl);
+  const hasVersionDiff = Boolean(selectedGen && currentDisplayUrl !== selectedGen.url);
   const cssFilterString = useMemo(() => buildCssFilterString(adjustments), [adjustments]);
   const adjustmentsDirty = hasActiveAdjustments(adjustments);
+  const canCompare = canCompareStudioState({ hasVersionDiff, adjustmentsDirty });
+  const imageReady = Boolean(resolvedDisplayUrl && loadedUrl === resolvedDisplayUrl);
+
+  const activeVersionIndex = useMemo(() => {
+    if (!selectedGen || !hasVersionDiff) return -1;
+    return selectedGen.versions.findIndex((v) => v.url === currentDisplayUrl);
+  }, [selectedGen, hasVersionDiff, currentDisplayUrl]);
+
+  const activeVersionLabel = formatStudioVersionLabel(
+    selectedGen?.versions.length ?? 0,
+    activeVersionIndex
+  );
+
+  const activeFilterLabel = useMemo(
+    () => ARTISTIC_FILTERS.find((f) => f.id === adjustments.filterId)?.label,
+    [adjustments.filterId]
+  );
+
+  const activeCanvasTags = useMemo(
+    () =>
+      describeStudioActiveChanges({
+        maskStrokeCount,
+        adjustmentsDirty,
+        activeFilterLabel,
+      }),
+    [maskStrokeCount, adjustmentsDirty, activeFilterLabel]
+  );
 
   useEffect(() => {
     if (!canCompare) {
@@ -262,6 +264,7 @@ export function StudioPage() {
     setMaskDataUrl(null);
     setMaskStrokeCount(0);
     setBetaNotice(null);
+    setErrorMsg(null);
     if (next) {
       const latest =
         next.versions.length > 0
@@ -276,11 +279,16 @@ export function StudioPage() {
     setPhotosSheetOpen(false);
   };
 
-  const handleSelectVersionAndClose = (url: string) => {
+  const handleSelectVersion = (url: string) => {
     setActiveVersionUrl(url);
     setMaskActive(false);
     setMaskDataUrl(null);
     setMaskStrokeCount(0);
+    setBetaNotice(null);
+  };
+
+  const handleSelectVersionAndClose = (url: string) => {
+    handleSelectVersion(url);
     setPhotosSheetOpen(false);
   };
 
@@ -292,6 +300,27 @@ export function StudioPage() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [photosSheetOpen]);
+
+  const handleToggleBrush = () => {
+    setBetaNotice(null);
+    setErrorMsg(null);
+    setActiveTab('edit');
+    if (!isPremium) {
+      setBetaNotice(
+        'O pincel de edição localizada faz parte do plano PREMIUM. Você pode continuar editando a foto inteira por texto.'
+      );
+      return;
+    }
+    setCompareMode(false);
+    setMaskActive((prev) => !prev);
+  };
+
+  const handleResetLocalState = () => {
+    setAdjustments(DEFAULT_STUDIO_ADJUSTMENTS);
+    setMaskActive(false);
+    setMaskDataUrl(null);
+    setMaskStrokeCount(0);
+  };
 
   const handleApplyEdit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -410,16 +439,22 @@ export function StudioPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10 sm:py-14 space-y-8">
-        <div className="space-y-2">
-          <div className="h-3.5 w-48 rounded-md skeleton-violet" />
-          <div className="h-9 w-72 rounded-xl skeleton-violet" />
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-2">
+            <div className="h-3.5 w-48 rounded-md skeleton-violet" />
+            <div className="h-8 w-64 rounded-xl skeleton-violet" />
+          </div>
+          <div className="h-10 w-60 rounded-xl skeleton-violet" />
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-7 aspect-[3/4] rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10" />
-          <div className="lg:col-span-5 space-y-6">
-            <div className="h-80 rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10" />
-            <div className="h-44 rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-7 xl:col-span-8 space-y-3">
+            <div className="h-12 rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10" />
+            <div className="h-[460px] rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10" />
+            <div className="h-24 rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10" />
+          </div>
+          <div className="lg:col-span-5 xl:col-span-4 space-y-5">
+            <div className="h-96 rounded-2xl skeleton-violet border border-slate-300 dark:border-white/10" />
           </div>
         </div>
       </div>
@@ -459,7 +494,7 @@ export function StudioPage() {
     <div
       role="listbox"
       aria-label="Fotografia ativa"
-      className="space-y-2 max-h-52 overflow-y-auto pr-0.5"
+      className="space-y-2 max-h-60 overflow-y-auto pr-0.5"
     >
       {generations.map((g) => {
         const thumbUrl =
@@ -472,7 +507,7 @@ export function StudioPage() {
             role="option"
             aria-selected={active}
             onClick={() => handleSelectGenerationAndClose(g.id)}
-            className={`w-full flex items-center gap-3 rounded-xl border px-2.5 py-2 text-left transition-colors ${
+            className={`w-full flex items-center gap-3 rounded-xl border px-2.5 py-2 text-left ${
               active
                 ? 'border-violet-700 bg-violet-100 dark:border-[#7C3AED] dark:bg-[#7C3AED]/15'
                 : 'border-slate-300 bg-slate-50 hover:border-slate-400 dark:border-white/10 dark:bg-[#08080C] dark:hover:border-white/25'
@@ -481,7 +516,7 @@ export function StudioPage() {
             <ImageWithFallback
               src={getMediaUrl(thumbUrl)}
               alt={g.scenarioTitle}
-              className="w-10 h-12 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-white/10"
+              className="w-10 h-12 rounded-lg object-cover object-top shrink-0 border border-slate-200 dark:border-white/10"
             />
             <span className="min-w-0">
               <span className="block truncate text-sm font-medium text-slate-950 dark:text-white">
@@ -504,7 +539,7 @@ export function StudioPage() {
       <button
         type="button"
         onClick={() => handleSelectVersionAndClose(selectedGen.url)}
-        className={`w-full flex items-center justify-between gap-3 px-2.5 py-2 rounded-xl border text-xs transition-colors ${
+        className={`w-full flex items-center justify-between gap-3 px-2.5 py-2 rounded-xl border text-xs ${
           displayUrl === selectedGen.url
             ? 'border-violet-700 bg-violet-100 text-slate-950 dark:border-[#7C3AED] dark:bg-[#7C3AED]/15 dark:text-white'
             : 'border-slate-300 bg-slate-50 text-slate-700 hover:text-slate-950 dark:border-white/10 dark:bg-[#08080C] dark:text-[#A1A1AA] dark:hover:text-white'
@@ -514,7 +549,7 @@ export function StudioPage() {
           <ImageWithFallback
             src={getMediaUrl(selectedGen.url)}
             alt="Versão original"
-            className="w-10 h-12 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-white/10"
+            className="w-10 h-12 rounded-lg object-cover object-top shrink-0 border border-slate-200 dark:border-white/10"
           />
           <span className="min-w-0 text-left">
             <span className="font-semibold text-slate-950 dark:text-white block">
@@ -537,7 +572,7 @@ export function StudioPage() {
             key={ver.id}
             type="button"
             onClick={() => handleSelectVersionAndClose(ver.url)}
-            className={`w-full flex items-center justify-between gap-3 px-2.5 py-2 rounded-xl border text-xs transition-colors ${
+            className={`w-full flex items-center justify-between gap-3 px-2.5 py-2 rounded-xl border text-xs ${
               active
                 ? 'border-violet-700 bg-violet-100 text-slate-950 dark:border-[#7C3AED] dark:bg-[#7C3AED]/15 dark:text-white'
                 : 'border-slate-300 bg-slate-50 text-slate-700 hover:text-slate-950 dark:border-white/10 dark:bg-[#08080C] dark:text-[#A1A1AA] dark:hover:text-white'
@@ -547,7 +582,7 @@ export function StudioPage() {
               <ImageWithFallback
                 src={getMediaUrl(ver.url)}
                 alt={`Edição v${idx + 1}`}
-                className="w-10 h-12 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-white/10"
+                className="w-10 h-12 rounded-lg object-cover object-top shrink-0 border border-slate-200 dark:border-white/10"
               />
               <span className="min-w-0 text-left">
                 <span className="font-semibold text-slate-950 dark:text-white block">
@@ -573,10 +608,10 @@ export function StudioPage() {
     icon: typeof PenLine;
     premium?: boolean;
   }[] = [
-    { id: 'edit', label: 'Editar', icon: PenLine },
+    { id: 'edit', label: 'Editar IA', icon: PenLine },
     { id: 'variations', label: 'Variações', icon: Layers, premium: true },
-    { id: 'format', label: 'Formato & HD', icon: Maximize2, premium: true },
-    { id: 'adjust', label: 'Ajustes', icon: SlidersHorizontal },
+    { id: 'format', label: 'Formato', icon: Maximize2, premium: true },
+    { id: 'adjust', label: 'Cor & Luz', icon: SlidersHorizontal },
   ];
 
   const renderPremiumGate = (title: string, description: string) => (
@@ -609,64 +644,216 @@ export function StudioPage() {
   );
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14 pb-24 lg:pb-14 space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
+    <div
+      data-testid="studio-workspace"
+      className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-12 space-y-5"
+    >
+      {/* Top Workstation Header */}
+      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
+        <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
-              Edição inteligente com preservação de identidade
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
+              Estúdio de Edição Profissional
             </p>
-            {isPremium && (
+            {isPremium ? (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-100 text-violet-900 border border-violet-300 dark:bg-[#7C3AED]/20 dark:text-[#DDD6FE] dark:border-[#8B5CF6]/40 text-[10px] font-bold uppercase tracking-wider">
                 <Crown className="w-3 h-3" aria-hidden="true" />
                 <span>Studio PREMIUM</span>
               </span>
+            ) : (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-200 text-slate-800 dark:bg-white/10 dark:text-[#DDD6FE] text-[10px] font-bold uppercase tracking-wider">
+                BETA
+              </span>
             )}
           </div>
-          <h1 className="mt-2 font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-950 dark:text-white">
-            PromptFace Studio
-          </h1>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-[#8B5CF6]/30 dark:bg-[#17171F] dark:shadow-none">
-          <div className="text-sm text-slate-700 dark:text-[#A1A1AA] font-mono-num text-left sm:text-right">
-          <p>
-            Saldo:{' '}
-            <strong className="text-slate-950 dark:text-white">
-              {user?.credits ?? 0} créditos
-            </strong>{' '}
-            · Edição:{' '}
-            <strong className="text-slate-950 dark:text-white">
-              {CREDIT_COSTS.studio_edit} créditos
-            </strong>
-          </p>
-          {falQuota?.active && (
-            <p className="mt-1 text-xs" data-testid="studio-fal-quota">
-              Cota de proteção beta:{' '}
-              <strong
-                className={
-                  falQuota.exhausted
-                    ? 'text-amber-700 dark:text-amber-300'
-                    : 'text-emerald-700 dark:text-emerald-300'
-                }
-              >
-                {falQuota.remaining} de {falQuota.limit} restantes
-              </strong>
-            </p>
-          )}
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
+              PromptFace Studio
+            </h1>
+            {selectedGen && (
+              <div className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-2.5 py-1 text-xs dark:border-white/10 dark:bg-[#14141C]">
+                <span className="font-semibold text-slate-900 dark:text-white truncate max-w-[200px] sm:max-w-[260px]">
+                  {selectedGen.scenarioTitle}
+                </span>
+                <span className="text-slate-400 dark:text-white/25">·</span>
+                <span className="font-mono-num text-[11px] font-medium text-violet-700 dark:text-[#C4B5FD]">
+                  {activeVersionLabel}
+                </span>
+              </div>
+            )}
           </div>
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left: Canvas & Actions */}
-        <div className="lg:col-span-7 space-y-4">
-          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] overflow-hidden relative shadow-sm hover:shadow-lg hover:shadow-[#7C3AED]/10 transition-shadow dark:shadow-none">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-700 dark:border-white/10 dark:bg-[#14141C] dark:text-[#A1A1AA] font-mono-num">
+            <span>
+              Saldo:{' '}
+              <strong className="text-slate-950 dark:text-white">
+                {user?.credits ?? 0} créditos
+              </strong>
+            </span>
+            <span className="mx-2 text-slate-300 dark:text-white/20">|</span>
+            <span>
+              Edição:{' '}
+              <strong className="text-slate-950 dark:text-white">
+                {CREDIT_COSTS.studio_edit} cr
+              </strong>
+            </span>
+            {falQuota?.active && (
+              <span
+                className="block sm:inline sm:ml-2 mt-0.5 sm:mt-0"
+                data-testid="studio-fal-quota"
+              >
+                · Beta:{' '}
+                <strong
+                  className={
+                    falQuota.exhausted
+                      ? 'text-amber-700 dark:text-amber-300'
+                      : 'text-emerald-700 dark:text-emerald-300'
+                  }
+                >
+                  {falQuota.remaining}/{falQuota.limit}
+                </strong>
+              </span>
+            )}
+          </div>
+
+          <Link
+            to="/criar"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:border-violet-600 hover:text-slate-950 dark:border-white/15 dark:bg-[#14141C] dark:text-white dark:hover:border-[#8B5CF6]"
+          >
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Nova foto</span>
+          </Link>
+        </div>
+      </header>
+
+      {/* Main 12-Column Workstation */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left/Center: Darkroom Canvas + Action Bar + Filmstrip */}
+        <section
+          aria-label="Área de edição da fotografia"
+          className="lg:col-span-7 xl:col-span-8 space-y-3"
+        >
+          {/* Canvas Action Toolbar */}
+          {selectedGen && (
+            <div
+              data-testid="studio-canvas-toolbar"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-300 bg-white px-3 py-2.5 shadow-sm dark:border-white/10 dark:bg-[#14141C] dark:shadow-none"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="studio-brush-toggle"
+                  aria-pressed={maskActive}
+                  disabled={editing}
+                  onClick={handleToggleBrush}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold disabled:opacity-45 ${
+                    maskActive
+                      ? 'border-[#A855F7] bg-[#7C3AED] text-white shadow-sm shadow-[#7C3AED]/30'
+                      : 'border-slate-300 bg-slate-50 text-slate-800 hover:border-violet-600 hover:text-slate-950 dark:border-white/15 dark:bg-[#0D0D14] dark:text-white/90 dark:hover:border-[#8B5CF6]'
+                  }`}
+                >
+                  <Brush className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{maskActive ? 'Concluir pincel' : 'Pincel'}</span>
+                  {maskStrokeCount > 0 && (
+                    <span
+                      className={`px-1.5 py-0.2 rounded-md text-[10px] font-mono-num ${
+                        maskActive
+                          ? 'bg-white/20 text-white'
+                          : 'bg-violet-100 text-violet-900 dark:bg-[#7C3AED]/30 dark:text-[#DDD6FE]'
+                      }`}
+                    >
+                      {maskStrokeCount}
+                    </span>
+                  )}
+                  {!isPremium && (
+                    <span className="px-1.5 py-0.2 rounded-md bg-violet-100 text-violet-900 dark:bg-[#7C3AED]/25 dark:text-[#DDD6FE] text-[9px] font-bold uppercase">
+                      PRO
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="studio-compare-toggle"
+                  aria-pressed={compareMode}
+                  disabled={!canCompare || editing}
+                  title={
+                    canCompare
+                      ? 'Alternar comparação Antes e Depois'
+                      : 'Aplique uma edição de IA ou ajuste Cor & Luz para comparar'
+                  }
+                  onClick={() => {
+                    if (!canCompare) return;
+                    setMaskActive(false);
+                    setCompareMode((prev) => !prev);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed ${
+                    compareMode
+                      ? 'border-[#A855F7] bg-[#7C3AED] text-white shadow-sm shadow-[#7C3AED]/30'
+                      : 'border-slate-300 bg-slate-50 text-slate-800 hover:border-violet-600 hover:text-slate-950 dark:border-white/15 dark:bg-[#0D0D14] dark:text-white/90 dark:hover:border-[#8B5CF6]'
+                  }`}
+                >
+                  <MoveHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{compareMode ? 'Comparando Antes × Depois' : 'Comparar'}</span>
+                </button>
+
+                {(adjustmentsDirty || maskStrokeCount > 0) && (
+                  <button
+                    type="button"
+                    onClick={handleResetLocalState}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-medium text-slate-700 hover:border-slate-400 hover:text-slate-950 dark:border-white/10 dark:bg-[#0D0D14] dark:text-[#A1A1AA] dark:hover:text-white"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span className="hidden sm:inline">Limpar ajustes</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 ml-auto">
+                <button
+                  type="button"
+                  onClick={() => setPhotosSheetOpen(true)}
+                  aria-haspopup="dialog"
+                  aria-expanded={photosSheetOpen}
+                  className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold text-slate-800 hover:border-violet-600 dark:border-white/15 dark:bg-[#0D0D14] dark:text-white"
+                >
+                  <Images className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                  <span>Fotos ({generations.length})</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={exportingAdjusted || editing}
+                  onClick={handleDownloadSelected}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-xs font-semibold text-white shadow-sm shadow-[#7C3AED]/25 hover:brightness-110 disabled:opacity-50 transition-all"
+                >
+                  {exportingAdjusted ? (
+                    <ButtonSpinner size="sm" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {adjustmentsDirty ? 'Baixar com ajustes' : 'Baixar foto'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Darkroom Stage */}
+          <div
+            data-testid="studio-darkroom-stage"
+            className="rounded-2xl border border-slate-300 bg-slate-200/80 dark:border-white/10 dark:bg-[#09090E] p-3 sm:p-5 flex flex-col items-center justify-center min-h-[380px] sm:min-h-[500px] relative overflow-hidden"
+          >
             {editing ? (
               <div
                 role="status"
                 aria-live="polite"
                 aria-label="Gerando edição da imagem no Studio"
-                className="aspect-[3/4] skeleton-violet border border-violet-500/45 flex flex-col items-center justify-center p-8 text-center space-y-5"
+                className="aspect-[3/4] w-full max-w-[400px] rounded-xl skeleton-violet border border-violet-500/45 flex flex-col items-center justify-center p-6 sm:p-8 text-center space-y-5"
               >
                 <div className="w-14 h-14 rounded-2xl bg-white/90 dark:bg-[#08080C]/70 border border-violet-500/50 flex items-center justify-center shadow-lg shadow-[#7C3AED]/20">
                   <SlidersHorizontal
@@ -688,16 +875,24 @@ export function StudioPage() {
                 </div>
               </div>
             ) : compareMode && selectedGen && canCompare ? (
-              <ImageCompareSlider
-                title={selectedGen.scenarioTitle}
-                beforeImage={getMediaUrl(selectedGen.url)}
-                afterImage={getMediaUrl(displayUrl)}
-                beforeLabel="Original"
-                afterLabel="Versão editada"
-                objectPositionClass="object-cover object-center"
-              />
+              <div className="w-full max-w-[420px] rounded-xl overflow-hidden shadow-2xl border border-black/15 dark:border-white/15">
+                <ImageCompareSlider
+                  title={selectedGen.scenarioTitle}
+                  beforeImage={getMediaUrl(selectedGen.url)}
+                  afterImage={getMediaUrl(displayUrl)}
+                  afterStyle={
+                    cssFilterString !== 'none' ? { filter: cssFilterString } : undefined
+                  }
+                  beforeLabel="Original"
+                  afterLabel={hasVersionDiff ? 'Versão editada' : 'Com ajustes'}
+                  objectPositionClass="object-cover object-top"
+                />
+              </div>
             ) : (
-              <div ref={previewRef} className="relative min-h-[320px]">
+              <div
+                ref={previewRef}
+                className="relative inline-flex max-w-full items-center justify-center overflow-hidden rounded-xl shadow-2xl border border-black/10 dark:border-white/10 bg-[#08080C]"
+              >
                 <ImageWithFallback
                   src={resolvedDisplayUrl}
                   alt={selectedGen?.scenarioTitle || 'Edição no Studio'}
@@ -706,14 +901,14 @@ export function StudioPage() {
                   style={
                     cssFilterString !== 'none' ? { filter: cssFilterString } : undefined
                   }
-                  className={`w-full h-auto object-cover transition-opacity duration-300 ${
+                  className={`block max-h-[480px] sm:max-h-[520px] w-auto max-w-full object-contain transition-opacity duration-300 ${
                     imageReady || !resolvedDisplayUrl ? 'opacity-100' : 'opacity-0'
                   }`}
                 />
                 {!imageReady && resolvedDisplayUrl && (
                   <div
                     aria-hidden="true"
-                    className="absolute inset-0 skeleton-violet pointer-events-none"
+                    className="w-[320px] sm:w-[380px] aspect-[3/4] skeleton-violet pointer-events-none"
                   />
                 )}
 
@@ -726,100 +921,152 @@ export function StudioPage() {
                   }}
                 />
 
-                {imageReady && (
-                  <div className="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-                    <span className="text-xs text-white bg-[#08080C]/85 px-2.5 py-1 rounded-md border border-white/15">
+                {imageReady && !maskActive && (
+                  <div className="absolute bottom-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                    <span className="text-[11px] font-medium text-white bg-[#08080C]/80 backdrop-blur-sm px-2.5 py-1 rounded-md border border-white/15">
                       Foto gerada por IA
                     </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {maskStrokeCount > 0 && !maskActive && (
-                        <span className="text-[11px] font-medium text-white bg-[#7C3AED]/90 px-2.5 py-1 rounded-md border border-white/20">
-                          Área selecionada
-                        </span>
-                      )}
-                      {adjustmentsDirty && (
-                        <span className="text-[11px] font-medium text-white bg-[#08080C]/85 px-2.5 py-1 rounded-md border border-white/15">
-                          Ajustes locais ativos
-                        </span>
-                      )}
-                    </div>
+                    {activeCanvasTags.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {activeCanvasTags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="text-[11px] font-medium text-white bg-[#7C3AED]/90 backdrop-blur-sm px-2.5 py-1 rounded-md border border-white/20"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
             )}
           </div>
 
-          {selectedGen && (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {editing ? (
-                <div
+          {/* Horizontal Photo Filmstrip & Version Quick Selector */}
+          <div
+            data-testid="studio-filmstrip"
+            className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#14141C] p-3 sm:p-3.5 space-y-2.5 shadow-sm dark:shadow-none"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Images
+                  className="w-4 h-4 text-violet-700 dark:text-[#A855F7] shrink-0"
                   aria-hidden="true"
-                  className="h-10 w-56 rounded-xl skeleton-violet border border-slate-300 dark:border-white/10"
                 />
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    disabled={exportingAdjusted}
-                    onClick={handleDownloadSelected}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-violet-700 text-xs font-semibold uppercase tracking-wider text-violet-950 bg-white hover:bg-violet-50 disabled:opacity-60 dark:border-[#7C3AED] dark:bg-transparent dark:text-white dark:hover:bg-[#7C3AED]/15 transition-colors"
-                  >
-                    {exportingAdjusted ? (
-                      <ButtonSpinner size="sm" />
-                    ) : (
-                      <Download className="w-4 h-4" aria-hidden="true" />
-                    )}
-                    <span>
-                      {adjustmentsDirty
-                        ? 'Baixar com ajustes'
-                        : 'Baixar versão selecionada'}
-                    </span>
-                  </button>
+                <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                  Suas fotos ({generations.length})
+                </span>
+                {selectedGen && (
+                  <span className="hidden sm:inline text-xs text-slate-500 dark:text-[#A1A1AA] truncate">
+                    — {selectedGen.scenarioTitle}
+                  </span>
+                )}
+              </div>
 
-                  {canCompare && (
+              <Link
+                to="/criar"
+                className="text-[11px] font-semibold text-violet-700 hover:underline dark:text-[#C4B5FD] shrink-0"
+              >
+                + Criar nova foto
+              </Link>
+            </div>
+
+            <div
+              role="listbox"
+              aria-label="Selecionar fotografia na faixa inferior"
+              className="flex items-center gap-2.5 overflow-x-auto pb-1"
+            >
+              {generations.map((g) => {
+                const thumbUrl =
+                  g.versions.length > 0 ? g.versions[g.versions.length - 1].url : g.url;
+                const active = g.id === selectedId;
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    aria-label={g.scenarioTitle}
+                    onClick={() => handleSelectGeneration(g.id)}
+                    className={`relative w-14 h-[72px] sm:w-16 sm:h-[82px] shrink-0 rounded-xl overflow-hidden border-2 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
+                      active
+                        ? 'border-violet-600 ring-2 ring-violet-500/30 dark:border-[#A855F7] dark:ring-[#A855F7]/30 scale-[1.02]'
+                        : 'border-slate-200 opacity-80 hover:opacity-100 hover:border-slate-400 dark:border-white/10 dark:hover:border-white/30'
+                    }`}
+                  >
+                    <ImageWithFallback
+                      src={getMediaUrl(thumbUrl)}
+                      alt={g.scenarioTitle}
+                      className="w-full h-full object-cover object-top"
+                    />
+                    {g.versions.length > 0 && (
+                      <span className="absolute bottom-1 right-1 px-1 py-0.2 rounded bg-[#08080C]/85 text-[9px] font-mono-num font-semibold text-white border border-white/15">
+                        v{g.versions.length}
+                      </span>
+                    )}
+                    {active && (
+                      <span className="absolute top-1 left-1 w-4 h-4 rounded-full bg-[#7C3AED] text-white flex items-center justify-center shadow">
+                        <Check className="w-2.5 h-2.5" aria-hidden="true" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedGen && selectedGen.versions.length > 0 && (
+              <div className="pt-2 border-t border-slate-200 dark:border-white/10 flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-medium text-slate-600 dark:text-[#A1A1AA] mr-1">
+                  Versões:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleSelectVersion(selectedGen.url)}
+                  className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${
+                    displayUrl === selectedGen.url
+                      ? 'border-violet-600 bg-violet-100 text-violet-950 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/25 dark:text-white'
+                      : 'border-slate-300 bg-slate-50 text-slate-700 hover:border-slate-400 dark:border-white/10 dark:bg-[#0D0D14] dark:text-[#A1A1AA] dark:hover:text-white'
+                  }`}
+                >
+                  Original
+                </button>
+                {selectedGen.versions.map((ver, idx) => {
+                  const active = displayUrl === ver.url;
+                  return (
                     <button
+                      key={ver.id}
                       type="button"
-                      aria-pressed={compareMode}
-                      onClick={() => {
-                        setMaskActive(false);
-                        setCompareMode((prev) => !prev);
-                      }}
-                      className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-semibold uppercase tracking-wider transition-colors ${
-                        compareMode
-                          ? 'bg-[#7C3AED] border-[#A855F7] text-white'
-                          : 'border-slate-300 bg-white text-slate-800 hover:text-slate-950 dark:border-white/15 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:text-white'
+                      title={ver.instruction}
+                      onClick={() => handleSelectVersion(ver.url)}
+                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${
+                        active
+                          ? 'border-violet-600 bg-violet-100 text-violet-950 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/25 dark:text-white'
+                          : 'border-slate-300 bg-slate-50 text-slate-700 hover:border-slate-400 dark:border-white/10 dark:bg-[#0D0D14] dark:text-[#A1A1AA] dark:hover:text-white'
                       }`}
                     >
-                      <MoveHorizontal className="w-4 h-4" aria-hidden="true" />
-                      <span>
-                        {compareMode ? 'Ver só edição' : 'Comparar Original × Edição'}
-                      </span>
+                      v{idx + 1}
                     </button>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Right: Studio Controls & History */}
-        <div className="lg:col-span-5 space-y-6">
-          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 sm:p-6 space-y-5 shadow-sm hover:shadow-lg hover:shadow-[#7C3AED]/10 transition-shadow dark:shadow-none">
-            {/* No mobile vive no bottom sheet; no desktop fica inline. */}
-            <div className="hidden lg:block">
-              <div className="space-y-1.5">
-                <span className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]">
-                  Fotografia ativa
-                </span>
-                {photoList}
+                  );
+                })}
               </div>
-            </div>
+            )}
+          </div>
+        </section>
 
-            {/* Studio Tool Mode Tabs */}
+        {/* Right: Docked Pro Studio Inspector */}
+        <aside
+          data-testid="studio-inspector"
+          aria-label="Ferramentas de edição do Studio"
+          className="lg:col-span-5 xl:col-span-4 space-y-5"
+        >
+          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#14141C] p-4 sm:p-5 space-y-5 shadow-sm dark:shadow-none">
+            {/* 4-Mode Tool Switcher */}
             <div
               role="tablist"
               aria-label="Ferramentas do Studio"
-              className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl border border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-[#0D0D14]"
+              className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1 rounded-xl border border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-[#0B0B11]"
             >
               {studioTabs.map((tab) => {
                 const Icon = tab.icon;
@@ -837,7 +1084,7 @@ export function StudioPage() {
                         setMaskActive(false);
                       }
                     }}
-                    className={`flex flex-col items-center justify-center gap-1 px-2 py-2 rounded-lg text-[11px] font-semibold transition-colors ${
+                    className={`flex flex-col items-center justify-center gap-1 px-2 py-2 rounded-lg text-[11px] font-semibold ${
                       active
                         ? 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-[#7C3AED]/25'
                         : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
@@ -871,7 +1118,7 @@ export function StudioPage() {
                 />
 
                 {/* Edição localizada com pincel — PREMIUM */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/90 dark:border-white/10 dark:bg-[#0D0D14] p-3.5 space-y-2.5">
+                <div className="rounded-xl border border-slate-200 bg-slate-50/90 dark:border-white/10 dark:bg-[#0B0B11] p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
                       <Brush
@@ -900,7 +1147,7 @@ export function StudioPage() {
                           setCompareMode(false);
                           setMaskActive((prev) => !prev);
                         }}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
                           maskActive
                             ? 'bg-[#7C3AED] text-white'
                             : 'border border-violet-600 text-violet-900 bg-white hover:bg-violet-50 dark:border-[#8B5CF6] dark:bg-transparent dark:text-white dark:hover:bg-[#7C3AED]/20'
@@ -938,7 +1185,7 @@ export function StudioPage() {
                               key={cat}
                               type="button"
                               onClick={() => setPresetCategory(cat)}
-                              className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
+                              className={`px-2 py-0.5 rounded-md text-[11px] font-medium ${
                                 active
                                   ? 'bg-violet-100 text-violet-900 font-semibold dark:bg-[#7C3AED]/30 dark:text-white'
                                   : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
@@ -957,13 +1204,13 @@ export function StudioPage() {
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
                         {group.category}
                       </p>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-1.5">
                         {group.items.map((example) => (
                           <button
                             key={example}
                             type="button"
                             onClick={() => setInstruction(example)}
-                            className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-800 hover:text-slate-950 hover:border-violet-700 dark:bg-[#08080C] dark:border-white/10 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:border-[#7C3AED] transition-colors text-left"
+                            className="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-300 text-xs text-slate-800 hover:text-slate-950 hover:border-violet-700 dark:bg-[#0B0B11] dark:border-white/10 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:border-[#7C3AED] text-left"
                           >
                             {example}
                           </button>
@@ -989,7 +1236,7 @@ export function StudioPage() {
                 )}
 
                 {betaNotice && (
-                  <div className="rounded-xl border border-violet-500/50 bg-violet-50 text-slate-900 dark:border-[#7C3AED]/50 dark:bg-[#08080C] px-4 py-3 text-xs dark:text-[#A1A1AA]">
+                  <div className="rounded-xl border border-violet-500/50 bg-violet-50 text-slate-900 dark:border-[#7C3AED]/50 dark:bg-[#0B0B11] px-4 py-3 text-xs dark:text-[#DDD6FE]">
                     {betaNotice}
                   </div>
                 )}
@@ -1002,7 +1249,7 @@ export function StudioPage() {
                     !instruction.trim() ||
                     (user?.credits ?? 0) < CREDIT_COSTS.studio_edit
                   }
-                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-45 shadow-lg shadow-[#7C3AED]/25"
+                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-45 shadow-lg shadow-[#7C3AED]/25 transition-all"
                 >
                   {editing && <ButtonSpinner size="sm" />}
                   <span>
@@ -1046,10 +1293,10 @@ export function StudioPage() {
                         role="radio"
                         aria-checked={selected}
                         onClick={() => setVariationStrength(level.id)}
-                        className={`w-full text-left rounded-xl border p-3 transition-colors ${
+                        className={`w-full text-left rounded-xl border p-3 ${
                           selected
                             ? 'border-violet-600 bg-violet-50 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/15'
-                            : 'border-slate-300 bg-slate-50 hover:border-slate-400 dark:border-white/10 dark:bg-[#0D0D14] dark:hover:border-white/25'
+                            : 'border-slate-300 bg-slate-50 hover:border-slate-400 dark:border-white/10 dark:bg-[#0B0B11] dark:hover:border-white/25'
                         }`}
                       >
                         <span className="block text-xs font-semibold text-slate-950 dark:text-white">
@@ -1064,7 +1311,7 @@ export function StudioPage() {
                 </div>
 
                 {betaNotice && (
-                  <div className="rounded-xl border border-violet-500/50 bg-violet-50 text-slate-900 dark:border-[#7C3AED]/50 dark:bg-[#08080C] px-4 py-3 text-xs dark:text-[#A1A1AA]">
+                  <div className="rounded-xl border border-violet-500/50 bg-violet-50 text-slate-900 dark:border-[#7C3AED]/50 dark:bg-[#0B0B11] px-4 py-3 text-xs dark:text-[#DDD6FE]">
                     {betaNotice}
                   </div>
                 )}
@@ -1078,7 +1325,7 @@ export function StudioPage() {
                       (user?.credits ?? 0) < CREDIT_COSTS.variation
                     }
                     onClick={handleRequestVariation}
-                    className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-45"
+                    className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-45 shadow-lg shadow-[#7C3AED]/25"
                   >
                     <Layers className="w-4 h-4" aria-hidden="true" />
                     <span>Gerar variação ({CREDIT_COSTS.variation} créditos)</span>
@@ -1116,10 +1363,10 @@ export function StudioPage() {
                           type="button"
                           aria-pressed={active}
                           onClick={() => setOutpaintRatio(opt.ratio)}
-                          className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-colors ${
+                          className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left ${
                             active
                               ? 'border-violet-600 bg-violet-50 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/20'
-                              : 'border-slate-300 bg-slate-50 hover:border-slate-400 dark:border-white/10 dark:bg-[#0D0D14] dark:hover:border-white/25'
+                              : 'border-slate-300 bg-slate-50 hover:border-slate-400 dark:border-white/10 dark:bg-[#0B0B11] dark:hover:border-white/25'
                           }`}
                         >
                           <span className="w-7 h-7 rounded-lg bg-white dark:bg-[#17171F] border border-slate-200 dark:border-white/10 flex items-center justify-center shrink-0">
@@ -1153,7 +1400,7 @@ export function StudioPage() {
                         (user?.credits ?? 0) < CREDIT_COSTS.studio_edit
                       }
                       onClick={handleRequestOutpaint}
-                      className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-violet-700 bg-white text-xs font-semibold uppercase tracking-wider text-violet-950 hover:bg-violet-50 disabled:opacity-45 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/15 dark:text-white dark:hover:bg-[#7C3AED]/25 transition-colors"
+                      className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-violet-700 bg-white text-xs font-semibold uppercase tracking-wider text-violet-950 hover:bg-violet-50 disabled:opacity-45 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/15 dark:text-white dark:hover:bg-[#7C3AED]/25"
                     >
                       <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>
@@ -1199,7 +1446,7 @@ export function StudioPage() {
                 </div>
 
                 {betaNotice && (
-                  <div className="rounded-xl border border-violet-500/50 bg-violet-50 text-slate-900 dark:border-[#7C3AED]/50 dark:bg-[#08080C] px-4 py-3 text-xs dark:text-[#A1A1AA]">
+                  <div className="rounded-xl border border-violet-500/50 bg-violet-50 text-slate-900 dark:border-[#7C3AED]/50 dark:bg-[#0B0B11] px-4 py-3 text-xs dark:text-[#DDD6FE]">
                     {betaNotice}
                   </div>
                 )}
@@ -1207,17 +1454,39 @@ export function StudioPage() {
             )}
 
             {activeTab === 'adjust' && (
-              <StudioAdjustmentsPanel
-                value={adjustments}
-                onChange={setAdjustments}
-                onReset={() => setAdjustments(DEFAULT_STUDIO_ADJUSTMENTS)}
-              />
+              <div className="space-y-4">
+                <StudioAdjustmentsPanel
+                  value={adjustments}
+                  onChange={setAdjustments}
+                  onReset={() => setAdjustments(DEFAULT_STUDIO_ADJUSTMENTS)}
+                />
+
+                <div className="pt-3 border-t border-slate-200 dark:border-white/10">
+                  <button
+                    type="button"
+                    disabled={exportingAdjusted}
+                    onClick={handleDownloadSelected}
+                    className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-50 shadow-lg shadow-[#7C3AED]/25 transition-all"
+                  >
+                    {exportingAdjusted ? (
+                      <ButtonSpinner size="sm" />
+                    ) : (
+                      <Download className="w-4 h-4" aria-hidden="true" />
+                    )}
+                    <span>
+                      {adjustmentsDirty
+                        ? 'Baixar com ajustes (0 créditos)'
+                        : 'Baixar foto atual'}
+                    </span>
+                  </button>
+                </div>
+              </div>
             )}
           </div>
 
-          {/* Version history — no mobile vive no bottom sheet. */}
+          {/* Version History Card (Desktop) */}
           {selectedGen && (
-            <div className="hidden lg:block rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm hover:shadow-lg hover:shadow-[#7C3AED]/10 transition-shadow dark:shadow-none">
+            <div className="hidden lg:block rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#14141C] p-5 space-y-3.5 shadow-sm dark:shadow-none">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <History
@@ -1236,22 +1505,10 @@ export function StudioPage() {
               {versionList}
             </div>
           )}
-        </div>
+        </aside>
       </div>
 
-      {/* Mobile: botão flutuante que abre fotos e versões sob demanda */}
-      <button
-        type="button"
-        onClick={() => setPhotosSheetOpen(true)}
-        aria-haspopup="dialog"
-        aria-expanded={photosSheetOpen}
-        className="fixed bottom-5 right-4 z-40 lg:hidden inline-flex items-center gap-2 px-4 py-3 rounded-full bg-[#7C3AED] text-white text-xs font-semibold uppercase tracking-wider shadow-lg shadow-[#7C3AED]/30 hover:brightness-110 transition-all"
-      >
-        <Images className="w-4 h-4" aria-hidden="true" />
-        Fotos e versões
-      </button>
-
-      {/* Mobile: bottom sheet com fotos e versões (só abaixo de lg) */}
+      {/* Mobile Bottom Sheet for Photo & Version List */}
       {photosSheetOpen && (
         <div
           role="dialog"
@@ -1302,36 +1559,6 @@ export function StudioPage() {
           </div>
         </div>
       )}
-
-      {/* Barra de prompt fixa embaixo — Foto vai para o /criar, Vídeo é em breve */}
-      <PromptBar
-        mode={promptBarMode}
-        onModeChange={setPromptBarMode}
-        prompt={promptBarText}
-        onPromptChange={setPromptBarText}
-        modelLabel={getPreferredAiModelOption(promptBarEffectiveModel.model).shortLabel}
-        costCredits={promptBarMode === 'video' ? null : promptBarCost}
-        aspectRatio={promptBarAspect}
-        onAspectRatioChange={setPromptBarAspect}
-        aspectOptions={CUSTOMIZATION_OPTIONS.aspectRatios}
-        hasFace={faces.length > 0}
-        onGenerate={() => {
-          if (promptBarMode === 'video') {
-            setErrorMsg(null);
-            setBetaNotice(
-              'Criação de vídeos com o seu rosto em breve — chega na Fase 3. Nenhum crédito foi descontado.'
-            );
-            return;
-          }
-          const text = promptBarText.trim();
-          navigate(
-            text
-              ? `/criar?prompt=${encodeURIComponent(text)}&modo=livre&formato=${promptBarAspect}`
-              : '/criar'
-          );
-        }}
-        generateLabel={promptBarMode === 'video' ? 'Vídeo em breve' : 'Criar foto'}
-      />
     </div>
   );
 }
