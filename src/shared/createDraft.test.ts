@@ -5,6 +5,7 @@ import {
   clearCreateDraft,
   readCreateDraft,
   resolveInitialCreateDraft,
+  resolveModeFromUrlParams,
   writeCreateDraft,
   type CreateDraftData,
   type StorageLike,
@@ -56,7 +57,31 @@ test('readCreateDraft tolerates corrupt JSON without throwing', () => {
   assert.equal(readCreateDraft(storage), null);
 });
 
-test('resolveInitialCreateDraft restores saved draft when no URL overrides exist', () => {
+test('resolveModeFromUrlParams decides the mode from the URL alone', () => {
+  assert.deepEqual(resolveModeFromUrlParams({ modo: 'copiar' }), {
+    mode: 'copy',
+    dockKind: 'copy',
+  });
+  assert.deepEqual(resolveModeFromUrlParams({ modo: 'livre' }), {
+    mode: 'free',
+    dockKind: 'free',
+  });
+  assert.deepEqual(resolveModeFromUrlParams({ prompt: 'um retrato' }), {
+    mode: 'free',
+    dockKind: 'free',
+  });
+  assert.deepEqual(resolveModeFromUrlParams({ cenario: 'luxo-1' }), {
+    mode: 'preset',
+    dockKind: 'preset',
+  });
+  assert.deepEqual(resolveModeFromUrlParams({}), { mode: 'preset', dockKind: 'preset' });
+  assert.deepEqual(resolveModeFromUrlParams({ modo: 'copiar', cenario: 'luxo-1' }), {
+    mode: 'copy',
+    dockKind: 'copy',
+  });
+});
+
+test('resolveInitialCreateDraft restores saved draft content, but the URL decides the mode', () => {
   const resolved = resolveInitialCreateDraft({
     savedDraft: {
       mode: 'free',
@@ -81,8 +106,10 @@ test('resolveInitialCreateDraft restores saved draft when no URL overrides exist
     validAspectRatios: ['3:4', '1:1', '16:9', '9:16'],
   });
 
-  assert.equal(resolved.mode, 'free');
-  assert.equal(resolved.dockKind, 'free');
+  // Sem ?modo= na URL, abrir /criar sempre abre a criação normal — o
+  // rascunho salvo restaura o conteúdo, não o modo.
+  assert.equal(resolved.mode, 'preset');
+  assert.equal(resolved.dockKind, 'preset');
   assert.equal(resolved.selectedScenarioId, 'paris-1');
   assert.equal(resolved.freePrompt, 'Retrato em café de Paris ao amanhecer');
   assert.equal(resolved.aspectRatio, '16:9');

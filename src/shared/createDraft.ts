@@ -41,6 +41,35 @@ export interface ResolveInitialCreateDraftInput {
   defaultAspectRatio?: string;
 }
 
+/**
+ * O endereço é a fonte da verdade do modo do /criar:
+ * - ?modo=copiar → Copiar foto
+ * - ?modo=livre, ou ?prompt= sem ?cenario= → Criação livre
+ * - ?cenario=, ou nenhum parâmetro de modo → Cenário pronto
+ *
+ * O rascunho salvo restaura o conteúdo (cenário, prompt, ajustes), nunca
+ * o modo: abrir /criar sem ?modo= sempre abre a criação normal, mesmo
+ * que o último modo usado tenha sido outro. Sem isso, navegar pelo menu
+ * lateral (que só troca a URL, sem remontar a página) deixava o conteúdo
+ * preso no modo anterior — e o rascunho salvo prendia o modo até depois
+ * de recarregar.
+ */
+export function resolveModeFromUrlParams(urlParams: {
+  cenario?: string | null;
+  modo?: string | null;
+  prompt?: string | null;
+}): { mode: CreateModeValue; dockKind: CreateDockKindValue } {
+  const urlPrompt = sanitizeString(urlParams.prompt);
+  const urlScenario = sanitizeString(urlParams.cenario);
+  const urlModeParam = sanitizeString(urlParams.modo);
+
+  if (urlModeParam === 'copiar') return { mode: 'copy', dockKind: 'copy' };
+  if (urlModeParam === 'livre' || (Boolean(urlPrompt) && !urlScenario)) {
+    return { mode: 'free', dockKind: 'free' };
+  }
+  return { mode: 'preset', dockKind: 'preset' };
+}
+
 function getSafeStorage(storage?: StorageLike | null): StorageLike | null {
   if (storage) return storage;
   try {
@@ -153,36 +182,13 @@ export function resolveInitialCreateDraft(
 
   const urlPrompt = sanitizeString(urlParams.prompt);
   const urlScenario = sanitizeString(urlParams.cenario);
-  const urlModeParam = sanitizeString(urlParams.modo);
   const urlFormat = sanitizeString(urlParams.formato);
 
-  const hasExplicitFreeUrl = urlModeParam === 'livre' || (Boolean(urlPrompt) && !urlScenario);
-  const hasExplicitCopyUrl = urlModeParam === 'copiar';
   const hasExplicitScenarioUrl = Boolean(urlScenario);
 
-  let mode: CreateModeValue;
-  if (hasExplicitCopyUrl) {
-    mode = 'copy';
-  } else if (hasExplicitFreeUrl) {
-    mode = 'free';
-  } else if (hasExplicitScenarioUrl) {
-    mode = 'preset';
-  } else {
-    mode = savedDraft?.mode ?? 'preset';
-  }
-
-  let dockKind: CreateDockKindValue;
-  if (hasExplicitCopyUrl) {
-    dockKind = 'copy';
-  } else if (hasExplicitFreeUrl) {
-    dockKind = 'free';
-  } else if (hasExplicitScenarioUrl) {
-    dockKind = 'preset';
-  } else if (savedDraft?.dockKind) {
-    dockKind = savedDraft.dockKind;
-  } else {
-    dockKind = mode;
-  }
+  // O modo vem só do endereço (ver resolveModeFromUrlParams): o rascunho
+  // salvo não decide o modo, só restaura o conteúdo.
+  const { mode, dockKind } = resolveModeFromUrlParams(urlParams);
 
   const candidateScenario = urlScenario || savedDraft?.selectedScenarioId || fallbackScenarioId;
   const isScenarioValid =

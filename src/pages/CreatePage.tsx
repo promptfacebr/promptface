@@ -71,6 +71,7 @@ import {
   getInitialCreateDraftState,
   useCreateDraftPersistence,
 } from '../shared/useCreateDraft';
+import { resolveModeFromUrlParams } from '../shared/createDraft';
 import { computeGenerationProgress } from '../shared/generationStatus';
 import { AnimatedCheckmark } from '../components/TaskSuccessFeedback';
 
@@ -121,6 +122,21 @@ export function CreatePage() {
 
   const [mode, setMode] = useState<'preset' | 'free' | 'copy'>(initialDraft.mode);
   const [dockKind, setDockKind] = useState<CreateDockKind>(initialDraft.dockKind);
+
+  // O endereço é a fonte da verdade do modo: navegar pelo menu lateral
+  // (que só troca a URL, sem remontar a página) tem que trocar o
+  // conteúdo também — senão o modo fica preso no anterior.
+  useEffect(() => {
+    const next = resolveModeFromUrlParams({
+      cenario: searchParams.get('cenario'),
+      modo: searchParams.get('modo'),
+      prompt: searchParams.get('prompt'),
+    });
+    if (next.mode !== mode) setMode(next.mode);
+    if (next.dockKind !== dockKind) setDockKind(next.dockKind);
+    // O efeito só reage à troca do endereço.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>(
     initialDraft.selectedCategoryFilter
   );
