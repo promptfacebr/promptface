@@ -201,7 +201,11 @@ export function MySpacePage() {
   const { user, getMediaUrl, logout } = useAuth();
   const { addToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = (searchParams.get('tab') as TabId) || 'fotos';
+  // A aba "Favoritos" foi removida (01/12/2026, pedido da JR): o filtro
+  // "Favoritas (2)" já existe dentro de Minhas fotografias. Um link antigo
+  // ?tab=favoritos cai em Minhas fotografias em vez de abrir sem aba ativa.
+  const rawTab = searchParams.get('tab') as TabId | null;
+  const initialTab = rawTab === 'favoritos' ? 'fotos' : rawTab || 'fotos';
   const [activeTab, setActiveTab] = useState<TabId>(initialTab);
 
   const [generations, setGenerations] = useState<GenerationItem[]>([]);
@@ -1017,7 +1021,6 @@ export function MySpacePage() {
   const tabs: { id: TabId; label: string }[] = [
     { id: 'resumo', label: 'Resumo' },
     { id: 'fotos', label: 'Minhas fotografias' },
-    { id: 'favoritos', label: 'Favoritos' },
     { id: 'prompts', label: 'Histórico de prompts' },
     { id: 'historico', label: 'Histórico de gerações' },
     { id: 'referencias', label: 'Minhas referências faciais' },
