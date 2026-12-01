@@ -48,6 +48,7 @@ import { PriorityWaitlistCard } from '../components/PriorityWaitlistCard';
 import { ExpandableTextField } from '../components/ExpandableTextField';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { ProfileAvatar } from '../components/ProfileAvatar';
+import { PromptBar, type PromptBarMode } from '../components/PromptBar';
 
 interface FaceSummary {
   id: string;
@@ -128,7 +129,16 @@ export function CreatePage() {
   const [pose, setPose] = useState('');
   const [lighting, setLighting] = useState(CUSTOMIZATION_OPTIONS.lighting[0]);
   const [style, setStyle] = useState(CUSTOMIZATION_OPTIONS.styles[0]);
-  const [aspectRatio, setAspectRatio] = useState('3:4');
+  const [aspectRatio, setAspectRatio] = useState(() => {
+    const fromUrl = searchParams.get('formato');
+    return CUSTOMIZATION_OPTIONS.aspectRatios.some((r) => r.id === fromUrl)
+      ? (fromUrl as string)
+      : '3:4';
+  });
+
+  // Barra de prompt fixa embaixo (Foto/Vídeo): o modo Vídeo só mostra o
+  // estado honesto "em breve" — a criação de vídeo chega na Fase 3.
+  const [promptBarMode, setPromptBarMode] = useState<PromptBarMode>('foto');
 
   // Free mode
   const [freePrompt, setFreePrompt] = useState(initialPromptParam);
@@ -1546,6 +1556,39 @@ export function CreatePage() {
           </div>
         </div>
       )}
+
+      {/* Barra de prompt fixa embaixo — aciona o fluxo que já existe */}
+      <PromptBar
+        mode={promptBarMode}
+        onModeChange={setPromptBarMode}
+        prompt={freePrompt}
+        onPromptChange={(value) => {
+          setFreePrompt(value);
+          if (mode !== 'free') setMode('free');
+        }}
+        modelLabel={getPreferredAiModelOption(effectiveGenerationModel.model).shortLabel}
+        costCredits={promptBarMode === 'video' ? null : generationCost}
+        aspectRatio={aspectRatio}
+        onAspectRatioChange={setAspectRatio}
+        aspectOptions={CUSTOMIZATION_OPTIONS.aspectRatios}
+        hasFace={hasFaces}
+        onGenerate={() => {
+          if (promptBarMode === 'video') {
+            setErrorMsg(
+              'Criação de vídeos com o seu rosto em breve — chega na Fase 3. Nenhum crédito foi descontado.'
+            );
+            return;
+          }
+          void runGeneration(false);
+        }}
+        generateDisabled={
+          promptBarMode === 'foto' &&
+          (!hasFaces || !hasEnoughCredits || falBlocked || generating)
+        }
+        generateLabel={
+          promptBarMode === 'video' ? 'Vídeo em breve' : 'Gerar foto'
+        }
+      />
     </div>
   );
 }

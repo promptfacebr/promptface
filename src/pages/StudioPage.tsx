@@ -2,7 +2,7 @@
 // deployment na Vercel — o webhook do commit anterior (0e858bf, Studio em
 // 4 abas) não disparou e o site ficou na versão antiga.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Brush,
   Crown,
@@ -18,9 +18,16 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { listGenerations } from '../lib/db';
+import { listFaces, listGenerations, type FaceItem } from '../lib/db';
 import { useToast } from '../context/ToastContext';
 import { CREDIT_COSTS } from '../shared/rules';
+import { CUSTOMIZATION_OPTIONS } from '../shared/catalog';
+import {
+  getPreferredAiModelOption,
+  normalizePreferredAiModel,
+  resolveEffectiveModel,
+} from '../shared/aiModels';
+import { PromptBar, type PromptBarMode } from '../components/PromptBar';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { ImageCompareSlider } from '../components/BeforeAfterSlider';
 import { ButtonSpinner } from '../components/ButtonSpinner';
@@ -165,10 +172,30 @@ export function StudioPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [betaNotice, setBetaNotice] = useState<string | null>(null);
 
+  // Barra de prompt fixa embaixo: Foto navega para o /criar (fluxo que já
+  // existe, com o texto e o formato via URL); Vídeo só mostra o estado
+  // honesto "em breve" — a criação de vídeo chega na Fase 3.
+  const navigate = useNavigate();
+  const [promptBarText, setPromptBarText] = useState('');
+  const [promptBarMode, setPromptBarMode] = useState<PromptBarMode>('foto');
+  const [promptBarAspect, setPromptBarAspect] = useState('3:4');
+  const [faces, setFaces] = useState<FaceItem[]>([]);
+
   void updateCredits;
   void refreshConfig;
 
   const isPremium = user?.planId === 'premium';
+
+  // Modelo/custo da foto para a barra (mesma regra do /criar).
+  const promptBarEffectiveModel = resolveEffectiveModel(
+    user?.planId ?? 'free_trial',
+    normalizePreferredAiModel(user?.preferredModel),
+    user?.credits ?? 0
+  );
+  const promptBarCost =
+    promptBarEffectiveModel.model === 'gemini-nano-banana-pro'
+      ? CREDIT_COSTS.generate_pro
+      : CREDIT_COSTS.generate;
 
   useEffect(() => {
     listGenerations()
@@ -187,6 +214,9 @@ export function StudioPage() {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
+    listFaces()
+      .then(setFaces)
+      .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestedId]);
 
@@ -1272,6 +1302,36 @@ export function StudioPage() {
           </div>
         </div>
       )}
+
+      {/* Barra de prompt fixa embaixo — Foto vai para o /criar, Vídeo é em breve */}
+      <PromptBar
+        mode={promptBarMode}
+        onModeChange={setPromptBarMode}
+        prompt={promptBarText}
+        onPromptChange={setPromptBarText}
+        modelLabel={getPreferredAiModelOption(promptBarEffectiveModel.model).shortLabel}
+        costCredits={promptBarMode === 'video' ? null : promptBarCost}
+        aspectRatio={promptBarAspect}
+        onAspectRatioChange={setPromptBarAspect}
+        aspectOptions={CUSTOMIZATION_OPTIONS.aspectRatios}
+        hasFace={faces.length > 0}
+        onGenerate={() => {
+          if (promptBarMode === 'video') {
+            setErrorMsg(null);
+            setBetaNotice(
+              'Criação de vídeos com o seu rosto em breve — chega na Fase 3. Nenhum crédito foi descontado.'
+            );
+            return;
+          }
+          const text = promptBarText.trim();
+          navigate(
+            text
+              ? `/criar?prompt=${encodeURIComponent(text)}&modo=livre&formato=${promptBarAspect}`
+              : '/criar'
+          );
+        }}
+        generateLabel={promptBarMode === 'video' ? 'Vídeo em breve' : 'Criar foto'}
+      />
     </div>
   );
 }
