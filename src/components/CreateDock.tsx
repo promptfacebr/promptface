@@ -516,11 +516,12 @@ export function CreateDock({
         {/* Barra principal fixa embaixo (estilo estúdio de criação em massa) */}
         <form
           data-tour="scenario"
+          data-generating={generating ? 'true' : 'false'}
           onSubmit={(e) => {
             e.preventDefault();
             onGenerate();
           }}
-          className="rounded-2xl border border-slate-300/90 bg-white/95 p-2.5 sm:p-3 shadow-2xl shadow-slate-900/15 backdrop-blur-xl dark:border-white/14 dark:bg-[#13121A]/95 dark:shadow-black/75 space-y-2"
+          className="pf-dock-glow rounded-2xl border border-transparent bg-white p-2.5 sm:p-3 shadow-2xl shadow-slate-900/15 dark:bg-[#13121A] dark:shadow-black/80 space-y-2"
         >
           {generating && generationProgress && (
             <div
