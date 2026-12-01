@@ -70,21 +70,24 @@ export function ScenariosPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-14 space-y-5 sm:space-y-8">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 sm:gap-6">
-        <div className="space-y-1.5 sm:space-y-2 max-w-2xl">
-          <p className="text-xs font-medium uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
-            Biblioteca completa · {activeScenarios.length} cenários
-          </p>
-          <h1 className="font-display text-2xl sm:text-4xl font-bold leading-tight text-slate-950 dark:text-white text-balance">
-            Escolha um cenário pronto para personalizar
-          </h1>
-          <p className="text-sm sm:text-base text-slate-700 dark:text-[#A1A1AA]">
-            Explore {categories.length} {categories.length === 1 ? 'categoria' : 'categorias'} com imagens de demonstração e personalize roupa, ambiente, pose, iluminação e formato antes de gerar.
-          </p>
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-4 sm:space-y-5">
+      <h1 className="sr-only">Cenários</h1>
+
+      <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 text-xs text-slate-700 dark:text-[#A1A1AA] font-mono-num">
+          <span>Exibindo {filtered.length} cenários</span>
+          {(selectedCategory !== 'all' || query) && (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="text-violet-700 dark:text-[#8B5CF6] hover:underline"
+            >
+              Limpar filtros
+            </button>
+          )}
         </div>
 
-        <div className="relative w-full md:w-80 shrink-0">
+        <div className="relative w-full sm:w-80 shrink-0">
           <Search
             className="w-4 h-4 text-slate-600 dark:text-[#A1A1AA] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
@@ -98,7 +101,7 @@ export function ScenariosPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Buscar cenário (ex.: Dubai, CEO, Paris)"
-            className="w-full min-h-[44px] pl-10 pr-9 py-2.5 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 placeholder:text-slate-500 dark:bg-[#17171F] dark:border-white/15 dark:text-white dark:placeholder:text-[#A1A1AA]/70 focus:outline-none focus:border-[#8B5CF6] focus:ring-2 focus:ring-[#8B5CF6]/30"
+            className="w-full min-h-[40px] pl-10 pr-9 py-2 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 placeholder:text-slate-500 dark:bg-[#17171F] dark:border-white/15 dark:text-white dark:placeholder:text-[#A1A1AA]/70 focus:outline-none focus:border-[#8B5CF6] focus:ring-2 focus:ring-[#8B5CF6]/30"
           />
           {query && (
             <button
@@ -194,19 +197,6 @@ export function ScenariosPage() {
             </button>
           );
         })}
-      </div>
-
-      <div className="flex items-center justify-between text-xs text-slate-700 dark:text-[#A1A1AA] font-mono-num">
-        <span>Exibindo {filtered.length} cenários</span>
-        {(selectedCategory !== 'all' || query) && (
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="text-violet-700 dark:text-[#8B5CF6] hover:underline"
-          >
-            Limpar filtros
-          </button>
-        )}
       </div>
 
       {filtered.length === 0 ? (
