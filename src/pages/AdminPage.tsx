@@ -40,6 +40,7 @@ import { DEFAULT_FAL_FREE_LIMIT } from '../shared/providerQuota';
 import { ButtonSpinner } from '../components/ButtonSpinner';
 import { AdminStatsSection } from '../components/AdminStatsSection';
 import { AdminHealthPanel } from '../components/AdminHealthPanel';
+import { UtmLinkBuilder } from '../components/UtmLinkBuilder';
 
 type AdminTab =
   | 'metricas'
@@ -2713,6 +2714,8 @@ export function AdminPage() {
               )}
             </div>
           </div>
+
+          <UtmLinkBuilder />
 
               <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none">
             <div className="flex flex-wrap items-center justify-between gap-3">

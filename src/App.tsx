@@ -239,7 +239,10 @@ function AppShell() {
   );
 
   if (prelaunchGateActive) {
-    return <Navigate to="/" replace />;
+    // Leva a busca junto: um link de divulgação (UTM) ou de convite
+    // (?ref= / ?fila=) para /planos ou /cenarios precisa chegar na
+    // Leadpage com os parâmetros — senão a origem da pessoa se perde.
+    return <Navigate to={{ pathname: '/', search: location.search }} replace />;
   }
 
   return (
