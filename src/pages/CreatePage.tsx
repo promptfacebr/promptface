@@ -1346,8 +1346,10 @@ export function CreatePage() {
         )}
       </div>
 
-      {/* Barra fixa inferior do Estúdio */}
-      <CreateDock
+      {/* Barra fixa inferior do Estúdio — fora do modo Copiar foto, que
+          tem o painel próprio e não usa a barra de geração. */}
+      {mode !== 'copy' && (
+        <CreateDock
         mode={mode}
         onModeChange={handleModeSwitch}
         dockKind={dockKind}
@@ -1424,7 +1426,8 @@ export function CreatePage() {
         onShareScenarioInvite={() => void handleShareScenarioInvite(selectedScenarioId)}
         onGenerate={() => void runGeneration(false)}
         getMediaUrl={getMediaUrl}
-      />
+        />
+      )}
 
       {/* Modal: Detalhe / Lightbox de uma foto da biblioteca */}
       {selectedItem && (
