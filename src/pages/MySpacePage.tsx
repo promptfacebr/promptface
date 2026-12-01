@@ -5,7 +5,6 @@ import {
   Archive,
   Check,
   CheckSquare,
-  Clapperboard,
   Columns2,
   Copy,
   Download,
@@ -1127,36 +1126,6 @@ export function MySpacePage() {
           </Tooltip>
         </div>
       )}
-
-      {/* Vídeo com seu rosto — em breve (anúncio visual, sem funcionalidade) */}
-      <section
-        aria-label="Vídeo com seu rosto — em breve"
-        className="relative overflow-hidden rounded-2xl border border-[#8B5CF6]/30 bg-gradient-to-r from-[#17171F] via-[#1B1030] to-[#17171F] p-5 sm:p-6"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-[#7C3AED]/25 blur-3xl"
-        />
-        <div className="relative flex flex-col sm:flex-row sm:items-center gap-4">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#7C3AED]/20 text-[#C4B5FD]">
-            <Clapperboard className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-display text-base sm:text-lg font-semibold text-white">
-                Vídeo com seu rosto — em breve
-              </h2>
-              <span className="rounded-full bg-[#7C3AED] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-white">
-                Em breve
-              </span>
-            </div>
-            <p className="mt-1 text-sm text-[#A1A1AA]">
-              Suas fotos vão ganhar movimento: anime qualquer foto com o seu rosto
-              preservado, sem gravar nada. Chega na Fase 3.
-            </p>
-          </div>
-        </div>
-      </section>
 
       {/* Guia interativo na primeira visita */}
       <MySpaceOnboardingTour
