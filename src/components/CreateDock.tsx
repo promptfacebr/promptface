@@ -73,6 +73,8 @@ interface CreateDockProps {
   modelLabel: string;
   preferredModel: PreferredAiModelId;
   onPreferredModelChange: (model: PreferredAiModelId) => void;
+  useNegativePrompt: boolean;
+  onNegativePromptChange: (value: boolean) => void;
   userCredits: number;
   costCredits: number;
   hasFaces: boolean;
@@ -139,6 +141,8 @@ export function CreateDock({
   modelLabel,
   preferredModel,
   onPreferredModelChange,
+  useNegativePrompt,
+  onNegativePromptChange,
   userCredits,
   costCredits,
   hasFaces,
@@ -602,6 +606,38 @@ export function CreateDock({
                     );
                   })}
                 </div>
+              </div>
+            </div>
+
+            {/* Qualidade: prompt negativo (Realismo máximo) */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 dark:border-white/10 dark:bg-[#0B0B10]">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="block text-xs font-semibold text-slate-950 dark:text-white">
+                    Realismo máximo — evitar defeitos
+                  </span>
+                  <span className="mt-0.5 block text-[11px] leading-relaxed text-slate-600 dark:text-[#A1A1AA]">
+                    Adiciona ao prompt o que a IA deve evitar: rosto deformado, dedos extras, pele
+                    plástica, cara de desenho e marca d&apos;água. Não custa crédito nenhum.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={useNegativePrompt}
+                  aria-label="Realismo máximo — evitar defeitos"
+                  onClick={() => onNegativePromptChange(!useNegativePrompt)}
+                  className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+                    useNegativePrompt ? 'bg-[#7C3AED]' : 'bg-slate-300 dark:bg-white/20'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+                      useNegativePrompt ? 'left-[22px]' : 'left-0.5'
+                    }`}
+                  />
+                </button>
               </div>
             </div>
           </section>

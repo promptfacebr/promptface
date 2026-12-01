@@ -108,6 +108,18 @@ export function moderatePrompt(text: string): ModerationResult {
   return { allowed: true };
 }
 
+/**
+ * Bloco de prompt negativo ("o que evitar"): o Nano Banana não tem campo
+ * separado de prompt negativo, então os defeitos vão escritos no fim do
+ * prompt, em frases — o Gemini entende bem esse formato. A lista é curta
+ * de propósito: "não" demais confunde o modelo. Vale só para defeitos de
+ * realismo, nunca para estilo (o cenário pode pedir luz de estúdio, por
+ * exemplo). Na Fase 2, a Edge Function de geração monta o prompt com
+ * buildGenerationPrompt e recebe o flag useNegativePrompt no corpo.
+ */
+export const NEGATIVE_PROMPT_BLOCK =
+  'Evite: rosto deformado ou assimétrico; dedos extras ou mãos deformadas; pele plástica, lisa demais ou sem textura; aparência de desenho, CGI ou boneca; cores exageradas ou saturadas demais; foto borrada ou fora de foco; marca d\u2019água, texto ou logotipo na imagem; pessoa duplicada; proporções do corpo erradas; olhos desfocados ou olhar estranho.';
+
 export function buildGenerationPrompt(params: {
   mode: 'preset' | 'free';
   scenarioTitle?: string;
@@ -119,6 +131,8 @@ export function buildGenerationPrompt(params: {
   style?: string;
   aspectRatio?: string;
   visualProfile?: VisualProfileData | null;
+  /** Inclui o bloco de prompt negativo no fim (padrão: sim). */
+  useNegativePrompt?: boolean;
 }): string {
   const parts: string[] = [];
 
@@ -155,6 +169,10 @@ export function buildGenerationPrompt(params: {
   parts.push(
     'Instrução obrigatória de realismo e identidade: fotografia profissional realista, luz natural, pele real com textura, sem aparência de desenho ou CGI, preserve exatamente o rosto da referência.'
   );
+
+  if (params.useNegativePrompt !== false) {
+    parts.push(NEGATIVE_PROMPT_BLOCK);
+  }
 
   return parts.join(' ');
 }

@@ -82,6 +82,29 @@ test('generation prompt combines visual profile and mandatory realism instructio
   assert.match(prompt, /preserve exatamente o rosto da referência/);
 });
 
+test('generation prompt includes the negative block by default and after the identity instruction', () => {
+  const prompt = buildGenerationPrompt({
+    mode: 'free',
+    baseDescription: 'Em Dubai ao pôr do sol',
+  });
+  assert.match(prompt, /Evite: rosto deformado/);
+  assert.match(prompt, /dedos extras/);
+  assert.ok(
+    prompt.indexOf('preserve exatamente o rosto da referência') <
+      prompt.indexOf('Evite: rosto deformado')
+  );
+});
+
+test('generation prompt omits the negative block when the user turns it off', () => {
+  const prompt = buildGenerationPrompt({
+    mode: 'free',
+    baseDescription: 'Em Dubai ao pôr do sol',
+    useNegativePrompt: false,
+  });
+  assert.doesNotMatch(prompt, /Evite:/);
+  assert.match(prompt, /preserve exatamente o rosto da referência/);
+});
+
 test('filterScenarios filters by category and search query', () => {
   const dubai = filterScenarios(INITIAL_SCENARIOS, 'all', 'Dubai');
   assert.ok(dubai.length >= 1);

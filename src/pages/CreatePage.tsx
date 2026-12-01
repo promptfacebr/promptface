@@ -159,6 +159,24 @@ export function CreatePage() {
   const [preferredModel, setPreferredModel] = useState<PreferredAiModelId>(() =>
     normalizePreferredAiModel(user?.preferredModel)
   );
+  // Prompt negativo ("Realismo máximo"): escolha do usuário, ligada por
+  // padrão, lembrada neste navegador. Vale para o prompt montado (Copiar
+  // foto e, na Fase 2, a geração); o texto livre que a pessoa digita não
+  // é alterado — o bloco é acrescentado na montagem do prompt.
+  const [useNegativePrompt, setUseNegativePrompt] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('pf-use-negative-prompt') !== '0';
+    } catch {
+      return true;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('pf-use-negative-prompt', useNegativePrompt ? '1' : '0');
+    } catch {
+      // Sem armazenamento — a escolha vale só nesta sessão.
+    }
+  }, [useNegativePrompt]);
   const [loadingProfile, setLoadingProfile] = useState(true);
 
   // Creations Library (resultados reais salvos no Supabase)
@@ -586,8 +604,9 @@ export function CreatePage() {
       lighting: copyFields.lighting,
       style: copyFields.style,
       aspectRatio,
+      useNegativePrompt,
     });
-  }, [copyDescription, copyFields, aspectRatio]);
+  }, [copyDescription, copyFields, aspectRatio, useNegativePrompt]);
 
   const handleCopyPromptCopy = async () => {
     if (!copyPromptPreview) return;
@@ -1413,6 +1432,8 @@ export function CreatePage() {
         modelLabel={modelLabel}
         preferredModel={preferredModel}
         onPreferredModelChange={handlePreferredModelChange}
+        useNegativePrompt={useNegativePrompt}
+        onNegativePromptChange={setUseNegativePrompt}
         userCredits={user?.credits ?? 0}
         costCredits={generationCost}
         hasFaces={hasFaces}
