@@ -1442,11 +1442,19 @@ export function CreatePage() {
             className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-300 bg-white dark:border-white/15 dark:bg-[#13121A] shadow-2xl grid grid-cols-1 lg:grid-cols-12"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="lg:col-span-7 relative bg-slate-950 flex items-center justify-center min-h-[300px]">
+            <div className="lg:col-span-7 relative bg-slate-950 flex items-center justify-center min-h-[300px] overflow-hidden">
+              {/* Fundo desfocado com a mesma imagem: preenche as sobras
+                  ao redor da foto, em vez de deixar faixas escuras. */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-cover bg-center blur-2xl scale-110 opacity-60"
+                style={{ backgroundImage: `url(${getMediaUrl(selectedItem.url)})` }}
+              />
+              <div aria-hidden="true" className="absolute inset-0 bg-slate-950/30" />
               <ImageWithFallback
                 src={getMediaUrl(selectedItem.url)}
                 alt={selectedItem.scenarioTitle}
-                className="w-full max-h-[75vh] object-contain"
+                className="relative w-full max-h-[75vh] object-contain"
               />
               <div className="absolute bottom-3 left-3 text-xs text-white bg-[#08080C]/85 backdrop-blur-sm px-2.5 py-1 rounded-md border border-white/15">
                 Foto gerada por IA {selectedItem.synthIdMarked ? '· Assinatura digital' : ''}
