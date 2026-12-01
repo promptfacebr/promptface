@@ -57,11 +57,11 @@ interface GenerationItem {
 }
 
 type StudioTab = 'edit' | 'variations' | 'format' | 'adjust';
-type PresetCategory = 'all' | 'Roupa' | 'Cenário' | 'Luz' | 'Pose';
+type PresetCategory = 'Roupa' | 'Cenário' | 'Luz' | 'Pose';
 type VariationStrength = 'subtle' | 'balanced' | 'creative';
 type OutpaintRatio = '3:4' | '1:1' | '9:16' | '16:9';
 
-const QUICK_EDIT_GROUPS: { category: Exclude<PresetCategory, 'all'>; items: string[] }[] = [
+const QUICK_EDIT_GROUPS: { category: PresetCategory; items: string[] }[] = [
   {
     category: 'Roupa',
     items: [
@@ -150,7 +150,7 @@ export function StudioPage() {
   const [selectedId, setSelectedId] = useState<string>('');
   const [activeVersionUrl, setActiveVersionUrl] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<StudioTab>('edit');
-  const [presetCategory, setPresetCategory] = useState<PresetCategory>('all');
+  const [presetCategory, setPresetCategory] = useState<PresetCategory>('Roupa');
   const [instruction, setInstruction] = useState('');
   const [variationStrength, setVariationStrength] = useState<VariationStrength>('balanced');
   const [outpaintRatio, setOutpaintRatio] = useState<OutpaintRatio>('9:16');
@@ -431,10 +431,7 @@ export function StudioPage() {
   };
 
   const visiblePresetGroups = useMemo(
-    () =>
-      presetCategory === 'all'
-        ? QUICK_EDIT_GROUPS
-        : QUICK_EDIT_GROUPS.filter((g) => g.category === presetCategory),
+    () => QUICK_EDIT_GROUPS.filter((g) => g.category === presetCategory),
     [presetCategory]
   );
 
@@ -1237,7 +1234,7 @@ export function StudioPage() {
                       Sugestões rápidas
                     </p>
                     <div className="flex flex-wrap gap-1">
-                      {(['all', 'Roupa', 'Cenário', 'Luz', 'Pose'] as PresetCategory[]).map(
+                      {(['Roupa', 'Cenário', 'Luz', 'Pose'] as PresetCategory[]).map(
                         (cat) => {
                           const active = presetCategory === cat;
                           return (
@@ -1251,7 +1248,7 @@ export function StudioPage() {
                                   : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
                               }`}
                             >
-                              {cat === 'all' ? 'Todos' : cat}
+                              {cat}
                             </button>
                           );
                         }
@@ -1261,9 +1258,6 @@ export function StudioPage() {
 
                   {visiblePresetGroups.map((group) => (
                     <div key={group.category} className="space-y-1.5">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
-                        {group.category}
-                      </p>
                       <div className="flex flex-wrap gap-1.5">
                         {group.items.map((example) => (
                           <button
