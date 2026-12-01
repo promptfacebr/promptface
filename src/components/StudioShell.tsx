@@ -120,13 +120,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <Link
           to="/"
           onClick={onNavigate}
-          aria-label="PromptFace Studio — Página inicial"
-          className="inline-flex min-w-0 flex-col rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6]"
+          aria-label="PromptFace — Página inicial"
+          className="inline-flex min-w-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6]"
         >
-          <BrandLogo size="sm" />
-          <span className="mt-0.5 pl-[43px] text-[10px] font-medium tracking-wide text-slate-500 dark:text-[#A1A1AA]">
-            Studio
-          </span>
+          <BrandLogo size="md" animateEntrance />
         </Link>
       </div>
 
@@ -361,7 +358,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
               aria-label="PromptFace — Página inicial"
               className="inline-flex min-w-0 items-center"
             >
-              <BrandLogo size="sm" />
+              <BrandLogo size="sm" animateEntrance />
             </Link>
           </div>
 
