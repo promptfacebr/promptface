@@ -34,8 +34,8 @@ export function getDesktopNavItemClasses({
   expanded,
 }: SidebarNavStyleOptions): string {
   const layout = expanded
-    ? 'w-full justify-start gap-3 px-3 py-2.5'
-    : 'mx-auto h-11 w-11 justify-center px-0';
+    ? 'w-full justify-start gap-3 px-3 py-2'
+    : 'mx-auto h-10 w-10 justify-center px-0';
   const surface = isActive
     ? 'bg-[#22212E] text-white border-white/10 shadow-inner shadow-black/30'
     : 'border-transparent text-[#D4D4D8] hover:bg-white/[0.06] hover:text-white';

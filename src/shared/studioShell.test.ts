@@ -34,7 +34,7 @@ test('desktop pill sidebar styles highlight active route with #7C3AED icon and d
   const activeCollapsed = getDesktopNavItemClasses({ isActive: true, expanded: false });
   assert.ok(activeCollapsed.includes('bg-[#22212E]'));
   assert.ok(activeCollapsed.includes('rounded-2xl'));
-  assert.ok(activeCollapsed.includes('w-11'));
+  assert.ok(activeCollapsed.includes('w-10'));
 
   const inactiveExpanded = getDesktopNavItemClasses({ isActive: false, expanded: true });
   assert.ok(inactiveExpanded.includes('w-full'));

@@ -151,13 +151,13 @@ function DesktopFloatingSidebar({
       <div
         data-testid="desktop-studio-sidebar"
         data-expanded={expanded ? 'true' : 'false'}
-        className={`dark flex h-full flex-col rounded-[30px] border border-white/[0.08] bg-[#0A0A0F] text-white shadow-[0_24px_56px_-14px_rgba(0,0,0,0.72)] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-          expanded ? 'w-[252px]' : 'w-[74px]'
+        className={`dark flex h-full flex-col border-r border-white/10 bg-[#0B0B10]/95 text-white backdrop-blur-md transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+          expanded ? 'w-64' : 'w-[72px]'
         }`}
       >
         {/* Marca PromptFace no topo */}
         <div
-          className={`flex h-16 shrink-0 items-center border-b border-white/[0.08] ${
+          className={`flex h-14 shrink-0 items-center border-b border-white/[0.08] ${
             expanded ? 'px-4' : 'justify-center px-2'
           }`}
         >
@@ -178,7 +178,7 @@ function DesktopFloatingSidebar({
         <nav
           aria-label="Navegação do estúdio"
           onScroll={hideTooltip}
-          className={`flex-1 overflow-y-auto overflow-x-hidden py-3 space-y-1.5 ${
+          className={`flex-1 overflow-y-auto overflow-x-hidden py-2 space-y-1 ${
             expanded ? 'px-3' : 'px-2'
           }`}
         >
@@ -228,7 +228,7 @@ function DesktopFloatingSidebar({
             onFocus={(e) => showTooltip(e.currentTarget, 'Vídeo · Em breve')}
             onBlur={hideTooltip}
             className={`group flex cursor-default items-center rounded-2xl border border-transparent text-[13px] font-medium text-[#71717A] transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] ${
-              expanded ? 'w-full justify-start gap-3 px-3 py-2.5' : 'mx-auto h-11 w-11 justify-center px-0'
+              expanded ? 'w-full justify-start gap-3 px-3 py-2' : 'mx-auto h-10 w-10 justify-center px-0'
             }`}
           >
             <Clapperboard
@@ -247,11 +247,11 @@ function DesktopFloatingSidebar({
 
           {/* Divisor de seção */}
           {expanded ? (
-            <p className="px-3 pt-3.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">
+            <p className="px-3 pt-2.5 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#71717A]">
               Meu espaço
             </p>
           ) : (
-            <div aria-hidden="true" className="mx-auto my-2 h-px w-7 bg-white/10" />
+            <div aria-hidden="true" className="mx-auto my-1.5 h-px w-7 bg-white/10" />
           )}
 
           {SPACE_NAV_ITEMS.map((item) => (
@@ -301,11 +301,11 @@ function DesktopFloatingSidebar({
         </nav>
 
         {/* Cartão de créditos */}
-        <div className={`shrink-0 ${expanded ? 'px-3 pb-3' : 'px-2 pb-2.5'}`}>
+        <div className={`shrink-0 ${expanded ? 'px-3 pb-2.5' : 'px-2 pb-2'}`}>
           {expanded ? (
             <Link
               to="/planos"
-              className="block rounded-2xl border border-white/10 bg-[#13121B] p-3.5 transition-[border-color] hover:border-[#7C3AED]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+              className="block rounded-2xl border border-white/10 bg-[#13121B] p-3 transition-[border-color] hover:border-[#7C3AED]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#A855F7]">
@@ -367,7 +367,7 @@ function DesktopFloatingSidebar({
         {/* Usuário + controles + botão de expandir/recolher na base */}
         <div
           className={`shrink-0 border-t border-white/[0.08] ${
-            expanded ? 'px-3 py-3' : 'px-2 py-2.5'
+            expanded ? 'px-3 py-2.5' : 'px-2 py-2'
           }`}
         >
           {expanded ? (
@@ -461,7 +461,7 @@ function DesktopFloatingSidebar({
             </div>
           )}
 
-          <div className="mt-2.5 border-t border-white/[0.08] pt-2.5">
+          <div className="mt-2 border-t border-white/[0.08] pt-2">
             <button
               type="button"
               data-testid="sidebar-toggle-button"
@@ -475,8 +475,8 @@ function DesktopFloatingSidebar({
               onMouseLeave={hideTooltip}
               onFocus={(e) => showTooltip(e.currentTarget, 'Expandir')}
               onBlur={hideTooltip}
-              className={`group flex h-9 items-center justify-center rounded-2xl border border-white/10 bg-[#14141C] text-[#A1A1AA] transition-colors duration-150 hover:border-[#7C3AED]/55 hover:bg-[#22212E] hover:text-[#7C3AED] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] ${
-                expanded ? 'w-full' : 'mx-auto w-11'
+              className={`group flex h-8 items-center justify-center rounded-xl border border-white/10 bg-[#14141C] text-[#A1A1AA] transition-colors duration-150 hover:border-[#7C3AED]/55 hover:bg-[#22212E] hover:text-[#7C3AED] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] ${
+                expanded ? 'w-full' : 'mx-auto w-10'
               }`}
             >
               <ChevronsRight
@@ -752,8 +752,8 @@ export function StudioShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen items-start">
-      {/* Sidebar flutuante em pílula no desktop */}
-      <aside className="sticky top-0 hidden h-screen shrink-0 py-3.5 pl-3.5 pr-1 z-30 lg:flex">
+      {/* Sidebar fixa à esquerda no desktop */}
+      <aside className="sticky top-0 hidden h-screen shrink-0 z-30 lg:flex">
         <DesktopFloatingSidebar
           expanded={expanded}
           onToggleExpanded={() => setExpanded((prev) => !prev)}
