@@ -1348,12 +1348,12 @@ export function CreatePage() {
                             : 'border-slate-300 dark:border-white/10 hover:border-violet-500 dark:hover:border-[#8B5CF6]/60'
                         }`}
                       >
-                        <span className="relative block aspect-[4/3] overflow-hidden bg-slate-900">
+                        <span className="relative block aspect-[5/6] overflow-hidden bg-slate-900">
                           <ImageWithFallback
                             src={getMediaUrl(s.image)}
                             alt={s.title}
                             showSkeleton
-                            className="w-full h-full object-cover object-top"
+                            className="w-full h-full origin-top scale-[1.1] object-cover object-top"
                           />
                           {active && (
                             <span className="absolute top-2 right-2 inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#7C3AED] text-white">
