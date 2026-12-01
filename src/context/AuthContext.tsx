@@ -57,6 +57,8 @@ export interface PublicConfig {
   waitlistLeadpageEnabled: boolean;
   /** Cadastro só para convidados da fila (pré-lançamento). */
   signupWaitlistOnly: boolean;
+  /** Link de convite do grupo de WhatsApp da fila; null quando não configurado. */
+  whatsappGroupUrl: string | null;
 }
 
 interface AuthContextValue {
@@ -96,6 +98,7 @@ const DEFAULT_CONFIG: PublicConfig = {
   maintenance: DEFAULT_MAINTENANCE_CONFIG,
   waitlistLeadpageEnabled: true,
   signupWaitlistOnly: false,
+  whatsappGroupUrl: null,
   falQuota: {
     active: false,
     used: 0,
@@ -147,6 +150,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         falQuota: settings.falQuota,
         waitlistLeadpageEnabled: settings.waitlistLeadpageEnabled,
         signupWaitlistOnly: settings.signupWaitlistOnly,
+        whatsappGroupUrl: settings.whatsappGroupUrl,
       }));
     } catch {
       // Mantém os padrões: o site continua navegável sem a manutenção.

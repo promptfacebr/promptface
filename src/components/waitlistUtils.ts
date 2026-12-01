@@ -102,6 +102,17 @@ export function buildWaitlistWhatsAppUrl(referralLink: string): string {
   return `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
 }
 
+/**
+ * Link de convite de grupo do WhatsApp (chat.whatsapp.com/<código>).
+ * Só aceita o formato de convite de grupo — nunca um link wa.me nem
+ * qualquer outra URL, para o botão do grupo nunca apontar para fora.
+ */
+export function isValidWhatsappGroupUrl(url: unknown): url is string {
+  return (
+    typeof url === 'string' && /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,}$/.test(url.trim())
+  );
+}
+
 function tagWaitlistLinkWithWhatsapp(link: string): string {
   try {
     const url = new URL(link);

@@ -19,6 +19,7 @@ import {
   updateWaitlistPreferences,
 } from '../lib/db';
 import { ButtonSpinner } from './ButtonSpinner';
+import { WaitlistGroupSection } from './WaitlistGroupSection';
 import { buildWaitlistPanelLink, maskPanelLink } from '../shared/waitlistPanel';
 import {
   WAITLIST_ATTRIBUTION_KEY,
@@ -492,7 +493,7 @@ export function PriorityWaitlistCard({
               Vaga reservada para {storedState.email}
             </h3>
             <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">
-              Convide amigos pelo seu link exclusivo para subir na fila e liberar créditos bônus quando a sua onda for ativada. Quando sua vaga abrir, você recebe o aviso por e-mail.
+              Convide amigos pelo seu link exclusivo para subir na fila e liberar créditos bônus quando a sua onda for ativada. Quando sua vaga abrir, você recebe o aviso por e-mail — ou entra no grupo VIP do WhatsApp, logo abaixo.
             </p>
           </div>
 
@@ -559,6 +560,9 @@ export function PriorityWaitlistCard({
             </div>
           </div>
         )}
+
+        {/* Grupo de WhatsApp da fila — aviso por lá em vez de só por e-mail */}
+        <WaitlistGroupSection groupUrl={config.whatsappGroupUrl} />
 
         <div className={`grid grid-cols-1 ${isHero ? 'gap-4' : 'lg:grid-cols-12 gap-6'}`}>
           {/* Viral Referral + Reward Ladder */}

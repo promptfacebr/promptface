@@ -42,6 +42,7 @@ import {
 import { validateNewFolderName, validateRenameFolder, type FolderItem } from '../shared/photoFolders';
 import { MAX_TAGS_PER_PHOTO, normalizeTagList, normalizeTagName } from '../shared/photoTags';
 import { slugify } from '../shared/slugs';
+import { isValidWhatsappGroupUrl } from '../components/waitlistUtils';
 import type { VisualProfileData } from '../shared/rules';
 
 export const FACE_REFERENCES_BUCKET = 'face-references';
@@ -1655,6 +1656,8 @@ export interface PublicSettings {
   waitlistLeadpageEnabled: boolean;
   /** Cadastro só para convidados da fila; ligada por padrão no pré-lançamento. */
   signupWaitlistOnly: boolean;
+  /** Link de convite do grupo de WhatsApp da fila; null quando não configurado. */
+  whatsappGroupUrl: string | null;
 }
 
 /** Manutenção e cota Fal lidas da tabela settings (leitura pública liberada). */
@@ -1663,7 +1666,7 @@ export async function fetchPublicSettings(): Promise<PublicSettings> {
   const { data, error } = await supabase
     .from('settings')
     .select('key, value')
-    .in('key', ['maintenance', 'fal_quota', 'waitlist_leadpage', 'signup_waitlist_only']);
+    .in('key', ['maintenance', 'fal_quota', 'waitlist_leadpage', 'signup_waitlist_only', 'whatsapp_group']);
   if (error) {
     return {
       maintenance: DEFAULT_MAINTENANCE_CONFIG,
@@ -1673,6 +1676,7 @@ export async function fetchPublicSettings(): Promise<PublicSettings> {
       ),
       waitlistLeadpageEnabled: true,
       signupWaitlistOnly: false,
+      whatsappGroupUrl: null,
     };
   }
   const byKey = new Map(
@@ -1684,6 +1688,8 @@ export async function fetchPublicSettings(): Promise<PublicSettings> {
   const signupGateRaw = byKey.get('signup_waitlist_only') as
     | { enabled?: unknown }
     | undefined;
+  const groupRaw = byKey.get('whatsapp_group') as { url?: unknown } | undefined;
+  const groupUrl = typeof groupRaw?.url === 'string' ? groupRaw.url.trim() : '';
   return {
     maintenance: normalizeMaintenanceConfig(
       (byKey.get('maintenance') as Partial<MaintenanceConfig> | undefined) ??
@@ -1691,6 +1697,7 @@ export async function fetchPublicSettings(): Promise<PublicSettings> {
     ),
     waitlistLeadpageEnabled: leadpageRaw?.enabled !== false,
     signupWaitlistOnly: signupGateRaw?.enabled === true,
+    whatsappGroupUrl: isValidWhatsappGroupUrl(groupUrl) ? groupUrl : null,
     falQuota: getFalQuotaSummary(
       normalizeFalQuotaState(
         (byKey.get('fal_quota') as Partial<{ falImagesUsed: number; falFreeLimit: number }> | undefined) ?? {
@@ -2432,6 +2439,27 @@ export async function adminSetSignupWaitlistOnly(enabled: boolean): Promise<bool
     .upsert({ key: 'signup_waitlist_only', value: { enabled } }, { onConflict: 'key' });
   if (error) throw toError(error, 'Não foi possível salvar a trava de cadastro.');
   return enabled;
+}
+
+/**
+ * Salva (ou limpa, com string vazia) o link de convite do grupo de
+ * WhatsApp da fila — chave 'whatsapp_group'. O link aparece no painel
+ * pessoal, no card da fila e no e-mail 1. Só aceita convite de grupo
+ * (chat.whatsapp.com/...); qualquer outra URL é rejeitada.
+ */
+export async function adminSetWhatsappGroupUrl(url: string): Promise<string | null> {
+  const supabase = getSupabase();
+  const clean = url.trim();
+  if (clean && !isValidWhatsappGroupUrl(clean)) {
+    throw new Error(
+      'Link inválido: cole o link de convite do grupo do WhatsApp (chat.whatsapp.com/...).'
+    );
+  }
+  const { error } = await supabase
+    .from('settings')
+    .upsert({ key: 'whatsapp_group', value: { url: clean } }, { onConflict: 'key' });
+  if (error) throw toError(error, 'Não foi possível salvar o link do grupo.');
+  return clean || null;
 }
 
 /** Ajuste de créditos por um admin (atômico via RPC no banco). */

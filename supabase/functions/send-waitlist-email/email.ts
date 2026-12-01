@@ -33,6 +33,8 @@ export interface JoinedEmailInput {
   queuePosition: number | null;
   referralCode: string;
   referralsCount: number;
+  /** Link de convite do grupo de WhatsApp da fila; sem ele, o e-mail sai sem a seção do grupo. */
+  whatsappGroupUrl?: string | null;
 }
 
 export interface InvitedEmailInput {
@@ -56,6 +58,11 @@ export function isSafePanelToken(token: unknown): token is string {
 
 export function isValidWaitlistEmail(email: unknown): email is string {
   return typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
+/** Só vale convite de grupo do WhatsApp — nunca wa.me nem outra URL. */
+export function isWhatsappGroupUrl(url: unknown): url is string {
+  return typeof url === 'string' && /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,}$/.test(url.trim());
 }
 
 export function escapeHtml(value: string): string {
@@ -186,12 +193,17 @@ export function buildJoinedEmail(input: JoinedEmailInput): BuiltWaitlistEmail {
   const firstName = firstNameFromEmail(email);
   const greeting = firstName ? `Olá, ${firstName}!` : 'Olá!';
   const position = input.queuePosition ?? null;
+  const groupUrl = isWhatsappGroupUrl(input.whatsappGroupUrl) ? input.whatsappGroupUrl.trim() : null;
 
   const bodyHtml = `
 <p style="margin:16px 0 0 0;font-size:16px;line-height:1.6;color:#E4E4E7;">Você entrou na lista de espera do PromptFace — sua vaga na 1ª onda está reservada para <strong style="color:#FFFFFF;">${escapeHtml(email)}</strong>.</p>
 ${position !== null ? `<p style="margin:16px 0 0 0;font-size:16px;line-height:1.6;color:#E4E4E7;">Sua posição atual na fila: <strong style="color:#FFFFFF;">#${position}</strong></p>` : ''}
 <p style="margin:16px 0 0 0;font-size:16px;line-height:1.6;color:#E4E4E7;">Este é o seu <strong style="color:#FFFFFF;">painel pessoal</strong>: é por ele que você acompanha sua posição e, quando sua vaga abrir, cria sua conta. Guarde este link — ele é só seu, não compartilhe.</p>
 <p style="margin:16px 0 0 0;font-size:16px;line-height:1.6;color:#E4E4E7;">Você também será avisado por e-mail quando sua vaga abrir.</p>
+${groupUrl ? `<h2 style="margin:24px 0 0 0;font-size:18px;color:#FFFFFF;">Avisos no WhatsApp 💬</h2>
+<p style="margin:12px 0 0 0;font-size:15px;line-height:1.6;color:#E4E4E7;">Se preferir, entre no grupo fechado <strong style="color:#FFFFFF;">PromptFace | Acesso VIP</strong> no WhatsApp: quando sua vaga abrir, você fica sabendo por lá — e ainda vê as prévias dos cenários novos antes de todo mundo.</p>
+<p style="margin:16px 0 0 0;"><a href="${escapeHtml(groupUrl)}" style="display:inline-block;background-color:#25D366;color:#FFFFFF;text-decoration:none;font-size:15px;font-weight:bold;padding:14px 28px;border-radius:10px;">Entrar no grupo VIP</a></p>
+<p style="margin:12px 0 0 0;font-size:13px;line-height:1.5;color:#A1A1AA;">Sem o grupo, o aviso chega por e-mail mesmo.</p>` : ''}
 <h2 style="margin:24px 0 0 0;font-size:18px;color:#FFFFFF;">Fura-fila com amigos 🎁</h2>
 <p style="margin:12px 0 0 0;font-size:15px;line-height:1.6;color:#E4E4E7;">Cada amigo que entrar na fila pelo seu link te joga para frente:</p>
 <ul style="margin:12px 0 0 0;padding-left:20px;font-size:15px;line-height:1.8;color:#E4E4E7;">
@@ -209,7 +221,7 @@ Seu painel pessoal (guarde este link, ele é só seu):
 ${panelLink}
 
 Você também será avisado por e-mail quando sua vaga abrir.
-
+${groupUrl ? `\nAVISOS NO WHATSAPP\nSe preferir, entre no grupo fechado PromptFace | Acesso VIP no WhatsApp — quando sua vaga abrir, você fica sabendo por lá:\n${groupUrl}\nSem o grupo, o aviso chega por e-mail mesmo.\n` : ''}
 FURA-FILA COM AMIGOS
 Cada amigo que entrar na fila pelo seu link te joga para frente:
 - 1 amigo → prioridade na 1ª onda

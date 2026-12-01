@@ -9,6 +9,7 @@ import {
   getWaitlistRewardTiers,
   isValidBrazilPhoneOptional,
   isValidWaitlistEmail,
+  isValidWhatsappGroupUrl,
   normalizeWaitlistEmail,
   parseWaitlistAttribution,
 } from './waitlistUtils';
@@ -97,4 +98,16 @@ test('getWaitlistRewardTiers unlocks milestones progressively', () => {
 
   const five = getWaitlistRewardTiers(5);
   assert.equal(five.every((t) => t.unlocked), true);
+});
+
+test('isValidWhatsappGroupUrl só aceita convite de grupo chat.whatsapp.com', () => {
+  assert.equal(isValidWhatsappGroupUrl('https://chat.whatsapp.com/HbpRSdmD1of7K1XEiNSlRQ'), true);
+  assert.equal(isValidWhatsappGroupUrl('  https://chat.whatsapp.com/HbpRSdmD1of7K1XEiNSlRQ  '), true);
+  assert.equal(isValidWhatsappGroupUrl('https://wa.me/5511999998888'), false);
+  assert.equal(isValidWhatsappGroupUrl('https://api.whatsapp.com/send?text=oi'), false);
+  assert.equal(isValidWhatsappGroupUrl('https://chat.whatsapp.com/'), false);
+  assert.equal(isValidWhatsappGroupUrl('https://chat.whatsapp.com/curto'), false);
+  assert.equal(isValidWhatsappGroupUrl(''), false);
+  assert.equal(isValidWhatsappGroupUrl(null), false);
+  assert.equal(isValidWhatsappGroupUrl(undefined), false);
 });

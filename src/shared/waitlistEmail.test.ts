@@ -10,6 +10,7 @@ import {
   formatExpiryBr,
   isSafePanelToken,
   isValidWaitlistEmail,
+  isWhatsappGroupUrl,
   waitlistEmailActivationBonus,
 } from '../../supabase/functions/send-waitlist-email/email';
 
@@ -46,6 +47,42 @@ test('e-mail 1 sem posição não mostra linha de posição', () => {
   });
   assert.ok(!built.html.includes('posição atual na fila'));
   assert.ok(built.html.includes('Olá!'));
+});
+
+test('e-mail 1 com link do grupo mostra o botão Entrar no grupo VIP', () => {
+  const built = buildJoinedEmail({
+    email: 'ana.souza@teste.com',
+    token: TOKEN,
+    queuePosition: 9,
+    referralCode: 'PFABC123',
+    referralsCount: 0,
+    whatsappGroupUrl: 'https://chat.whatsapp.com/HbpRSdmD1of7K1XEiNSlRQ',
+  });
+  assert.ok(built.html.includes('Entrar no grupo VIP'));
+  assert.ok(built.html.includes('https://chat.whatsapp.com/HbpRSdmD1of7K1XEiNSlRQ'));
+  assert.ok(built.html.includes('PromptFace | Acesso VIP'));
+  assert.ok(built.text.includes('https://chat.whatsapp.com/HbpRSdmD1of7K1XEiNSlRQ'));
+});
+
+test('e-mail 1 sem link do grupo não mostra a seção do grupo', () => {
+  const built = buildJoinedEmail({
+    email: 'ana.souza@teste.com',
+    token: TOKEN,
+    queuePosition: 9,
+    referralCode: 'PFABC123',
+    referralsCount: 0,
+  });
+  assert.ok(!built.html.includes('Entrar no grupo VIP'));
+  assert.ok(!built.text.includes('grupo VIP'));
+});
+
+test('isWhatsappGroupUrl só aceita convite de grupo chat.whatsapp.com', () => {
+  assert.equal(isWhatsappGroupUrl('https://chat.whatsapp.com/HbpRSdmD1of7K1XEiNSlRQ'), true);
+  assert.equal(isWhatsappGroupUrl('https://wa.me/5511999998888'), false);
+  assert.equal(isWhatsappGroupUrl('https://chat.whatsapp.com/'), false);
+  assert.equal(isWhatsappGroupUrl('https://chat.whatsapp.com/curto'), false);
+  assert.equal(isWhatsappGroupUrl('https://example.com/grupo'), false);
+  assert.equal(isWhatsappGroupUrl(null), false);
 });
 
 test('e-mail 2: assunto, prazo de 48h com data e aviso do link novo', () => {

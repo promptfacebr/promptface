@@ -164,6 +164,16 @@ serve(async (req) => {
 
     const referralsCount = asNumberOrNull(body.referralsCount) ?? 0;
     const referralCode = asText(body.referralCode);
+    // Link do grupo de WhatsApp (só no e-mail 1): lido via RPC security
+    // definer (mesmo padrão da leitura da fila). Se a RPC falhar ou não
+    // houver link salvo, o e-mail sai sem a seção do grupo.
+    let whatsappGroupUrl: string | null = null;
+    if (kind === 'joined') {
+      const { data: groupUrl } = await admin.rpc('get_whatsapp_group_link');
+      if (typeof groupUrl === 'string' && groupUrl.startsWith('https://chat.whatsapp.com/')) {
+        whatsappGroupUrl = groupUrl;
+      }
+    }
     const built =
       kind === 'joined'
         ? buildJoinedEmail({
@@ -172,6 +182,7 @@ serve(async (req) => {
             queuePosition: asNumberOrNull(body.queuePosition),
             referralCode,
             referralsCount,
+            whatsappGroupUrl,
           } as JoinedEmailInput)
         : buildInvitedEmail({
             email,

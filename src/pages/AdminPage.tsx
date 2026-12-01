@@ -19,6 +19,7 @@ import {
   sendWaitlistEmail,
   adminSetWaitlistLeadpageEnabled,
   adminSetSignupWaitlistOnly,
+  adminSetWhatsappGroupUrl,
   adminSetFalQuota,
   adminSetMaintenance,
   adminUpdateCategory,
@@ -266,6 +267,8 @@ export function AdminPage() {
   const [savingLeadpage, setSavingLeadpage] = useState(false);
   const [signupGated, setSignupGated] = useState(config.signupWaitlistOnly);
   const [savingSignupGate, setSavingSignupGate] = useState(false);
+  const [groupUrl, setGroupUrl] = useState(config.whatsappGroupUrl ?? '');
+  const [savingGroupUrl, setSavingGroupUrl] = useState(false);
 
   useEffect(() => {
     setLeadpageEnabled(config.waitlistLeadpageEnabled);
@@ -274,6 +277,10 @@ export function AdminPage() {
   useEffect(() => {
     setSignupGated(config.signupWaitlistOnly);
   }, [config.signupWaitlistOnly]);
+
+  useEffect(() => {
+    setGroupUrl(config.whatsappGroupUrl ?? '');
+  }, [config.whatsappGroupUrl]);
 
   // Lista de espera — tabela completa + prévia do lote (migração 21)
   const [waitlistSearch, setWaitlistSearch] = useState('');
@@ -1135,6 +1142,29 @@ export function AdminPage() {
       });
     } finally {
       setSavingSignupGate(false);
+    }
+  };
+
+  const handleSaveGroupUrl = async () => {
+    setSavingGroupUrl(true);
+    try {
+      const saved = await adminSetWhatsappGroupUrl(groupUrl);
+      await refreshConfig();
+      setGroupUrl(saved ?? '');
+      setFeedback(
+        saved
+          ? 'Link do grupo salvo — ele já aparece no painel, no card da fila e no e-mail de entrada.'
+          : 'Link do grupo removido — o botão do grupo some do painel, do card e do e-mail.'
+      );
+    } catch (err) {
+      addToast({
+        title: 'Erro ao salvar o link do grupo',
+        description:
+          err instanceof Error ? err.message : 'Não foi possível salvar o link do grupo.',
+        variant: 'error',
+      });
+    } finally {
+      setSavingGroupUrl(false);
     }
   };
 
@@ -2643,6 +2673,44 @@ export function AdminPage() {
                 <span>{signupGated ? 'Cadastro travado (só convidados)' : 'Cadastro aberto'}</span>
                 {savingSignupGate && <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">Salvando...</span>}
               </label>
+            </div>
+            <div className="space-y-3 border-t border-slate-200 dark:border-white/10 pt-5">
+              <h3 className="text-sm font-semibold text-slate-950 dark:text-white">
+                Grupo de WhatsApp da fila
+              </h3>
+              <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+                Link de convite do grupo fechado “PromptFace | Acesso VIP”. Ele aparece no painel
+                pessoal, no card da fila e no e-mail de entrada — para a pessoa escolher ser
+                avisada por lá em vez de só por e-mail. Vazio esconde o botão em todos os lugares.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="url"
+                  value={groupUrl}
+                  onChange={(e) => setGroupUrl(e.target.value)}
+                  placeholder="https://chat.whatsapp.com/..."
+                  aria-label="Link do grupo de WhatsApp"
+                  className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs text-slate-800 dark:border-white/15 dark:bg-[#08080C] dark:text-[#E4E4E7]"
+                />
+                <button
+                  type="button"
+                  disabled={savingGroupUrl}
+                  onClick={() => void handleSaveGroupUrl()}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#7C3AED] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#6D28D9] disabled:opacity-60 whitespace-nowrap transition-colors"
+                >
+                  {savingGroupUrl ? 'Salvando...' : 'Salvar link'}
+                </button>
+              </div>
+              {config.whatsappGroupUrl && (
+                <a
+                  href={config.whatsappGroupUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block text-xs font-semibold text-violet-700 hover:underline dark:text-[#A855F7]"
+                >
+                  Abrir grupo ↗
+                </a>
+              )}
             </div>
           </div>
 

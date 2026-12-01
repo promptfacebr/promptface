@@ -33,6 +33,7 @@ import {
   type WaitlistPanelData,
 } from '../lib/db';
 import { ButtonSpinner } from '../components/ButtonSpinner';
+import { WaitlistGroupSection } from '../components/WaitlistGroupSection';
 import {
   WAITLIST_ATTRIBUTION_KEY,
   WAITLIST_GOAL_OPTIONS,
@@ -88,7 +89,7 @@ function useCopyFeedback(): [string | null, (key: string, text: string) => void]
 export function WaitlistPanelPage() {
   const { token } = useParams();
   const navigate = useNavigate();
-  const { user, signUp, signIn } = useAuth();
+  const { user, signUp, signIn, config } = useAuth();
   const { theme, isDark, toggleTheme } = useTheme();
   const toggleLabel = getThemeToggleLabel(theme);
   const [data, setData] = useState<WaitlistPanelData | null>(null);
@@ -561,6 +562,18 @@ export function WaitlistPanelPage() {
               </div>
               )}
             </motion.section>
+
+            {/* Grupo de WhatsApp da fila — aviso por lá em vez de só por e-mail */}
+            {config.whatsappGroupUrl && (
+              <motion.section
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: 0.12, ease: EASE }}
+                aria-label="Grupo de WhatsApp da fila"
+              >
+                <WaitlistGroupSection groupUrl={config.whatsappGroupUrl} />
+              </motion.section>
+            )}
 
             {/* Linha do tempo */}
             <motion.section
