@@ -60,7 +60,7 @@ import { ImageWithFallback } from '../components/ImageWithFallback';
 import { MediaCardSkeletonGrid } from '../components/CardSkeleton';
 import { ProfileAvatar } from '../components/ProfileAvatar';
 import { CreateDock, type CreateDockKind } from '../components/CreateDock';
-import type { CopySceneFields } from '../components/CopyScenePanel';
+import { CopyScenePanel, type CopySceneFields } from '../components/CopyScenePanel';
 import {
   countCustomizedSceneFields,
   filterCreateLibraryItems,
@@ -952,8 +952,14 @@ export function CreatePage() {
           />
         )}
 
-        {/* Biblioteca de Resultados Gerados */}
-        <section aria-labelledby="results-library-heading" className="space-y-4">
+        {/* No modo Copiar, o painel ocupa o lugar da biblioteca, em vez de
+            flutuar por cima das fotos; nos outros modos aparece a biblioteca. */}
+        {mode === 'copy' ? (
+          <section aria-label="Copiar foto" className="space-y-4">
+            <CopyScenePanel {...copyPanelProps} />
+          </section>
+        ) : (
+          <section aria-labelledby="results-library-heading" className="space-y-4">
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-3.5 border-b border-slate-200/80 dark:border-white/10">
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
@@ -1321,6 +1327,7 @@ export function CreatePage() {
             </div>
           )}
         </section>
+        )}
       </div>
 
       {/* Barra fixa inferior do Estúdio */}

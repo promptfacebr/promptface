@@ -26,7 +26,7 @@ import {
   type PreferredAiModelId,
 } from '../shared/aiModels';
 import { ButtonSpinner } from './ButtonSpinner';
-import { CopyScenePanel, type CopyScenePanelProps } from './CopyScenePanel';
+import type { CopyScenePanelProps } from './CopyScenePanel';
 import { ExpandableTextField } from './ExpandableTextField';
 import { ImageWithFallback } from './ImageWithFallback';
 import { Tooltip } from './Tooltip';
@@ -606,13 +606,6 @@ export function CreateDock({
               </div>
             </div>
           </section>
-        )}
-
-        {/* Painel Copiar foto — fica acima da barra, como o painel de Ajustes */}
-        {isCopy && (
-          <div className="mb-2">
-            <CopyScenePanel {...copy} />
-          </div>
         )}
 
         {/* Barra principal fixa embaixo (estilo estúdio de criação em massa) */}
