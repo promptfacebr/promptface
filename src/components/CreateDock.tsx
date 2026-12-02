@@ -86,6 +86,7 @@ interface CreateDockProps {
   canShareInvite: boolean;
   copiedInviteNotice: boolean;
   onShareScenarioInvite: () => void;
+  onOpenFaceUpload?: () => void;
   onGenerate: () => void;
   getMediaUrl: (path: string) => string;
 }
@@ -154,6 +155,7 @@ export function CreateDock({
   canShareInvite,
   copiedInviteNotice,
   onShareScenarioInvite,
+  onOpenFaceUpload,
   onGenerate,
   getMediaUrl,
 }: CreateDockProps) {
@@ -898,6 +900,15 @@ export function CreateDock({
                   <span>Seu rosto</span>
                   <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                 </span>
+              ) : onOpenFaceUpload ? (
+                <button
+                  type="button"
+                  onClick={onOpenFaceUpload}
+                  className="hidden lg:inline-flex items-center gap-1 rounded-xl border border-amber-500/45 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
+                >
+                  <User className="h-3 w-3" aria-hidden="true" />
+                  <span>Enviar rosto</span>
+                </button>
               ) : (
                 <Link
                   to="/perfil-visual"

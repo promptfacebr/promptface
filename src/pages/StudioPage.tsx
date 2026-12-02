@@ -659,86 +659,64 @@ export function StudioPage() {
   return (
     <div
       data-testid="studio-workspace"
-      className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-12 space-y-5"
+      className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4 sm:py-5 pb-8 space-y-3.5"
     >
-      {/* Top Workstation Header */}
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
-              Estúdio de Edição Profissional
-            </p>
-            {isPremium ? (
-              <Tooltip content="Recursos avançados de pincel, variações e 2K liberados no seu plano" side="bottom" align="start">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-100 text-violet-900 border border-violet-300 dark:bg-[#7C3AED]/20 dark:text-[#DDD6FE] dark:border-[#8B5CF6]/40 text-[10px] font-bold uppercase tracking-wider">
-                  <Crown className="w-3 h-3" aria-hidden="true" />
-                  <span>Studio PREMIUM</span>
-                </span>
-              </Tooltip>
-            ) : (
-              <Tooltip content="Modo de demonstração com ajustes locais liberados gratuitamente" side="bottom" align="start">
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-200 text-slate-800 dark:bg-white/10 dark:text-[#DDD6FE] text-[10px] font-bold uppercase tracking-wider">
-                  BETA
-                </span>
-              </Tooltip>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
-              PromptFace Studio
+      {/* Compact Workstation Header */}
+      <header className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-200 dark:border-white/10">
+        <div className="min-w-0 flex flex-wrap items-center gap-2.5">
+          {selectedGen ? (
+            <div className="min-w-0 flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-950 dark:text-white truncate max-w-[260px] sm:max-w-[380px]">
+                {selectedGen.scenarioTitle}
+              </h1>
+              <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono-num text-[11px] font-semibold text-violet-700 dark:border-white/10 dark:bg-[#14141C] dark:text-[#C4B5FD]">
+                {activeVersionLabel}
+              </span>
+            </div>
+          ) : (
+            <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-950 dark:text-white">
+              Studio
             </h1>
-            {selectedGen && (
-              <div className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-2.5 py-1 text-xs dark:border-white/10 dark:bg-[#14141C]">
-                <span className="font-semibold text-slate-900 dark:text-white truncate max-w-[200px] sm:max-w-[260px]">
-                  {selectedGen.scenarioTitle}
-                </span>
-                <span className="text-slate-400 dark:text-white/25">·</span>
-                <span className="font-mono-num text-[11px] font-medium text-violet-700 dark:text-[#C4B5FD]">
-                  {activeVersionLabel}
-                </span>
-              </div>
-            )}
-          </div>
+          )}
+
+          {isPremium ? (
+            <Tooltip content="Recursos avançados de pincel, variações e 2K liberados no seu plano" side="bottom" align="start">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-100 text-violet-900 border border-violet-300 dark:bg-[#7C3AED]/20 dark:text-[#DDD6FE] dark:border-[#8B5CF6]/40 text-[10px] font-bold uppercase tracking-wider">
+                <Crown className="w-3 h-3" aria-hidden="true" />
+                <span>Studio PREMIUM</span>
+              </span>
+            </Tooltip>
+          ) : (
+            <Tooltip content="Modo de demonstração com ajustes locais liberados gratuitamente" side="bottom" align="start">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-200 text-slate-800 dark:bg-white/10 dark:text-[#DDD6FE] text-[10px] font-bold uppercase tracking-wider">
+                BETA
+              </span>
+            </Tooltip>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-700 dark:border-white/10 dark:bg-[#14141C] dark:text-[#A1A1AA] font-mono-num">
-            <span>
-              Saldo:{' '}
-              <strong className="text-slate-950 dark:text-white">
-                {user?.credits ?? 0} créditos
-              </strong>
-            </span>
-            <span className="mx-2 text-slate-300 dark:text-white/20">|</span>
-            <span>
-              Edição:{' '}
-              <strong className="text-slate-950 dark:text-white">
-                {CREDIT_COSTS.studio_edit} cr
-              </strong>
-            </span>
-            {falQuota?.active && (
-              <span
-                className="block sm:inline sm:ml-2 mt-0.5 sm:mt-0"
-                data-testid="studio-fal-quota"
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {falQuota?.active && (
+            <span
+              data-testid="studio-fal-quota"
+              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono-num text-slate-700 dark:border-white/10 dark:bg-[#14141C] dark:text-[#A1A1AA]"
+            >
+              Beta:{' '}
+              <strong
+                className={
+                  falQuota.exhausted
+                    ? 'text-amber-700 dark:text-amber-300'
+                    : 'text-emerald-700 dark:text-emerald-300'
+                }
               >
-                · Beta:{' '}
-                <strong
-                  className={
-                    falQuota.exhausted
-                      ? 'text-amber-700 dark:text-amber-300'
-                      : 'text-emerald-700 dark:text-emerald-300'
-                  }
-                >
-                  {falQuota.remaining}/{falQuota.limit}
-                </strong>
-              </span>
-            )}
-          </div>
+                {falQuota.remaining}/{falQuota.limit}
+              </strong>
+            </span>
+          )}
 
           <Link
             to="/criar"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:border-violet-600 hover:text-slate-950 dark:border-white/15 dark:bg-[#14141C] dark:text-white dark:hover:border-[#8B5CF6] dark:hover:text-white"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:border-violet-600 hover:text-slate-950 dark:border-white/15 dark:bg-[#14141C] dark:text-white dark:hover:border-[#8B5CF6] dark:hover:text-white"
           >
             <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Nova foto</span>
@@ -747,7 +725,7 @@ export function StudioPage() {
       </header>
 
       {/* Main 12-Column Workstation */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left/Center: Darkroom Canvas + Action Bar + Filmstrip */}
         <section
           aria-label="Área de edição da fotografia"
@@ -893,14 +871,14 @@ export function StudioPage() {
           {/* Darkroom Stage */}
           <div
             data-testid="studio-darkroom-stage"
-            className="rounded-2xl border border-slate-300 bg-slate-200/80 dark:border-white/10 dark:bg-[#09090E] p-3 sm:p-5 flex flex-col items-center justify-center min-h-[380px] sm:min-h-[500px] relative overflow-hidden"
+            className="rounded-2xl border border-slate-300 bg-slate-200/80 dark:border-white/10 dark:bg-[#09090E] p-2.5 sm:p-3.5 flex flex-col items-center justify-center min-h-[300px] sm:min-h-[380px] relative overflow-hidden"
           >
             {editing ? (
               <div
                 role="status"
                 aria-live="polite"
                 aria-label="Gerando edição da imagem no Studio"
-                className="aspect-[3/4] w-full max-w-[400px] rounded-xl skeleton-violet border border-violet-500/45 flex flex-col items-center justify-center p-6 sm:p-8 text-center space-y-5"
+                className="aspect-[3/4] w-full max-w-[360px] rounded-xl skeleton-violet border border-violet-500/45 flex flex-col items-center justify-center p-6 sm:p-8 text-center space-y-5"
               >
                 <div className="w-14 h-14 rounded-2xl bg-white/90 dark:bg-[#08080C]/70 border border-violet-500/50 flex items-center justify-center shadow-lg shadow-[#7C3AED]/20">
                   <SlidersHorizontal
@@ -922,7 +900,7 @@ export function StudioPage() {
                 </div>
               </div>
             ) : compareMode && selectedGen && canCompare ? (
-              <div className="w-full max-w-[420px] rounded-xl overflow-hidden shadow-2xl border border-black/15 dark:border-white/15">
+              <div className="w-full max-w-[390px] rounded-xl overflow-hidden shadow-2xl border border-black/15 dark:border-white/15">
                 <ImageCompareSlider
                   title={selectedGen.scenarioTitle}
                   beforeImage={getMediaUrl(selectedGen.url)}
@@ -938,7 +916,7 @@ export function StudioPage() {
             ) : (
               <div
                 ref={previewRef}
-                className="relative inline-flex max-w-full items-center justify-center overflow-hidden rounded-xl shadow-2xl border border-black/10 dark:border-white/10 bg-[#08080C]"
+                className="group/stage relative inline-flex max-w-full items-center justify-center overflow-hidden rounded-xl shadow-2xl border border-black/10 dark:border-white/10 bg-[#08080C]"
               >
                 <ImageWithFallback
                   src={resolvedDisplayUrl}
@@ -948,14 +926,14 @@ export function StudioPage() {
                   style={
                     cssFilterString !== 'none' ? { filter: cssFilterString } : undefined
                   }
-                  className={`block max-h-[480px] sm:max-h-[520px] w-auto max-w-full object-contain transition-opacity duration-300 ${
+                  className={`block max-h-[360px] sm:max-h-[410px] w-auto max-w-full object-contain transition-opacity duration-300 ${
                     imageReady || !resolvedDisplayUrl ? 'opacity-100' : 'opacity-0'
                   }`}
                 />
                 {!imageReady && resolvedDisplayUrl && (
                   <div
                     aria-hidden="true"
-                    className="w-[320px] sm:w-[380px] aspect-[3/4] skeleton-violet pointer-events-none"
+                    className="w-[280px] sm:w-[320px] aspect-[3/4] skeleton-violet pointer-events-none"
                   />
                 )}
 
@@ -970,7 +948,10 @@ export function StudioPage() {
 
                 {imageReady && !maskActive && (
                   <div className="absolute bottom-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-                    <span className="text-[11px] font-medium text-white bg-[#08080C]/80 backdrop-blur-sm px-2.5 py-1 rounded-md border border-white/15">
+                    <span
+                      data-testid="studio-ai-badge"
+                      className="text-[11px] font-medium text-white bg-[#08080C]/80 backdrop-blur-sm px-2.5 py-1 rounded-md border border-white/15 opacity-0 transition-opacity duration-200 group-hover/stage:opacity-100 group-focus-within/stage:opacity-100"
+                    >
                       Foto gerada por IA
                     </span>
                     {activeCanvasTags.length > 0 && (
@@ -1107,9 +1088,9 @@ export function StudioPage() {
         <aside
           data-testid="studio-inspector"
           aria-label="Ferramentas de edição do Studio"
-          className="lg:col-span-5 xl:col-span-4 space-y-5"
+          className="lg:col-span-5 xl:col-span-4 space-y-4"
         >
-          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#14141C] p-4 sm:p-5 space-y-5 shadow-sm dark:shadow-none">
+          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#14141C] p-3.5 sm:p-4 space-y-3.5 shadow-sm dark:shadow-none">
             {/* 4-Mode Tool Switcher */}
             <div
               role="tablist"
@@ -1163,69 +1144,40 @@ export function StudioPage() {
             </div>
 
             {activeTab === 'edit' && (
-              <form onSubmit={handleApplyEdit} className="space-y-4">
+              <form onSubmit={handleApplyEdit} className="space-y-3">
                 <ExpandableTextField
                   id="studio-instruction"
                   label="O que você quer alterar nesta foto?"
                   value={instruction}
                   onChange={setInstruction}
                   placeholder="Ex.: Trocar minha roupa por uma jaqueta de couro preta"
-                  defaultRows={3}
-                  expandedRows={6}
+                  defaultRows={2}
+                  expandedRows={5}
+                  compactActions
+                  showResizeHint={false}
                 />
 
-                {/* Edição localizada com pincel — PREMIUM */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/90 dark:border-white/10 dark:bg-[#0B0B11] p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
-                      <Brush
-                        className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7]"
-                        aria-hidden="true"
-                      />
-                      <span>Selecionar área com pincel</span>
-                    </div>
-                    <span className="px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-900 dark:bg-[#7C3AED]/25 dark:text-[#DDD6FE] text-[10px] font-bold uppercase tracking-wider">
-                      PREMIUM
-                    </span>
-                  </div>
-
-                  {isPremium ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[11px] text-slate-600 dark:text-[#A1A1AA]">
-                        {maskStrokeCount > 0
-                          ? `Área marcada (${maskStrokeCount} ${
+                {(maskActive || maskStrokeCount > 0) && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-violet-500/35 bg-violet-50 px-3 py-2 text-[11px] text-violet-900 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/15 dark:text-[#DDD6FE]">
+                    <span className="flex items-center gap-1.5 min-w-0 truncate">
+                      <Brush className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">
+                        {maskActive
+                          ? 'Pincel ativo — pinte na foto à esquerda'
+                          : `Área marcada (${maskStrokeCount} ${
                               maskStrokeCount === 1 ? 'traço' : 'traços'
-                            }) pronta para editar.`
-                          : 'Pinte apenas a roupa, objeto ou fundo para proteger o resto.'}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCompareMode(false);
-                          setMaskActive((prev) => !prev);
-                        }}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
-                          maskActive
-                            ? 'bg-[#7C3AED] text-white'
-                            : 'border border-violet-600 text-violet-900 bg-white hover:bg-violet-50 dark:border-[#8B5CF6] dark:bg-transparent dark:text-white dark:hover:bg-[#7C3AED]/20'
-                        }`}
-                      >
-                        {maskActive ? 'Concluir marcação' : 'Abrir pincel na foto'}
-                      </button>
-                    </div>
-                  ) : (
-                    <p className="text-[11px] text-slate-600 dark:text-[#A1A1AA]">
-                      Marque exatamente onde alterar na foto com pincel.{' '}
-                      <Link
-                        to="/planos"
-                        className="font-semibold text-violet-700 dark:text-[#A855F7] underline underline-offset-2"
-                      >
-                        Disponível no PREMIUM
-                      </Link>
-                      .
-                    </p>
-                  )}
-                </div>
+                            })`}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setMaskActive((prev) => !prev)}
+                      className="shrink-0 font-semibold underline underline-offset-2"
+                    >
+                      {maskActive ? 'Concluir' : 'Ajustar'}
+                    </button>
+                  </div>
+                )}
 
                 {/* Quick Presets with category filter */}
                 <div className="space-y-3">

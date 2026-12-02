@@ -56,6 +56,15 @@ export function getActiveFolderForPath(pathname: string): StudioFolderId | null 
   return null;
 }
 
+export function getInitialOpenFolders(
+  activeFolder: StudioFolderId | null
+): Record<StudioFolderId, boolean> {
+  if (activeFolder === 'espaco') {
+    return { criacao: false, espaco: true };
+  }
+  return { criacao: true, espaco: false };
+}
+
 export interface SidebarNavStyleOptions {
   isActive: boolean;
   expanded: boolean;

@@ -36,6 +36,7 @@ import {
   getActiveFolderForPath,
   getDesktopNavIconClasses,
   getDesktopNavItemClasses,
+  getInitialOpenFolders,
   type StudioFolderId,
 } from '../shared/studioShell';
 import { BrandLogo } from './BrandLogo';
@@ -157,12 +158,10 @@ function DesktopFloatingSidebar({
         : navIsActive;
   const [hasToggled, setHasToggled] = useState(false);
   const [togglePulse, setTogglePulse] = useState(false);
-  const [openFolders, setOpenFolders] = useState<Record<StudioFolderId, boolean>>({
-    criacao: true,
-    espaco: true,
-  });
-
   const activeFolder = getActiveFolderForPath(location.pathname);
+  const [openFolders, setOpenFolders] = useState<Record<StudioFolderId, boolean>>(() =>
+    getInitialOpenFolders(activeFolder),
+  );
 
   useEffect(() => {
     if (!activeFolder) return;
@@ -222,7 +221,7 @@ function DesktopFloatingSidebar({
       >
         {/* Marca PromptFace no topo */}
         <div
-          className={`flex h-14 shrink-0 items-center border-b border-white/[0.08] ${
+          className={`flex h-12 shrink-0 items-center border-b border-white/[0.08] ${
             expanded ? 'px-4' : 'justify-center px-2'
           }`}
         >
@@ -243,8 +242,8 @@ function DesktopFloatingSidebar({
         <nav
           aria-label="Navegação do estúdio"
           onScroll={hideTooltip}
-          className={`flex-1 overflow-y-auto overflow-x-hidden py-2 ${
-            expanded ? 'px-3 space-y-1.5' : 'px-2 space-y-0.5'
+          className={`pf-sidebar-scroll flex-1 overflow-y-auto overflow-x-hidden py-1.5 ${
+            expanded ? 'px-3 space-y-1' : 'px-2 space-y-0.5'
           }`}
         >
           {/* Início */}
@@ -568,11 +567,11 @@ function DesktopFloatingSidebar({
         </nav>
 
         {/* Cartão de créditos */}
-        <div className={`shrink-0 ${expanded ? 'px-3 pb-2.5' : 'px-2 pb-2'}`}>
+        <div className={`shrink-0 ${expanded ? 'px-3 pb-2' : 'px-2 pb-2'}`}>
           {expanded ? (
             <Link
               to="/planos"
-              className="block rounded-2xl border border-white/10 bg-[#13121B] p-3 transition-[border-color] hover:border-[#7C3AED]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+              className="block rounded-2xl border border-white/10 bg-[#13121B] p-2.5 transition-[border-color] hover:border-[#7C3AED]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#A855F7]">
@@ -589,8 +588,8 @@ function DesktopFloatingSidebar({
                 </span>
               </div>
 
-              <p className="mt-1.5 flex items-baseline gap-1.5 leading-none">
-                <span className="font-display text-xl font-bold tabular-nums text-white">
+              <p className="mt-1 flex items-baseline gap-1.5 leading-none">
+                <span className="font-display text-lg font-bold tabular-nums text-white">
                   {formattedCredits}
                 </span>
                 <span className="text-xs font-medium text-[#A1A1AA]">créditos</span>
@@ -598,7 +597,7 @@ function DesktopFloatingSidebar({
 
               <div
                 aria-hidden="true"
-                className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10"
+                className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10"
               >
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] transition-all duration-300"
@@ -606,7 +605,7 @@ function DesktopFloatingSidebar({
                 />
               </div>
 
-              <div className="mt-2 flex items-center justify-end gap-2 text-[11px]">
+              <div className="mt-1.5 flex items-center justify-end gap-2 text-[11px]">
                 <span className="shrink-0 font-semibold text-[#C4B5FD]">Planos →</span>
               </div>
             </Link>
@@ -639,7 +638,7 @@ function DesktopFloatingSidebar({
         {/* Usuário + controles + botão de expandir/recolher na base */}
         <div
           className={`shrink-0 border-t border-white/[0.08] ${
-            expanded ? 'px-3 py-2.5' : 'px-2 py-2'
+            expanded ? 'px-3 py-2' : 'px-2 py-2'
           }`}
         >
           {expanded ? (
@@ -733,7 +732,7 @@ function DesktopFloatingSidebar({
             </div>
           )}
 
-          <div className="mt-2 border-t border-white/[0.08] pt-2">
+          <div className="mt-1.5 border-t border-white/[0.08] pt-1.5">
             <button
               type="button"
               data-testid="sidebar-toggle-button"
@@ -820,10 +819,10 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
   const { scenarios } = useCatalog();
   const location = useLocation();
   const navigate = useNavigate();
-  const [openFolders, setOpenFolders] = useState<Record<StudioFolderId, boolean>>({
-    criacao: true,
-    espaco: true,
-  });
+  const activeFolder = getActiveFolderForPath(location.pathname);
+  const [openFolders, setOpenFolders] = useState<Record<StudioFolderId, boolean>>(() =>
+    getInitialOpenFolders(activeFolder),
+  );
   /**
    * O modo Copiar vive em /criar?modo=copiar. O NavLink sozinho marcaria
    * 'Criar foto' e 'Copiar foto' como ativos ao mesmo tempo (só olha o
@@ -838,8 +837,6 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
       : to === '/criar'
         ? navIsActive && !isCopyMode
         : navIsActive;
-
-  const activeFolder = getActiveFolderForPath(location.pathname);
 
   useEffect(() => {
     if (!activeFolder) return;
@@ -887,7 +884,7 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
       {/* Navegação com subpastas animadas */}
       <nav
         aria-label="Navegação do estúdio"
-        className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3 space-y-1.5"
+        className="pf-sidebar-scroll flex-1 overflow-y-auto overflow-x-hidden px-3 py-3 space-y-1.5"
       >
         <NavLink
           to={HOME_NAV_ITEM.to}

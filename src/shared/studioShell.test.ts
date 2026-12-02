@@ -7,6 +7,7 @@ import {
   getActiveFolderForPath,
   getDesktopNavIconClasses,
   getDesktopNavItemClasses,
+  getInitialOpenFolders,
   shouldUseStudioShell,
 } from './studioShell';
 
@@ -77,6 +78,12 @@ test('getActiveFolderForPath maps routes to their sidebar sub-folders', () => {
   assert.equal(getActiveFolderForPath('/galeria'), 'espaco');
   assert.equal(getActiveFolderForPath('/convites'), 'espaco');
   assert.equal(getActiveFolderForPath('/planos'), 'espaco');
+});
+
+test('getInitialOpenFolders opens only the active folder by default to keep sidebar compact', () => {
+  assert.deepEqual(getInitialOpenFolders('criacao'), { criacao: true, espaco: false });
+  assert.deepEqual(getInitialOpenFolders('espaco'), { criacao: false, espaco: true });
+  assert.deepEqual(getInitialOpenFolders(null), { criacao: true, espaco: false });
 });
 
 

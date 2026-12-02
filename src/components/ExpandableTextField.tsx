@@ -12,6 +12,8 @@ interface ExpandableTextFieldProps {
   expandedRows?: number;
   isCustomized?: boolean;
   textareaClassName?: string;
+  compactActions?: boolean;
+  showResizeHint?: boolean;
 }
 
 export function ExpandableTextField({
@@ -25,6 +27,8 @@ export function ExpandableTextField({
   expandedRows = 5,
   isCustomized = false,
   textareaClassName = '',
+  compactActions = false,
+  showResizeHint = true,
 }: ExpandableTextFieldProps) {
   const [expanded, setExpanded] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -56,34 +60,44 @@ export function ExpandableTextField({
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className={`flex items-center shrink-0 ${compactActions ? 'gap-1.5' : 'gap-2'}`}>
           <button
             type="button"
             onClick={() => setFullscreen(true)}
             aria-haspopup="dialog"
+            aria-label="Editar em tela cheia"
             title="Editar em tela cheia"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-violet-500 hover:text-violet-800 dark:border-white/15 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6]/60 dark:hover:text-white"
+            className={
+              compactActions
+                ? 'inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:border-violet-500 hover:text-violet-800 dark:border-white/15 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6]/60 dark:hover:text-white'
+                : 'inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-violet-500 hover:text-violet-800 dark:border-white/15 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6]/60 dark:hover:text-white'
+            }
           >
             <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Tela cheia</span>
+            {!compactActions && <span>Tela cheia</span>}
           </button>
           <button
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
             aria-expanded={expanded}
             aria-controls={id}
+            aria-label={expanded ? 'Reduzir campo' : 'Ampliar campo'}
             title={expanded ? 'Reduzir altura do campo' : 'Aumentar altura do campo'}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-violet-500 hover:text-violet-800 dark:border-white/15 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6]/60 dark:hover:text-white"
+            className={
+              compactActions
+                ? 'inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:border-violet-500 hover:text-violet-800 dark:border-white/15 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6]/60 dark:hover:text-white'
+                : 'inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-violet-500 hover:text-violet-800 dark:border-white/15 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6]/60 dark:hover:text-white'
+            }
           >
             {expanded ? (
               <>
                 <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Reduzir campo</span>
+                {!compactActions && <span>Reduzir campo</span>}
               </>
             ) : (
               <>
                 <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Ampliar campo</span>
+                {!compactActions && <span>Ampliar campo</span>}
               </>
             )}
           </button>
@@ -105,8 +119,14 @@ export function ExpandableTextField({
         className={`w-full resize-y rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-slate-950 placeholder:text-slate-400 focus:outline-none focus:border-violet-600 dark:border-white/15 dark:bg-[#15151E] dark:text-white dark:placeholder:text-[#A1A1AA]/55 dark:focus:border-[#8B5CF6] transition-[height] ${textareaClassName}`}
       />
 
-      <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500 dark:text-[#A1A1AA]/75">
-        <span>Você também pode arrastar o canto inferior para ajustar a altura.</span>
+      <div
+        className={`mt-1.5 flex items-center text-[11px] text-slate-500 dark:text-[#A1A1AA]/75 ${
+          showResizeHint ? 'justify-between' : 'justify-end'
+        }`}
+      >
+        {showResizeHint && (
+          <span>Você também pode arrastar o canto inferior para ajustar a altura.</span>
+        )}
         <span className="font-mono-num shrink-0 ml-2">{value.length} caracteres</span>
       </div>
     </div>

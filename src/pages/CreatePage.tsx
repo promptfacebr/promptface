@@ -61,6 +61,7 @@ import { MediaCardSkeletonGrid } from '../components/CardSkeleton';
 import { ProfileAvatar } from '../components/ProfileAvatar';
 import { CreateDock, type CreateDockKind } from '../components/CreateDock';
 import { CopyScenePanel, type CopySceneFields } from '../components/CopyScenePanel';
+import { QuickFaceUploadModal } from '../components/QuickFaceUploadModal';
 import {
   countCustomizedSceneFields,
   filterCreateLibraryItems,
@@ -156,6 +157,7 @@ export function CreatePage() {
 
   // Visual profile pre-check
   const [faces, setFaces] = useState<FaceSummary[]>([]);
+  const [faceUploadModalOpen, setFaceUploadModalOpen] = useState(false);
   const [preferredModel, setPreferredModel] = useState<PreferredAiModelId>(() =>
     normalizePreferredAiModel(user?.preferredModel)
   );
@@ -905,12 +907,13 @@ export function CreatePage() {
                 Suas referências privadas garantem que cada cenário preserve exatamente sua fisionomia e iluminação natural.
               </p>
             </div>
-            <Link
-              to="/perfil-visual"
+            <button
+              type="button"
+              onClick={() => setFaceUploadModalOpen(true)}
               className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white whitespace-nowrap shrink-0 hover:brightness-110 transition-all"
             >
               Enviar meu rosto agora
-            </Link>
+            </button>
           </div>
         )}
 
@@ -1010,7 +1013,7 @@ export function CreatePage() {
               </div>
 
               {libraryItems.length > 1 && (
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-[#A1A1AA]">
+                <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-[#A1A1AA]">
                   <GripVertical className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
                   Arraste as fotos para mudar a ordem
                 </span>
@@ -1090,14 +1093,15 @@ export function CreatePage() {
 
               {/* Status do Perfil Visual compacto e refinado */}
               {!loadingProfile && !hasFaces ? (
-                <Link
-                  to="/perfil-visual"
+                <button
+                  type="button"
+                  onClick={() => setFaceUploadModalOpen(true)}
                   data-tour="upload"
                   className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] px-3 text-xs font-semibold text-white shadow-sm shadow-[#7C3AED]/25 hover:brightness-110 transition-all"
                 >
                   <Camera className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Enviar rosto</span>
-                </Link>
+                </button>
               ) : (
                 <Link
                   to="/perfil-visual"
@@ -1445,6 +1449,7 @@ export function CreatePage() {
         canShareInvite={Boolean(user)}
         copiedInviteNotice={copiedInviteNotice}
         onShareScenarioInvite={() => void handleShareScenarioInvite(selectedScenarioId)}
+        onOpenFaceUpload={() => setFaceUploadModalOpen(true)}
         onGenerate={() => void runGeneration(false)}
         getMediaUrl={getMediaUrl}
         />
@@ -1750,6 +1755,19 @@ export function CreatePage() {
           </div>
         </div>
       )}
+
+      <QuickFaceUploadModal
+        open={faceUploadModalOpen}
+        onClose={() => setFaceUploadModalOpen(false)}
+        onUploaded={(newFace) => {
+          setFaces((prev) => [newFace, ...prev]);
+          addToast({
+            variant: 'success',
+            title: 'Rosto salvo com sucesso',
+            description: 'Sua selfie já está ativa para preservar sua identidade.',
+          });
+        }}
+      />
     </div>
   );
 }
