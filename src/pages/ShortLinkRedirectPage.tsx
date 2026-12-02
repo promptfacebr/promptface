@@ -2,6 +2,22 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { isValidShortCode, normalizeShortCode, resolveShortLink } from '../shared/shortLinks';
 
+// Uma resolução por código, por carregamento da página: se o efeito
+// rodar duas vezes (remontagem, navegação dupla), a segunda vez usa a
+// mesma promessa em vez de chamar o RPC de novo — sem ela, um clique
+// podia contar duas vezes. Um novo carregamento (F5, outra visita)
+// começa do zero e conta de novo, como deve ser.
+const resolutions = new Map<string, Promise<string | null>>();
+
+function resolveOnce(code: string): Promise<string | null> {
+  let pending = resolutions.get(code);
+  if (!pending) {
+    pending = resolveShortLink(code);
+    resolutions.set(code, pending);
+  }
+  return pending;
+}
+
 /**
  * Rota pública /r/:code — encurtador próprio do PromptFace.
  *
@@ -25,7 +41,7 @@ export function ShortLinkRedirectPage() {
       setState('not-found');
       return;
     }
-    resolveShortLink(normalized)
+    resolveOnce(normalized)
       .then((destination) => {
         if (cancelled) return;
         if (destination) {
