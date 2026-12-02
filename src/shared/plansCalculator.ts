@@ -205,3 +205,14 @@ export function getPlanSavingsBadgeInfo(
   };
 }
 
+export function formatPlanFeature(
+  feature: string,
+  activeScenarioCount: number
+): string {
+  if (!Number.isFinite(activeScenarioCount) || activeScenarioCount < 0) {
+    return feature;
+  }
+  return feature.replace(/\b\d+\s+cenários\b/g, `${Math.round(activeScenarioCount)} cenários`);
+}
+
+

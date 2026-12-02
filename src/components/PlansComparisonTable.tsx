@@ -71,34 +71,34 @@ export function PlansComparisonTable({
       premium: `${premiumCycle.monthlyEquivalentFormatted}/mês`,
     },
     {
-      label: 'Créditos mensais',
-      freeTrial: `${INITIAL_SIGNUP_CREDITS} (único)`,
-      essencial: `${essencialPlan.creditsMonthly} / mês`,
-      pro: `${proPlan.creditsMonthly} / mês`,
-      premium: `${premiumPlan.creditsMonthly.toLocaleString('pt-BR')} / mês`,
+      label: 'Créditos mensais incluídos',
+      freeTrial: `${INITIAL_SIGNUP_CREDITS} créditos (único)`,
+      essencial: `${essencialPlan.creditsMonthly} créditos / mês`,
+      pro: `${proPlan.creditsMonthly} créditos / mês`,
+      premium: `${premiumPlan.creditsMonthly} créditos / mês`,
     },
     {
       label: 'Volume máximo de fotos',
       freeTrial: '1 foto grátis',
-      essencial: `Até ${essencialPlan.maxPhotosMonthly} fotos`,
-      pro: `Até ${proPlan.maxPhotosMonthly} fotos`,
-      premium: `Até ${premiumPlan.maxPhotosMonthly} fotos`,
+      essencial: `Até ${essencialPlan.maxPhotosMonthly} fotos / mês`,
+      pro: `Até ${proPlan.maxPhotosMonthly} fotos / mês`,
+      premium: `Até ${premiumPlan.maxPhotosMonthly} fotos / mês`,
     },
     {
-      label: 'Bônus no 1º mês',
+      label: 'Bônus no 1º mês (Trimestral / Anual)',
       freeTrial: false,
       essencial:
         essencialCycle.bonusCreditsFirstMonth > 0
-          ? `+${essencialCycle.bonusCreditsFirstMonth} créditos`
-          : 'No Trimestral / Anual',
+          ? `+${essencialCycle.bonusCreditsFirstMonth} créditos extras`
+          : 'Disponível no Trimestral/Anual',
       pro:
         proCycle.bonusCreditsFirstMonth > 0
-          ? `+${proCycle.bonusCreditsFirstMonth} créditos`
-          : 'No Trimestral / Anual',
+          ? `+${proCycle.bonusCreditsFirstMonth} créditos extras`
+          : 'Disponível no Trimestral/Anual',
       premium:
         premiumCycle.bonusCreditsFirstMonth > 0
-          ? `+${premiumCycle.bonusCreditsFirstMonth} créditos`
-          : 'No Trimestral / Anual',
+          ? `+${premiumCycle.bonusCreditsFirstMonth} créditos extras`
+          : 'Disponível no Trimestral/Anual',
     },
     {
       label: `Biblioteca com ${activeScenarioCount} cenários`,
@@ -116,24 +116,17 @@ export function PlansComparisonTable({
     },
     {
       label: 'Variações a partir de fotos',
-      freeTrial: '10 créditos',
-      essencial: '10 créditos',
-      pro: '10 créditos',
-      premium: 'Incluído no saldo',
+      freeTrial: '10 créditos cada',
+      essencial: '10 créditos cada',
+      pro: '10 créditos cada',
+      premium: 'Incluído no volume mensal',
     },
     {
       label: 'PromptFace Studio (edições)',
-      freeTrial: '10 créditos',
-      essencial: '10 créditos',
-      pro: '10 créditos',
+      freeTrial: '10 créditos cada',
+      essencial: '10 créditos cada',
+      pro: '10 créditos cada',
       premium: 'Ferramentas avançadas',
-    },
-    {
-      label: 'Acesso antecipado a novos cenários',
-      freeTrial: false,
-      essencial: false,
-      pro: false,
-      premium: true,
     },
     {
       label: 'Perfil Visual privado (LGPD)',
@@ -143,11 +136,11 @@ export function PlansComparisonTable({
       premium: true,
     },
     {
-      label: 'Renovação mensal (sem acúmulo)',
+      label: 'Acúmulo para o mês seguinte',
       freeTrial: false,
-      essencial: 'Todo mês',
-      pro: 'Todo mês',
-      premium: 'Todo mês',
+      essencial: 'Renova todo mês (não acumula)',
+      pro: 'Renova todo mês (não acumula)',
+      premium: 'Renova todo mês (não acumula)',
     },
   ];
 

@@ -109,86 +109,88 @@ export function PlansUsageSimulator({
           </div>
         </div>
 
-        <div className="lg:col-span-5 relative overflow-hidden rounded-2xl border border-violet-300/80 bg-gradient-to-b from-violet-50/80 to-white dark:bg-none dark:border-[#8B5CF6]/40 dark:bg-[#0D0D16] p-6 space-y-5">
+        <div className="lg:col-span-5 relative overflow-hidden rounded-2xl border border-violet-300/80 bg-gradient-to-b from-violet-50/80 to-white dark:bg-none dark:border-[#8B5CF6]/45 dark:bg-[#0B0B13] p-6">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 hidden dark:block bg-[radial-gradient(125%_85%_at_50%_108%,rgba(124,58,237,0.32),rgba(99,102,241,0.1)_46%,transparent_76%)]"
+            className="pointer-events-none absolute inset-0 hidden dark:block bg-[radial-gradient(130%_90%_at_50%_100%,rgba(124,58,237,0.34)_0%,rgba(99,102,241,0.12)_48%,transparent_78%)]"
           />
 
-          <div className="relative">
-            <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">Consumo mensal estimado</p>
-            <p
-              data-testid="calculator-total-credits"
-              className="mt-1 font-display text-3xl sm:text-4xl font-bold text-slate-950 dark:text-white font-mono-num"
-            >
-              {usageSummary.totalCredits} créditos
-            </p>
-            <p className="mt-1.5 text-xs text-slate-600 dark:text-[#A1A1AA] font-mono-num">
-              {usageSummary.generationCredits} fotos · {usageSummary.studioCredits} Studio/variações ·{' '}
-              {usageSummary.enhanceCredits} descrições
-            </p>
-          </div>
-
-          <div className="relative pt-4 border-t border-slate-200 dark:border-white/[0.1] space-y-2">
-            <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">Plano recomendado para este ritmo</p>
-            <p
-              data-testid="calculator-recommended-plan"
-              className="font-display text-xl font-bold text-violet-800 dark:text-[#C4B5FD]"
-            >
-              {recommendedLabel}
-            </p>
-            <p className="text-xs text-slate-600 dark:text-[#A1A1AA] leading-relaxed">
-              {usageSummary.exceedsPremiumLimit
-                ? 'Seu volume supera os 1.600 créditos do ciclo Premium mensal. Para uso contínuo acima disso, recomenda-se iniciar pelo Premium e acompanhar o saldo em Meu Espaço.'
-                : usageSummary.recommendedPlanId === 'free_trial'
-                ? 'Os 10 créditos gratuitos do cadastro já cobrem esse teste inicial sem custo.'
-                : recommendedPlanObj && recommendedCyclePricing
-                ? `O plano ${recommendedPlanObj.name} entrega ${recommendedPlanObj.creditsMonthly} créditos mensais por ${recommendedCyclePricing.monthlyEquivalentFormatted}/mês no ciclo ${recommendedCyclePricing.intervalLabel}.`
-                : ''}
-            </p>
-          </div>
-
-          <div className="relative">
-            {usageSummary.recommendedPlanId === 'free_trial' ? (
-              <Link
-                to={isLoggedIn ? '/criar' : '/login?modo=cadastro'}
-                className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-5 py-3 rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-[#09090F] dark:hover:bg-white/90 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
+          <div className="relative space-y-5">
+            <div>
+              <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">Consumo mensal estimado</p>
+              <p
+                data-testid="calculator-total-credits"
+                className="mt-1 font-display text-3xl sm:text-4xl font-bold text-slate-950 dark:text-white font-mono-num"
               >
-                <span>{isLoggedIn ? 'Ir para criação' : 'Começar teste grátis'}</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </Link>
-            ) : (
-              <button
-                type="button"
-                disabled={loadingPlan === usageSummary.recommendedPlanId}
-                onClick={() => {
-                  const targetPlan =
-                    plans.find((p) => p.id === usageSummary.recommendedPlanId) ?? proPlan;
-                  if (isLoggedIn && targetPlan) {
-                    onSubscribe(targetPlan);
-                  } else if (!isLoggedIn) {
-                    onScrollToWaitlist(targetPlan?.name);
-                  }
-                }}
-                className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-5 py-3 rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-[#09090F] dark:hover:bg-white/90 text-xs sm:text-sm font-semibold disabled:opacity-60 transition-colors whitespace-nowrap"
+                {usageSummary.totalCredits} créditos
+              </p>
+              <p className="mt-1.5 text-xs text-slate-600 dark:text-[#A1A1AA] font-mono-num">
+                {usageSummary.generationCredits} fotos · {usageSummary.studioCredits} Studio/variações ·{' '}
+                {usageSummary.enhanceCredits} descrições
+              </p>
+            </div>
+
+            <div className="pt-4 border-t border-slate-200 dark:border-white/[0.1] space-y-2">
+              <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">Plano recomendado para este ritmo</p>
+              <p
+                data-testid="calculator-recommended-plan"
+                className="font-display text-xl font-bold text-violet-800 dark:text-[#C4B5FD]"
               >
-                {loadingPlan === usageSummary.recommendedPlanId ? (
-                  <>
-                    <ButtonSpinner size="sm" />
-                    <span>Abrindo checkout...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>
-                      {isLoggedIn && stripeConfigured
-                        ? `Assinar ${recommendedLabel}`
-                        : `Quero o ${recommendedLabel}`}
-                    </span>
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                  </>
-                )}
-              </button>
-            )}
+                {recommendedLabel}
+              </p>
+              <p className="text-xs text-slate-600 dark:text-[#A1A1AA] leading-relaxed">
+                {usageSummary.exceedsPremiumLimit
+                  ? 'Seu volume supera os 1.600 créditos do ciclo Premium mensal. Para uso contínuo acima disso, recomenda-se iniciar pelo Premium e acompanhar o saldo em Meu Espaço.'
+                  : usageSummary.recommendedPlanId === 'free_trial'
+                  ? 'Os 10 créditos gratuitos do cadastro já cobrem esse teste inicial sem custo.'
+                  : recommendedPlanObj && recommendedCyclePricing
+                  ? `O plano ${recommendedPlanObj.name} entrega ${recommendedPlanObj.creditsMonthly} créditos mensais por ${recommendedCyclePricing.monthlyEquivalentFormatted}/mês no ciclo ${recommendedCyclePricing.intervalLabel}.`
+                  : ''}
+              </p>
+            </div>
+
+            <div>
+              {usageSummary.recommendedPlanId === 'free_trial' ? (
+                <Link
+                  to={isLoggedIn ? '/criar' : '/login?modo=cadastro'}
+                  className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-5 py-3 rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-[#09090F] dark:hover:bg-white/90 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
+                >
+                  <span>{isLoggedIn ? 'Ir para criação' : 'Começar teste grátis'}</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  disabled={loadingPlan === usageSummary.recommendedPlanId}
+                  onClick={() => {
+                    const targetPlan =
+                      plans.find((p) => p.id === usageSummary.recommendedPlanId) ?? proPlan;
+                    if (isLoggedIn && targetPlan) {
+                      onSubscribe(targetPlan);
+                    } else if (!isLoggedIn) {
+                      onScrollToWaitlist(targetPlan?.name);
+                    }
+                  }}
+                  className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-5 py-3 rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-[#09090F] dark:hover:bg-white/90 text-xs sm:text-sm font-semibold disabled:opacity-60 transition-colors whitespace-nowrap"
+                >
+                  {loadingPlan === usageSummary.recommendedPlanId ? (
+                    <>
+                      <ButtonSpinner size="sm" />
+                      <span>Abrindo checkout...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>
+                        {isLoggedIn && stripeConfigured
+                          ? `Assinar ${recommendedLabel}`
+                          : `Quero o ${recommendedLabel}`}
+                      </span>
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

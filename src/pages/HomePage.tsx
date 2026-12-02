@@ -11,7 +11,7 @@ import {
 } from '../shared/catalog';
 import { useCatalog } from '../shared/useCatalog';
 import { useRotatingHeroImages } from '../shared/heroRotation';
-import { getPlanCyclePricing } from '../shared/plansCalculator';
+import { formatPlanFeature, getPlanCyclePricing } from '../shared/plansCalculator';
 import { saveInviteCode } from '../shared/invites';
 import { BeforeAfterShowcase } from '../components/BeforeAfterSlider';
 import { ImageWithFallback } from '../components/ImageWithFallback';
@@ -420,7 +420,7 @@ export function HomePage() {
                     {plan.features.map((feat) => (
                       <li key={feat} className="flex items-start gap-2.5 text-sm text-slate-800 dark:text-white/90">
                         <Check className="w-4 h-4 text-violet-700 dark:text-[#8B5CF6] shrink-0 mt-0.5" aria-hidden="true" />
-                        <span>{feat}</span>
+                        <span>{formatPlanFeature(feat, activeScenarios.length)}</span>
                       </li>
                     ))}
                   </ul>

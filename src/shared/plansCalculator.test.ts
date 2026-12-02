@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { INITIAL_PLANS } from './catalog';
 import {
   calculateMonthlyCreditNeeds,
+  formatPlanFeature,
   getPlanCyclePricing,
   getPlanSavingsBadgeInfo,
   getPlanUnitMetrics,
@@ -128,4 +129,16 @@ test('getPlanSavingsBadgeInfo returns null on monthly and highlights exact BRL s
   assert.equal(premiumYearly.discountTag, '-33%');
   assert.equal(premiumYearly.retentionTag, 'Maior economia');
 });
+
+test('formatPlanFeature updates scenario count dynamically while keeping unrelated items intact', () => {
+  assert.equal(
+    formatPlanFeature('Acesso completo aos 84 cenários prontos', 69),
+    'Acesso completo aos 69 cenários prontos'
+  );
+  assert.equal(
+    formatPlanFeature('800 créditos mensais (até 80 fotos por mês)', 69),
+    '800 créditos mensais (até 80 fotos por mês)'
+  );
+});
+
 
