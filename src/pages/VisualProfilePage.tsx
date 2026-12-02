@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Upload, Trash2, ShieldAlert, ArrowRight, Cpu, Clock } from 'lucide-react';
+import { Upload, Trash2, ShieldAlert, ArrowRight, Clock } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
@@ -15,7 +15,6 @@ import type { VisualProfileData } from '../shared/rules';
 import { CREDIT_COSTS } from '../shared/rules';
 import {
   DEFAULT_PREFERRED_AI_MODEL,
-  PREFERRED_AI_MODELS,
   canUseProModel,
   getAllowedPreferredModels,
   getPreferredAiModelOption,
@@ -646,88 +645,6 @@ export function VisualProfilePage() {
               defaultRows={2}
               expandedRows={5}
             />
-          </div>
-
-          <div className="sm:col-span-2 pt-4 mt-2 border-t border-slate-200 dark:border-white/10 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-950 dark:text-white">
-                  <Cpu className="w-4 h-4 text-violet-700 dark:text-[#8B5CF6]" aria-hidden="true" />
-                  <span>Qualidade PromptFace preferida para gerações futuras</span>
-                </span>
-                <p className="mt-0.5 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                  Define qual nível de qualidade será priorizado nas suas próximas fotografias e edições.
-                  Só aparecem as opções incluídas no seu plano.
-                </p>
-              </div>
-              <span className="inline-flex items-center px-2.5 py-1 rounded-lg border border-violet-600/40 bg-violet-50 text-[11px] font-medium text-violet-950 dark:border-[#8B5CF6]/45 dark:bg-[#7C3AED]/15 dark:text-violet-100">
-                {selectedModelOption.badge}
-              </span>
-            </div>
-
-            <div
-              role="radiogroup"
-              aria-label="Qualidade PromptFace preferida para gerações futuras"
-              className="grid grid-cols-1 sm:grid-cols-2 gap-3"
-            >
-              {PREFERRED_AI_MODELS.filter((modelOption) =>
-                planAllowedModelIds.includes(modelOption.id)
-              ).map((modelOption) => {
-                const selected = effectivePreferredModel === modelOption.id;
-                // Pro sem saldo para 1 foto: mostra travado, com o motivo e o
-                // caminho para recarregar — o link continua clicável.
-                const isPro = modelOption.id === 'gemini-nano-banana-pro';
-                const disabled = isPro && !canUsePro;
-                return (
-                  <button
-                    key={modelOption.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    aria-disabled={disabled}
-                    onClick={() => {
-                      if (disabled) return;
-                      setSaveFailed(false);
-                      setProfile((prev) => ({
-                        ...prev,
-                        preferredModel: modelOption.id,
-                      }));
-                    }}
-                    className={`text-left rounded-xl border p-4 space-y-1.5 transition-colors ${
-                      disabled
-                        ? 'border-slate-300 bg-slate-50 opacity-60 cursor-not-allowed dark:border-white/10 dark:bg-[#08080C]'
-                        : selected
-                          ? 'border-violet-600 bg-violet-50 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/15'
-                          : 'border-slate-300 bg-white hover:border-slate-400 dark:border-white/15 dark:bg-[#08080C] dark:hover:border-white/30'
-                    }`}
-                  >
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-slate-950 dark:text-white">
-                        {modelOption.label}
-                      </span>
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md border border-violet-600/40 bg-violet-50 text-[11px] font-medium text-violet-950 dark:border-[#8B5CF6]/45 dark:bg-[#7C3AED]/15 dark:text-violet-100 shrink-0">
-                        {modelOption.badge}
-                      </span>
-                    </span>
-                    <span className="block text-xs text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
-                      {modelOption.description}
-                    </span>
-                    {disabled && (
-                      <span className="block text-xs leading-relaxed text-amber-700 dark:text-amber-300">
-                        Precisa de pelo menos {CREDIT_COSTS.generate_pro} créditos para usar — seu
-                        saldo é {user?.credits ?? 0}.{' '}
-                        <Link
-                          to="/planos"
-                          className="font-semibold underline underline-offset-2"
-                        >
-                          Ver planos
-                        </Link>
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
           </div>
 
           <div className="sm:col-span-2 pt-2 flex flex-wrap items-center justify-end gap-3">
