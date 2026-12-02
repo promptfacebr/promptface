@@ -34,6 +34,10 @@ import { shouldUseStudioShell } from './shared/studioShell';
  * público no pré-lançamento — o token de 32 caracteres é a credencial;
  * sem ele, o painel não devolve nada. É por ele que o convidado cria a
  * conta quando a vaga abre.
+ *
+ * Links curtos (`/r/<código>`, migração 28): também públicos — o
+ * redirecionamento precisa funcionar para qualquer visitante, logado
+ * ou não; o destino é sempre um endereço do próprio site.
  */
 const ADMIN_ACCESS_PATH = '/256987456';
 
@@ -82,6 +86,9 @@ const PrivacyPage = lazy(() =>
 const LgpdPage = lazy(() =>
   import('./pages/LegalPages').then((m) => ({ default: m.LgpdPage }))
 );
+const ShortLinkRedirectPage = lazy(() =>
+  import('./pages/ShortLinkRedirectPage').then((m) => ({ default: m.ShortLinkRedirectPage }))
+);
 // TEMPORÁRIO — página de diagnóstico do reflexo/desfoque. Remover junto
 // com a rota após o diagnóstico.
 const TesteReflexoPage = lazy(() =>
@@ -129,6 +136,8 @@ function AppShell() {
   // O painel pessoal é uma página focada: sem Navbar (menu do site +
   // botão Entrar) e sem Footer — só o cabeçalho enxuto da própria página.
   const isWaitlistPanelRoute = location.pathname.startsWith('/minha-fila/');
+  // O redirecionamento do link curto também é focado: sem Navbar/Footer.
+  const isShortLinkRoute = location.pathname.startsWith('/r/');
   const showWaitlistLeadPage =
     !showMaintenancePage &&
     (isDedicatedWaitlistRoute ||
@@ -155,6 +164,7 @@ function AppShell() {
     location.pathname === '/teste-reflexo' ||
     location.pathname === ADMIN_ACCESS_PATH ||
     location.pathname.startsWith('/minha-fila/') ||
+    location.pathname.startsWith('/r/') ||
     location.pathname.startsWith('/convite/');
   const waitingPrelaunchAuthGate =
     !showMaintenancePage &&
@@ -188,6 +198,7 @@ function AppShell() {
       <Route path="/termos" element={<TermsPage />} />
       <Route path="/privacidade" element={<PrivacyPage />} />
       <Route path="/lgpd" element={<LgpdPage />} />
+      <Route path="/r/:code" element={<ShortLinkRedirectPage />} />
       {/* TEMPORÁRIO — diagnóstico do reflexo/desfoque. Remover após. */}
       <Route path="/teste-reflexo" element={<TesteReflexoPage />} />
 
@@ -276,7 +287,7 @@ function AppShell() {
         ) : (
           <>
             {maintenanceActive && isAdmin && <AdminMaintenanceBanner />}
-            {!isWaitlistPanelRoute && !useStudioShell && <Navbar />}
+            {!isWaitlistPanelRoute && !isShortLinkRoute && !useStudioShell && <Navbar />}
             <Toaster />
             <main className="flex-1">
               <Suspense fallback={<RouteLoadingFallback />}>
@@ -287,7 +298,7 @@ function AppShell() {
                 )}
               </Suspense>
             </main>
-            {!isWaitlistPanelRoute && !useStudioShell && <Footer />}
+            {!isWaitlistPanelRoute && !isShortLinkRoute && !useStudioShell && <Footer />}
           </>
         )}
       </div>
