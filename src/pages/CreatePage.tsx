@@ -25,7 +25,7 @@ import {
 import { CUSTOMIZATION_OPTIONS } from '../shared/catalog';
 import { motion } from 'motion/react';
 import { useCatalog } from '../shared/useCatalog';
-import { CREDIT_COSTS, buildGenerationPrompt } from '../shared/rules';
+import { CREDIT_COSTS } from '../shared/rules';
 import {
   getPreferredAiModelOption,
   normalizePreferredAiModel,
@@ -61,6 +61,14 @@ import { MediaCardSkeletonGrid } from '../components/CardSkeleton';
 import { ProfileAvatar } from '../components/ProfileAvatar';
 import { CreateDock, type CreateDockKind } from '../components/CreateDock';
 import { CopyScenePanel, type CopySceneFields } from '../components/CopyScenePanel';
+import {
+  applyCopyMoodAndCameraToFields,
+  composeCopySceneFieldsForPrompt,
+  createCopyIncludeFlagsForChoice,
+  DEFAULT_COPY_INCLUDE_FLAGS,
+  type CopySceneElementKey,
+  type CopySceneIncludeFlags,
+} from '../shared/copySceneOptions';
 import { QuickFaceUploadModal } from '../components/QuickFaceUploadModal';
 import {
   countCustomizedSceneFields,
@@ -468,7 +476,12 @@ export function CreatePage() {
   const [copyFields, setCopyFields] = useState<CopySceneFields>(emptyCopyFields);
   const [copyBaseFields, setCopyBaseFields] = useState<CopySceneFields>(emptyCopyFields);
   const [copyWithPersonStyle, setCopyWithPersonStyle] = useState<boolean | null>(null);
+  const [copyIncludeFlags, setCopyIncludeFlags] = useState<CopySceneIncludeFlags>(DEFAULT_COPY_INCLUDE_FLAGS);
   const [copyVariation, setCopyVariation] = useState<string | null>(null);
+  const [copyCameraPreset, setCopyCameraPreset] = useState<string | null>(null);
+  const [copyFramingPreset, setCopyFramingPreset] = useState<string | null>(null);
+  const [copyQuickModifiers, setCopyQuickModifiers] = useState<string[]>([]);
+  const [copyExtraNote, setCopyExtraNote] = useState('');
   const [copyImagePath, setCopyImagePath] = useState<string | null>(null);
   const [copySaving, setCopySaving] = useState(false);
   const [copySavedNotice, setCopySavedNotice] = useState(false);
@@ -506,7 +519,12 @@ export function CreatePage() {
     setCopyFields(emptyCopyFields);
     setCopyBaseFields(emptyCopyFields);
     setCopyWithPersonStyle(null);
+    setCopyIncludeFlags(DEFAULT_COPY_INCLUDE_FLAGS);
     setCopyVariation(null);
+    setCopyCameraPreset(null);
+    setCopyFramingPreset(null);
+    setCopyQuickModifiers([]);
+    setCopyExtraNote('');
     setCopyImagePath(null);
     setCopySavedNotice(false);
   };
@@ -541,7 +559,12 @@ export function CreatePage() {
       setCopyBaseFields(fields);
       setCopyTitle(result.title);
       setCopyWithPersonStyle(null);
+      setCopyIncludeFlags(DEFAULT_COPY_INCLUDE_FLAGS);
       setCopyVariation(null);
+      setCopyCameraPreset(null);
+      setCopyFramingPreset(null);
+      setCopyQuickModifiers([]);
+      setCopyExtraNote('');
       setCopySavedNotice(false);
     } catch (err) {
       setCopyDescribeError(err instanceof Error ? err.message : 'Não foi possível descrever a foto.');
@@ -552,70 +575,133 @@ export function CreatePage() {
 
   const handleCopyChoosePersonStyle = (value: boolean | null) => {
     setCopyWithPersonStyle(value);
+    setCopyIncludeFlags(createCopyIncludeFlagsForChoice(value));
     if (!copyDescription) return;
     if (value === true) {
       setCopyFields((prev) => ({
         ...prev,
         outfit: copyDescription.personOutfit || prev.outfit,
         pose: copyDescription.personPose || prev.pose,
-        style: copyDescription.personStyle || prev.style,
+        style: copyCameraPreset ? prev.style : copyDescription.personStyle || prev.style,
       }));
     } else {
-      // "Não" ou "Trocar": volta para os valores da cena.
       setCopyFields((prev) => ({
         ...prev,
         outfit: copyBaseFields.outfit,
         pose: copyBaseFields.pose,
-        style: copyBaseFields.style,
+        style: copyCameraPreset ? prev.style : copyBaseFields.style,
       }));
     }
   };
 
-  const COPY_VARIATION_PRESETS: Record<string, { lighting: string; environmentSuffix: string }> = {
-    dia: { lighting: 'luz natural do dia, sol suave e céu claro', environmentSuffix: '' },
-    noite: { lighting: 'iluminação noturna, luzes quentes da cidade', environmentSuffix: '' },
-    chuva: { lighting: 'luz difusa de dia nublado e chuvoso', environmentSuffix: ', sob chuva, rua molhada refletindo as luzes' },
-    'por-do-sol': { lighting: 'luz dourada de pôr do sol, céu alaranjado', environmentSuffix: '' },
+  const handleCopyIncludeFlagToggle = (key: CopySceneElementKey) => {
+    setCopyIncludeFlags((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   const handleCopyVariationChange = (id: string | null) => {
     setCopyVariation(id);
-    if (id === null) {
-      setCopyFields((prev) => ({ ...prev, lighting: copyBaseFields.lighting, environment: copyBaseFields.environment }));
-      return;
-    }
-    const preset = COPY_VARIATION_PRESETS[id];
-    if (!preset) return;
-    setCopyFields((prev) => ({
-      ...prev,
-      lighting: preset.lighting,
-      environment: preset.environmentSuffix
-        ? `${copyBaseFields.environment}${preset.environmentSuffix}`
-        : copyBaseFields.environment,
-    }));
+    setCopyFields((prev) =>
+      applyCopyMoodAndCameraToFields(copyBaseFields, prev, {
+        moodId: id,
+        cameraId: copyCameraPreset,
+        applyMood: true,
+        applyCamera: false,
+      })
+    );
   };
 
-  const copyPromptPreview = useMemo(() => {
-    if (!copyDescription) return '';
-    return buildGenerationPrompt({
-      mode: 'free',
+  const handleCopyCameraPresetChange = (id: string | null) => {
+    setCopyCameraPreset(id);
+    setCopyFields((prev) =>
+      applyCopyMoodAndCameraToFields(copyBaseFields, prev, {
+        moodId: copyVariation,
+        cameraId: id,
+        applyMood: false,
+        applyCamera: true,
+      })
+    );
+  };
+
+  const handleCopyQuickModifierToggle = (id: string) => {
+    setCopyQuickModifiers((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleCopyRestoreOriginal = () => {
+    if (!copyDescription) return;
+    setCopyFields(copyBaseFields);
+    setCopyTitle(copyDescription.title);
+    setCopyWithPersonStyle(null);
+    setCopyIncludeFlags(DEFAULT_COPY_INCLUDE_FLAGS);
+    setCopyVariation(null);
+    setCopyCameraPreset(null);
+    setCopyFramingPreset(null);
+    setCopyQuickModifiers([]);
+    setCopyExtraNote('');
+  };
+
+  const copyHasEditsToRestore = useMemo(() => {
+    if (!copyDescription) return false;
+    return (
+      copyVariation !== null ||
+      copyCameraPreset !== null ||
+      copyFramingPreset !== null ||
+      copyQuickModifiers.length > 0 ||
+      copyExtraNote.trim() !== '' ||
+      copyWithPersonStyle !== null ||
+      Object.values(copyIncludeFlags).some((flag) => !flag) ||
+      copyFields.outfit !== copyBaseFields.outfit ||
+      copyFields.environment !== copyBaseFields.environment ||
+      copyFields.pose !== copyBaseFields.pose ||
+      copyFields.lighting !== copyBaseFields.lighting ||
+      copyFields.style !== copyBaseFields.style
+    );
+  }, [
+    copyDescription,
+    copyVariation,
+    copyCameraPreset,
+    copyFramingPreset,
+    copyQuickModifiers,
+    copyExtraNote,
+    copyWithPersonStyle,
+    copyIncludeFlags,
+    copyFields,
+    copyBaseFields,
+  ]);
+
+  const copyPromptComposition = useMemo(() => {
+    if (!copyDescription) {
+      return { effectiveBaseDescription: '', effectiveFields: emptyCopyFields, prompt: '' };
+    }
+    return composeCopySceneFieldsForPrompt({
       baseDescription: copyDescription.description,
-      outfit: copyFields.outfit,
-      environment: copyFields.environment,
-      pose: copyFields.pose,
-      lighting: copyFields.lighting,
-      style: copyFields.style,
+      fields: copyFields,
+      includeFlags: copyIncludeFlags,
+      framingId: copyFramingPreset,
+      modifierIds: copyQuickModifiers,
+      extraNote: copyExtraNote,
       aspectRatio,
       useNegativePrompt,
     });
-  }, [copyDescription, copyFields, aspectRatio, useNegativePrompt]);
+  }, [
+    copyDescription,
+    copyFields,
+    copyIncludeFlags,
+    copyFramingPreset,
+    copyQuickModifiers,
+    copyExtraNote,
+    aspectRatio,
+    useNegativePrompt,
+  ]);
+
+  const copyPromptPreview = copyPromptComposition.prompt;
 
   const handleCopyPromptCopy = async () => {
     if (!copyPromptPreview) return;
     try {
       await navigator.clipboard.writeText(copyPromptPreview);
     } catch {
-      // Fallback para navegadores sem acesso à área de transferência.
       const textarea = document.createElement('textarea');
       textarea.value = copyPromptPreview;
       document.body.appendChild(textarea);
@@ -631,11 +717,12 @@ export function CreatePage() {
     if (!copyDescription) return;
     hasEditedScenarioFieldsRef.current = true;
     setHasCustomizedScenarioState(true);
-    setOutfit(copyFields.outfit);
-    setEnvironment(copyFields.environment);
-    setPose(copyFields.pose);
-    setLighting(copyFields.lighting);
-    setStyle(copyFields.style);
+    const { effectiveFields } = copyPromptComposition;
+    setOutfit(effectiveFields.outfit);
+    setEnvironment(effectiveFields.environment);
+    setPose(effectiveFields.pose);
+    setLighting(effectiveFields.lighting);
+    setStyle(effectiveFields.style);
     setFreePrompt(copyPromptPreview);
     handleModeSwitch('free');
   };
@@ -653,14 +740,15 @@ export function CreatePage() {
         imagePath = await uploadUserScenePhoto(copyPhoto.file);
         setCopyImagePath(imagePath);
       }
+      const { effectiveFields } = copyPromptComposition;
       const saved = await saveUserScenario({
         title: copyTitle,
-        description: copyDescription.description,
-        outfit: copyFields.outfit,
-        environment: copyFields.environment,
-        pose: copyFields.pose,
-        lighting: copyFields.lighting,
-        style: copyFields.style,
+        description: copyPromptComposition.effectiveBaseDescription || copyDescription.description,
+        outfit: effectiveFields.outfit,
+        environment: effectiveFields.environment,
+        pose: effectiveFields.pose,
+        lighting: effectiveFields.lighting,
+        style: effectiveFields.style,
         imagePath,
         hasPerson: copyDescription.hasPerson,
         personOutfit: copyDescription.personOutfit,
@@ -705,7 +793,12 @@ export function CreatePage() {
     setCopyBaseFields(fields);
     setCopyTitle(item.title);
     setCopyWithPersonStyle(null);
+    setCopyIncludeFlags(DEFAULT_COPY_INCLUDE_FLAGS);
     setCopyVariation(null);
+    setCopyCameraPreset(null);
+    setCopyFramingPreset(null);
+    setCopyQuickModifiers([]);
+    setCopyExtraNote('');
     setCopySavedNotice(false);
     setCopyDescribeError(null);
     if (mode !== 'copy') handleModeSwitch('copy');
@@ -726,6 +819,8 @@ export function CreatePage() {
 
   const copyPanelProps = {
     userCredits: user?.credits ?? 0,
+    hasFaces: faces.length > 0,
+    onOpenFaceUpload: () => setFaceUploadModalOpen(true),
     photo: copyPhoto,
     onPhotoSelect: handleCopyPhotoSelect,
     onPhotoClear: handleCopyPhotoClear,
@@ -739,8 +834,24 @@ export function CreatePage() {
     onFieldsChange: setCopyFields,
     withPersonStyle: copyWithPersonStyle,
     onChoosePersonStyle: handleCopyChoosePersonStyle,
+    includeFlags: copyIncludeFlags,
+    onIncludeFlagToggle: handleCopyIncludeFlagToggle,
     variation: copyVariation,
     onVariationChange: handleCopyVariationChange,
+    cameraPreset: copyCameraPreset,
+    onCameraPresetChange: handleCopyCameraPresetChange,
+    framingPreset: copyFramingPreset,
+    onFramingPresetChange: setCopyFramingPreset,
+    quickModifiers: copyQuickModifiers,
+    onQuickModifierToggle: handleCopyQuickModifierToggle,
+    extraNote: copyExtraNote,
+    onExtraNoteChange: setCopyExtraNote,
+    aspectRatio,
+    onAspectRatioChange: setAspectRatio,
+    useNegativePrompt,
+    onNegativePromptChange: setUseNegativePrompt,
+    hasEditsToRestore: copyHasEditsToRestore,
+    onRestoreOriginal: handleCopyRestoreOriginal,
     promptPreview: copyPromptPreview,
     copiedPrompt,
     onCopyPrompt: handleCopyPromptCopy,
@@ -890,7 +1001,7 @@ export function CreatePage() {
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-5 min-h-[calc(100vh-4rem)] flex flex-col justify-between gap-6">
       <div className="space-y-5 sm:space-y-6">
-        <CreateTour open={tourOpen} onOpenChange={setTourOpen} />
+        <CreateTour open={tourOpen && mode !== 'copy'} onOpenChange={setTourOpen} />
 
         {/* Alertas de status contextuais (sem esconder a biblioteca) */}
         {!loadingProfile && !hasFaces && (
