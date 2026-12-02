@@ -1,14 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import {
-  ArrowRight,
-  Check,
-  ChevronDown,
-  Minus,
-  Plus,
-  ShieldCheck,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ShieldCheck } from 'lucide-react';
 import {
   FAQ_ITEMS,
   INITIAL_PLANS,
@@ -18,7 +10,6 @@ import {
 import { useCatalog } from '../shared/useCatalog';
 import { CREDIT_COSTS, INITIAL_SIGNUP_CREDITS } from '../shared/rules';
 import {
-  calculateMonthlyCreditNeeds,
   formatBrlCurrency,
   getPlanCyclePricing,
   getPlanUnitMetrics,
@@ -26,15 +17,9 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { ButtonSpinner } from '../components/ButtonSpinner';
 import { PlanSavingsBadge } from '../components/PlanSavingsBadge';
+import { PlansComparisonTable } from '../components/PlansComparisonTable';
+import { PlansUsageSimulator } from '../components/PlansUsageSimulator';
 import { PriorityWaitlistCard } from '../components/PriorityWaitlistCard';
-
-interface ComparisonRow {
-  label: string;
-  freeTrial: string;
-  essencial: string;
-  pro: string;
-  premium: string;
-}
 
 const BILLING_CYCLE_OPTIONS: Array<{
   id: BillingInterval;
@@ -58,8 +43,7 @@ export function PlansPage() {
   const [searchParams] = useSearchParams();
   const { scenarios } = useCatalog();
   const activeScenarioCount = scenarios.filter((s) => s.active !== false).length;
-  // Fase 1: o catálogo (planos) vem do código do site (src/shared/catalog.ts),
-  // não mais do servidor — não há fetch de catálogo.
+
   const plans: PlanDefinition[] = INITIAL_PLANS;
   const [billingInterval, setBillingInterval] = useState<BillingInterval>(() =>
     parseInitialInterval(searchParams.get('ciclo'))
@@ -80,97 +64,8 @@ export function PlansPage() {
   const proPlan = plans.find((p) => p.id === 'pro') ?? INITIAL_PLANS[1];
   const premiumPlan = plans.find((p) => p.id === 'premium') ?? INITIAL_PLANS[2];
 
-  const essencialCycle = getPlanCyclePricing(essencialPlan, billingInterval);
-  const proCycle = getPlanCyclePricing(proPlan, billingInterval);
   const premiumCycle = getPlanCyclePricing(premiumPlan, billingInterval);
-
-  const comparisonRows: ComparisonRow[] = [
-    {
-      label: 'Valor mensal equivalente',
-      freeTrial: 'Grátis',
-      essencial: `${essencialCycle.monthlyEquivalentFormatted}/mês`,
-      pro: `${proCycle.monthlyEquivalentFormatted}/mês`,
-      premium: `${premiumCycle.monthlyEquivalentFormatted}/mês`,
-    },
-    {
-      label: 'Créditos mensais incluídos',
-      freeTrial: `${INITIAL_SIGNUP_CREDITS} créditos (único)`,
-      essencial: `${essencialPlan.creditsMonthly} créditos / mês`,
-      pro: `${proPlan.creditsMonthly} créditos / mês`,
-      premium: `${premiumPlan.creditsMonthly} créditos / mês`,
-    },
-    {
-      label: 'Volume máximo de fotos',
-      freeTrial: '1 foto grátis',
-      essencial: `Até ${essencialPlan.maxPhotosMonthly} fotos / mês`,
-      pro: `Até ${proPlan.maxPhotosMonthly} fotos / mês`,
-      premium: `Até ${premiumPlan.maxPhotosMonthly} fotos / mês`,
-    },
-    {
-      label: 'Bônus no 1º mês (Trimestral / Anual)',
-      freeTrial: 'Não aplicável',
-      essencial:
-        essencialCycle.bonusCreditsFirstMonth > 0
-          ? `+${essencialCycle.bonusCreditsFirstMonth} créditos extras`
-          : 'Disponível no Trimestral/Anual',
-      pro:
-        proCycle.bonusCreditsFirstMonth > 0
-          ? `+${proCycle.bonusCreditsFirstMonth} créditos extras`
-          : 'Disponível no Trimestral/Anual',
-      premium:
-        premiumCycle.bonusCreditsFirstMonth > 0
-          ? `+${premiumCycle.bonusCreditsFirstMonth} créditos extras`
-          : 'Disponível no Trimestral/Anual',
-    },
-    {
-      label: `Biblioteca com ${activeScenarioCount} cenários`,
-      freeTrial: 'Incluído',
-      essencial: 'Incluído',
-      pro: 'Incluído',
-      premium: 'Incluído',
-    },
-    {
-      label: 'Criação livre por descrição',
-      freeTrial: 'Incluído',
-      essencial: 'Incluído',
-      pro: 'Incluído',
-      premium: 'Incluído',
-    },
-    {
-      label: 'Variações a partir de fotos',
-      freeTrial: '10 créditos cada',
-      essencial: '10 créditos cada',
-      pro: '10 créditos cada',
-      premium: 'Incluído no volume mensal',
-    },
-    {
-      label: 'PromptFace Studio (edições)',
-      freeTrial: '10 créditos cada',
-      essencial: '10 créditos cada',
-      pro: '10 créditos cada',
-      premium: 'Ferramentas avançadas',
-    },
-    {
-      label: 'Perfil Visual privado (LGPD)',
-      freeTrial: 'Incluído',
-      essencial: 'Incluído',
-      pro: 'Incluído',
-      premium: 'Incluído',
-    },
-    {
-      label: 'Acúmulo para o mês seguinte',
-      freeTrial: 'Não aplicável',
-      essencial: 'Renova todo mês (não acumula)',
-      pro: 'Renova todo mês (não acumula)',
-      premium: 'Renova todo mês (não acumula)',
-    },
-  ];
-
-  const usageSummary = calculateMonthlyCreditNeeds({
-    photosPerMonth,
-    studioActionsPerMonth,
-    promptEnhancementsPerMonth,
-  });
+  const minMonthlyBrl = getPlanCyclePricing(essencialPlan, 'yearly').monthlyEquivalentBrl;
 
   const scrollToWaitlist = (planName?: string) => {
     if (planName) {
@@ -198,19 +93,10 @@ export function PlansPage() {
       );
       return;
     }
-    // Fase 1: checkout Stripe desativado — precisa de servidor e chega na
-    // Fase 2 via Edge Function. Mesma mensagem que o servidor devolvia.
+    setLoadingPlan(plan.id);
     setStatusMsg('Pagamentos em breve — estamos finalizando a ativação das assinaturas.');
+    setLoadingPlan(null);
   };
-
-  const recommendedLabel =
-    usageSummary.recommendedPlanId === 'free_trial'
-      ? 'Teste Inicial Grátis'
-      : usageSummary.recommendedPlanId === 'essencial'
-      ? 'Plano Essencial'
-      : usageSummary.recommendedPlanId === 'pro'
-      ? 'Plano PRO'
-      : 'Plano PREMIUM';
 
   const currentPlanLabel =
     user?.planId === 'premium'
@@ -221,132 +107,253 @@ export function PlansPage() {
       ? 'Essencial'
       : 'Teste Inicial';
 
-  const recommendedPlanObj = plans.find((p) => p.id === usageSummary.recommendedPlanId);
-  const recommendedCyclePricing = recommendedPlanObj
-    ? getPlanCyclePricing(recommendedPlanObj, billingInterval)
-    : null;
+  const isFreeCurrent = Boolean(
+    user && (!user.planId || user.planId === 'free_trial' || user.subscriptionStatus !== 'active')
+  );
+
+  const freeTierFeatures = [
+    `${INITIAL_SIGNUP_CREDITS} créditos grátis ao criar a conta`,
+    '1 fotografia completa em alta qualidade',
+    `Acesso aos ${activeScenarioCount} cenários e criação livre`,
+    'Perfil Visual privado protegido pela LGPD',
+    'Sem necessidade de cartão de crédito',
+  ];
+
+  const operationCosts = [
+    {
+      label: 'Gerar foto',
+      cost: `${CREDIT_COSTS.generate} créditos`,
+      detail: `${activeScenarioCount} cenários ou modo livre`,
+    },
+    {
+      label: 'Ultra HD',
+      cost: `${CREDIT_COSTS.generate_pro} créditos`,
+      detail: 'Máxima definição de rosto',
+    },
+    {
+      label: 'Criar variação',
+      cost: `${CREDIT_COSTS.variation} créditos`,
+      detail: 'Nova versão de foto pronta',
+    },
+    {
+      label: 'Editar no Studio',
+      cost: `${CREDIT_COSTS.studio_edit} créditos`,
+      detail: 'Roupa, cenário ou luz',
+    },
+    {
+      label: 'Melhorar texto',
+      cost: `${CREDIT_COSTS.enhance_prompt} crédito`,
+      detail: 'Refina sua descrição',
+    },
+  ];
 
   return (
     <div className="relative overflow-x-clip">
+      {/* Brilho atmosférico superior */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/2 w-[820px] h-[420px] rounded-full bg-[radial-gradient(circle_at_center,rgba(124,58,237,0.1)_0%,rgba(168,85,247,0.03)_48%,transparent_72%)] dark:bg-[radial-gradient(circle_at_center,rgba(124,58,237,0.2)_0%,rgba(168,85,247,0.06)_48%,transparent_72%)] blur-3xl pf-hero-glow"
+        className="pointer-events-none absolute -top-28 left-1/2 -translate-x-1/2 w-[920px] max-w-[95vw] h-[420px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,0.12)_0%,rgba(168,85,247,0.04)_48%,transparent_74%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,0.24)_0%,rgba(99,102,241,0.08)_46%,transparent_74%)] blur-3xl"
       />
 
-      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-12">
-        {/* Cabeçalho */}
-        <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div className="max-w-2xl space-y-3">
-            <p className="text-xs font-medium text-violet-700 dark:text-[#A855F7]">
-              Planos em reais (BRL) · A partir de {formatBrlCurrency(getPlanCyclePricing(essencialPlan, 'yearly').monthlyEquivalentBrl)}/mês no Anual
-            </p>
-            <h1 className="font-display text-3xl sm:text-4xl lg:text-[2.65rem] font-bold tracking-tight leading-[1.12] text-slate-950 dark:text-white text-balance">
-              Escolha o plano e o ciclo ideal para as suas fotografias
-            </h1>
-            <p className="text-sm sm:text-base text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
-              Comece com {INITIAL_SIGNUP_CREDITS} créditos grátis (1 foto gratuita) ao criar sua conta. Depois, economize até 33% nos planos Trimestral e Anual com liberação mensal de créditos e bônus no 1º mês.
-            </p>
-          </div>
-
+      <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-14">
+        {/* Cabeçalho centralizado */}
+        <header className="text-center max-w-3xl mx-auto space-y-5">
           {user ? (
-            <div className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface px-5 py-4 flex flex-wrap items-center gap-5 shrink-0">
-              <div>
-                <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">Sua conta agora</p>
-                <p className="mt-0.5 text-sm font-semibold text-slate-950 dark:text-white">
-                  {currentPlanLabel} ·{' '}
-                  <span className="font-mono-num text-violet-700 dark:text-[#A855F7]">
-                    {user.credits} créditos disponíveis
-                  </span>
-                </p>
-              </div>
+            <div className="inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-xl border border-slate-200 bg-white/90 dark:border-white/[0.09] dark:bg-[#0C0C13]/90 px-4 py-2 text-xs">
+              <span className="text-slate-600 dark:text-[#A1A1AA]">
+                Sua conta:{' '}
+                <strong className="font-semibold text-slate-950 dark:text-white">
+                  {currentPlanLabel}
+                </strong>
+              </span>
+              <span aria-hidden="true" className="text-slate-300 dark:text-white/15">
+                ·
+              </span>
+              <span className="font-mono-num font-semibold text-violet-700 dark:text-[#C084FC]">
+                {user.credits.toLocaleString('pt-BR')} créditos disponíveis
+              </span>
+              <span aria-hidden="true" className="hidden sm:inline text-slate-300 dark:text-white/15">
+                ·
+              </span>
               <Link
                 to="/meu-espaco?tab=assinatura"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 bg-slate-100 text-xs font-medium text-slate-950 hover:border-violet-700 dark:border-white/15 dark:bg-[#08080C] dark:text-white dark:hover:border-[#8B5CF6] transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 font-medium text-slate-900 hover:text-violet-700 dark:text-white dark:hover:text-[#C4B5FD] transition-colors whitespace-nowrap"
               >
                 <span>Gerenciar assinatura</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </Link>
             </div>
           ) : (
-            <div className="flex items-start sm:items-center gap-2.5 text-xs text-slate-700 dark:text-[#A1A1AA] shrink-0">
-              <ShieldCheck className="w-4 h-4 text-violet-700 dark:text-[#8B5CF6] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
-              <span>Referências privadas por padrão · Créditos renovados todo mês</span>
-            </div>
+            <p className="text-xs font-medium tracking-wide text-violet-700 dark:text-[#C084FC]">
+              Planos em reais (BRL) · A partir de {formatBrlCurrency(minMonthlyBrl)}/mês no Anual
+            </p>
           )}
+
+          <div className="space-y-3">
+            <h1 className="font-display text-3xl sm:text-4xl lg:text-[2.85rem] font-bold tracking-tight leading-[1.08] text-slate-950 dark:text-white text-balance">
+              Planos PromptFace
+            </h1>
+            <p className="text-sm sm:text-base text-slate-600 dark:text-[#A1A1AA] leading-relaxed max-w-2xl mx-auto text-balance">
+              Comece com {INITIAL_SIGNUP_CREDITS} créditos grátis ao criar sua conta. Economize até 33% nos ciclos Trimestral e Anual com liberação mensal de créditos e bônus no 1º mês.
+            </p>
+          </div>
+
+          {/* Seletor de ciclo centralizado */}
+          <div className="pt-1 flex flex-col items-center gap-3.5">
+            <div
+              role="group"
+              aria-label="Selecione o ciclo de pagamento"
+              className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 rounded-xl border border-slate-200 bg-white dark:border-white/[0.1] dark:bg-[#0D0D14] shadow-sm dark:shadow-none w-full max-w-md sm:w-auto"
+            >
+              {BILLING_CYCLE_OPTIONS.map((opt) => {
+                const active = billingInterval === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setBillingInterval(opt.id)}
+                    className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-slate-950 text-white dark:bg-white dark:text-[#09090F] shadow-sm'
+                        : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100/80 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    {opt.badge && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] sm:text-[11px] font-mono-num font-bold ${
+                          active
+                            ? 'bg-violet-500/25 text-violet-200 dark:bg-violet-600/15 dark:text-violet-700'
+                            : 'bg-violet-100 text-violet-800 dark:bg-[#7C3AED]/20 dark:text-[#C4B5FD]'
+                        }`}
+                      >
+                        {opt.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+              <PlanSavingsBadge
+                cyclePricing={premiumCycle}
+                variant="cycle"
+                testId="plans-cycle-savings-badge"
+              />
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-[#A1A1AA]">
+                {billingInterval === 'yearly'
+                  ? '+ 50 créditos bônus no 1º mês em todos os planos.'
+                  : billingInterval === 'quarterly'
+                  ? '+ 20 créditos bônus no 1º mês em todos os planos.'
+                  : 'Cobrança mensal recorrente sem fidelidade.'}
+              </p>
+            </div>
+
+            {!user && (
+              <p className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-[#71717A]">
+                <ShieldCheck className="w-3.5 h-3.5 text-violet-600 dark:text-[#A855F7]" aria-hidden="true" />
+                <span>Fotos privadas por padrão (LGPD) · Créditos renovados todo mês</span>
+              </p>
+            )}
+          </div>
         </header>
 
         {statusMsg && (
           <div
             role="status"
-            className="rounded-xl border border-violet-600/50 bg-violet-50 text-slate-950 dark:border-[#7C3AED]/50 dark:bg-[#17171F] px-5 py-4 text-sm dark:text-white flex items-center justify-between gap-4"
+            className="rounded-xl border border-violet-500/40 bg-violet-50 text-slate-950 dark:border-[#8B5CF6]/45 dark:bg-[#12121C] px-5 py-3.5 text-sm dark:text-white flex items-center justify-between gap-4"
           >
             <span>{statusMsg}</span>
             <button
               type="button"
               onClick={() => setStatusMsg(null)}
-              className="text-xs font-medium text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white whitespace-nowrap shrink-0"
+              className="text-xs font-medium text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white whitespace-nowrap shrink-0"
             >
               Fechar
             </button>
           </div>
         )}
 
-        {/* Seletor de ciclo: Mensal | Trimestral (-20%) | Anual (-33%) */}
-        <section aria-label="Ciclo de cobrança" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div
-            role="group"
-            aria-label="Selecione o ciclo de pagamento"
-            className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1.5 rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] shadow-sm dark:shadow-none w-full sm:w-fit"
+        {/* Grade unificada de 4 níveis: Teste Inicial + Essencial + PRO + PREMIUM */}
+        <section
+          aria-label="Planos disponíveis"
+          className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5 items-stretch"
+        >
+          {/* Card 1: Teste Inicial Grátis */}
+          <article
+            data-testid="plan-card-free_trial"
+            className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-white/[0.08] dark:bg-[#0A0A10] p-5 sm:p-6 flex flex-col justify-between transition-[border-color] hover:border-slate-300 dark:hover:border-white/[0.15]"
           >
-            {BILLING_CYCLE_OPTIONS.map((opt) => {
-              const active = billingInterval === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setBillingInterval(opt.id)}
-                  className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap ${
-                    active
-                      ? 'bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-white shadow-md shadow-[#7C3AED]/20'
-                      : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5'
-                  }`}
+            <div className="relative flex flex-col flex-1">
+              <div className="xl:min-h-[216px] flex flex-col">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+                    Teste Inicial
+                  </h2>
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-[#71717A]">
+                    Grátis
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-slate-500 dark:text-[#71717A]">
+                  Para conhecer o PromptFace
+                </p>
+
+                <div className="mt-5 flex items-baseline gap-1.5">
+                  <span className="font-display text-[1.95rem] xl:text-[2.1rem] font-bold tracking-tight text-slate-950 dark:text-white font-mono-num">
+                    R$ 0
+                  </span>
+                  <span className="text-xs sm:text-sm text-slate-500 dark:text-[#A1A1AA]">
+                    / cadastro
+                  </span>
+                </div>
+
+                <p className="mt-1.5 text-[11.5px] leading-snug text-slate-600 dark:text-[#A1A1AA] font-mono-num">
+                  {INITIAL_SIGNUP_CREDITS} créditos únicos sem cartão
+                </p>
+
+                <p className="mt-auto pt-3 text-xs font-medium text-slate-700 dark:text-white/75 font-mono-num">
+                  1 foto completa incluída
+                </p>
+              </div>
+
+              <ul className="mt-5 pt-5 border-t border-slate-200/80 dark:border-white/[0.08] space-y-2.5">
+                {freeTierFeatures.map((feature) => (
+                  <li
+                    key={feature}
+                    className="flex items-start gap-2.5 text-xs sm:text-[13px] leading-snug text-slate-700 dark:text-white/80"
+                  >
+                    <Check
+                      className="w-4 h-4 shrink-0 mt-0.5 text-slate-400 dark:text-white/45"
+                      aria-hidden="true"
+                    />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="relative mt-7">
+              {!user ? (
+                <Link
+                  to="/login?modo=cadastro"
+                  className="flex items-center justify-center w-full min-h-[44px] px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 text-slate-900 hover:border-slate-400 hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.04] dark:text-white/90 dark:hover:bg-white/[0.09] text-[13px] font-semibold transition-colors whitespace-nowrap"
                 >
-                  <span>{opt.label}</span>
-                  {opt.badge && (
-                    <span
-                      className={`px-1.5 sm:px-2 py-0.5 rounded-md text-[10px] sm:text-[11px] font-mono-num font-bold ${
-                        active
-                          ? 'bg-white/20 text-white'
-                          : 'bg-violet-100 text-violet-800 dark:bg-[#7C3AED]/25 dark:text-[#C4B5FD]'
-                      }`}
-                    >
-                      {opt.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                  Começar grátis
+                </Link>
+              ) : (
+                <Link
+                  to="/criar"
+                  className="flex items-center justify-center w-full min-h-[44px] px-4 py-3 rounded-xl border border-slate-300 bg-slate-50 text-slate-900 hover:border-slate-400 hover:bg-slate-100 dark:border-white/[0.12] dark:bg-white/[0.04] dark:text-white/90 dark:hover:bg-white/[0.09] text-[13px] font-semibold transition-colors whitespace-nowrap"
+                >
+                  {isFreeCurrent ? 'Plano atual · Criar foto' : 'Criar fotografia'}
+                </Link>
+              )}
+            </div>
+          </article>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <PlanSavingsBadge
-              cyclePricing={premiumCycle}
-              variant="cycle"
-              testId="plans-cycle-savings-badge"
-            />
-            <p className="text-xs sm:text-sm text-slate-700 dark:text-[#A1A1AA]">
-              {billingInterval === 'yearly'
-                ? '+ 50 créditos bônus no 1º mês em todos os planos.'
-                : billingInterval === 'quarterly'
-                ? '+ 20 créditos bônus no 1º mês em todos os planos.'
-                : 'Mensal: cobrança recorrente mês a mês sem fidelidade.'}
-            </p>
-          </div>
-        </section>
-
-        {/* Grade de planos pagos: Essencial + PRO + PREMIUM */}
-        <section aria-label="Planos disponíveis" className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+          {/* Cards 2–4: Essencial, PRO, PREMIUM */}
           {plans.map((plan) => {
             const cyclePricing = getPlanCyclePricing(plan, billingInterval);
             const metrics = getPlanUnitMetrics(plan, baselinePlan, billingInterval);
@@ -355,72 +362,107 @@ export function PlansPage() {
               user?.subscriptionStatus === 'active' &&
               (user?.billingInterval || 'monthly') === billingInterval;
             const isHighlighted = Boolean(plan.highlighted);
+            const isPro = plan.id === 'pro';
 
             return (
               <article
                 key={plan.id}
                 data-testid={`plan-card-${plan.id}`}
-                className={`rounded-2xl p-6 sm:p-7 flex flex-col justify-between border transition-colors ${
+                className={`relative overflow-hidden rounded-2xl p-5 sm:p-6 flex flex-col justify-between border transition-[border-color] ${
                   isHighlighted
-                    ? 'border-violet-700 bg-gradient-to-b from-violet-50 via-white to-white dark:border-[#7C3AED] dark:from-[#201833] dark:via-[#17171F] dark:to-[#17171F] shadow-xl shadow-[#7C3AED]/15'
-                    : 'border-slate-300 dark:border-white/10 pf-card-surface hover:shadow-lg hover:shadow-[#7C3AED]/10'
+                    ? 'border-violet-500/80 bg-gradient-to-b from-white via-violet-50/40 to-violet-100/90 dark:border-[#8B5CF6]/70 dark:from-[#0E0D16] dark:via-[#0B0B12] dark:to-[#0B0B14] shadow-[0_20px_50px_-16px_rgba(124,58,237,0.22)] dark:shadow-[0_24px_70px_-14px_rgba(124,58,237,0.5)]'
+                    : isPro
+                    ? 'border-slate-300 bg-white dark:border-white/[0.13] dark:bg-[#0B0B12] hover:border-violet-400 dark:hover:border-[#8B5CF6]/45'
+                    : 'border-slate-200 bg-white dark:border-white/[0.1] dark:bg-[#0B0B12] hover:border-slate-300 dark:hover:border-white/[0.2]'
                 }`}
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-display text-xl font-bold text-slate-950 dark:text-white">{plan.name}</h2>
-                    <span
-                      className={`text-xs font-medium ${
-                        isHighlighted ? 'text-pink-700 dark:text-[#EC4899]' : 'text-slate-600 dark:text-[#A1A1AA]'
-                      }`}
-                    >
-                      {isHighlighted ? 'Melhor custo por foto' : plan.audience}
-                    </span>
-                  </div>
+                {/* Brilho radial atmosférico na base inspirado em Krea.ai */}
+                <div
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-0 ${
+                    isHighlighted
+                      ? 'bg-[radial-gradient(135%_85%_at_50%_106%,rgba(124,58,237,0.18)_0%,rgba(168,85,247,0.08)_46%,transparent_78%)] dark:bg-[radial-gradient(140%_90%_at_50%_106%,rgba(168,85,247,0.52)_0%,rgba(124,58,237,0.36)_38%,rgba(79,70,229,0.14)_62%,transparent_82%)]'
+                      : isPro
+                      ? 'bg-[radial-gradient(130%_78%_at_50%_108%,rgba(124,58,237,0.08),transparent_70%)] dark:bg-[radial-gradient(130%_78%_at_50%_108%,rgba(124,58,237,0.28),rgba(99,102,241,0.09)_46%,transparent_74%)]'
+                      : 'bg-[radial-gradient(125%_72%_at_50%_110%,rgba(124,58,237,0.05),transparent_68%)] dark:bg-[radial-gradient(125%_72%_at_50%_110%,rgba(124,58,237,0.16),transparent_66%)]'
+                  }`}
+                />
 
-                  <div className="mt-5 flex items-baseline gap-2 flex-wrap">
-                    <span
-                      data-testid={`plan-price-${plan.id}`}
-                      className="font-display text-4xl font-bold text-slate-950 dark:text-white font-mono-num"
-                    >
-                      {cyclePricing.monthlyEquivalentFormatted}
-                    </span>
-                    <span className="text-sm text-slate-700 dark:text-[#A1A1AA]">/ mês</span>
-                    {billingInterval !== 'monthly' && (
-                      <span className="text-xs text-slate-500 dark:text-[#71717A] line-through font-mono-num">
-                        {plan.priceFormatted}
-                      </span>
-                    )}
-                  </div>
-
-                  <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA] font-mono-num">
-                    {cyclePricing.billingCycleDescription}
-                  </p>
-
-                  <PlanSavingsBadge
-                    cyclePricing={cyclePricing}
-                    testId={`plan-savings-badge-${plan.id}`}
-                    className="mt-3"
+                {/* Reflexo superior sutil no plano em destaque */}
+                {isHighlighted && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-violet-500/75 dark:via-[#C084FC] to-transparent"
                   />
+                )}
 
-                  <p className="mt-3 text-xs font-medium text-violet-700 dark:text-[#A855F7] font-mono-num">
-                    {plan.creditsMonthly} créditos/mês
-                    {cyclePricing.bonusCreditsFirstMonth > 0
-                      ? ` (+${cyclePricing.bonusCreditsFirstMonth} bônus no 1º mês)`
-                      : ''}
-                    {metrics.savingsVsBasePercent > 0
-                      ? ` · ${metrics.savingsVsBasePercent}% mais econômico`
-                      : ''}
-                  </p>
+                <div className="relative flex flex-col flex-1">
+                  <div className="xl:min-h-[216px] flex flex-col">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+                        {plan.name}
+                      </h2>
+                      {isHighlighted && (
+                        <span className="text-[11px] font-semibold text-violet-700 dark:text-[#C084FC]">
+                          Mais vantajoso
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-[#8E8E99] line-clamp-1">
+                      {plan.audience}
+                    </p>
 
-                  <p className="mt-3 text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed">{plan.description}</p>
+                    <div className="mt-5 flex items-baseline gap-1.5 flex-wrap">
+                      <span
+                        data-testid={`plan-price-${plan.id}`}
+                        className="font-display text-[1.95rem] xl:text-[2.1rem] font-bold tracking-tight text-slate-950 dark:text-white font-mono-num"
+                      >
+                        {cyclePricing.monthlyEquivalentFormatted}
+                      </span>
+                      <span className="text-xs sm:text-sm text-slate-500 dark:text-[#A1A1AA]">
+                        / mês
+                      </span>
+                      {billingInterval !== 'monthly' && (
+                        <span className="text-xs text-slate-400 dark:text-[#71717A] line-through font-mono-num">
+                          {plan.priceFormatted}
+                        </span>
+                      )}
+                    </div>
 
-                  <ul className="mt-6 space-y-2.5">
+                    <p className="mt-1.5 text-[11.5px] leading-snug text-slate-600 dark:text-[#A1A1AA] font-mono-num">
+                      {cyclePricing.billingCycleDescription}
+                    </p>
+
+                    <div className="mt-auto pt-3 space-y-2">
+                      <PlanSavingsBadge
+                        cyclePricing={cyclePricing}
+                        variant="compact"
+                        testId={`plan-savings-badge-${plan.id}`}
+                      />
+
+                      <p className="text-xs font-medium text-violet-700 dark:text-[#C4B5FD] font-mono-num">
+                        {plan.creditsMonthly.toLocaleString('pt-BR')} créditos/mês
+                        {cyclePricing.bonusCreditsFirstMonth > 0
+                          ? ` (+${cyclePricing.bonusCreditsFirstMonth} bônus)`
+                          : ''}
+                        {metrics.savingsVsBasePercent > 0
+                          ? ` · -${metrics.savingsVsBasePercent}%/foto`
+                          : ''}
+                      </p>
+                    </div>
+                  </div>
+
+                  <ul className="mt-5 pt-5 border-t border-slate-200/80 dark:border-white/[0.08] space-y-2.5">
                     {plan.features.map((f) => (
-                      <li key={f} className="flex items-start gap-2.5 text-sm text-slate-800 dark:text-white/90">
+                      <li
+                        key={f}
+                        className="flex items-start gap-2.5 text-xs sm:text-[13px] leading-snug text-slate-800 dark:text-white/90"
+                      >
                         <Check
                           className={`w-4 h-4 shrink-0 mt-0.5 ${
-                            isHighlighted ? 'text-pink-700 dark:text-[#EC4899]' : 'text-violet-700 dark:text-[#8B5CF6]'
+                            isHighlighted
+                              ? 'text-violet-700 dark:text-[#C084FC]'
+                              : 'text-violet-600 dark:text-[#8B5CF6]'
                           }`}
                           aria-hidden="true"
                         />
@@ -430,34 +472,34 @@ export function PlansPage() {
                   </ul>
                 </div>
 
-                <div className="mt-8">
+                <div className="relative mt-7">
                   {!user ? (
                     <Link
                       to="/login?modo=cadastro"
-                      className={`block w-full text-center px-5 py-3.5 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all whitespace-nowrap ${
+                      className={`flex items-center justify-center w-full min-h-[44px] px-4 py-3 rounded-xl text-[13px] font-semibold transition-colors whitespace-nowrap ${
                         isHighlighted
-                          ? 'text-white bg-gradient-to-r from-[#A855F7] to-[#EC4899] hover:brightness-110 shadow-lg shadow-[#7C3AED]/25'
-                          : 'border border-violet-700 text-violet-950 hover:bg-violet-100 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15'
+                          ? 'bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-[#09090F] dark:hover:bg-white/90 shadow-md dark:shadow-[0_8px_24px_rgba(255,255,255,0.16)]'
+                          : 'border border-slate-300 bg-slate-50 text-slate-950 hover:border-violet-600 hover:bg-violet-50/70 dark:border-white/[0.16] dark:bg-white/[0.08] dark:text-white dark:hover:bg-white/[0.15] dark:hover:border-white/[0.28]'
                       }`}
                     >
-                      Começar com 1 foto grátis
+                      Criar conta grátis
                     </Link>
                   ) : isCurrentPlan ? (
                     <Link
                       to="/meu-espaco?tab=assinatura"
-                      className="block w-full text-center px-5 py-3.5 rounded-xl border border-emerald-600/45 bg-emerald-50 text-xs font-semibold uppercase tracking-wider text-emerald-950 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-950/25 dark:text-emerald-200 dark:hover:bg-emerald-900/35 transition-colors whitespace-nowrap"
+                      className="flex items-center justify-center w-full min-h-[44px] px-4 py-3 rounded-xl border border-emerald-600/45 bg-emerald-50 text-[13px] font-semibold text-emerald-950 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-950/35 dark:text-emerald-200 dark:hover:bg-emerald-900/45 transition-colors whitespace-nowrap"
                     >
-                      Seu plano atual · Gerenciar
+                      Plano atual · Gerenciar
                     </Link>
                   ) : (
                     <button
                       type="button"
                       disabled={loadingPlan === plan.id}
                       onClick={() => void handleSubscribe(plan)}
-                      className={`w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all disabled:opacity-50 whitespace-nowrap ${
+                      className={`w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-[13px] font-semibold transition-colors disabled:opacity-50 whitespace-nowrap ${
                         isHighlighted
-                          ? 'text-white bg-gradient-to-r from-[#A855F7] to-[#EC4899] hover:brightness-110 shadow-lg shadow-[#7C3AED]/25'
-                          : 'border border-violet-700 text-violet-950 hover:bg-violet-100 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15'
+                          ? 'bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-[#09090F] dark:hover:bg-white/90 shadow-md dark:shadow-[0_8px_24px_rgba(255,255,255,0.16)]'
+                          : 'border border-slate-300 bg-slate-50 text-slate-950 hover:border-violet-600 hover:bg-violet-50/70 dark:border-white/[0.16] dark:bg-white/[0.08] dark:text-white dark:hover:bg-white/[0.15] dark:hover:border-white/[0.28]'
                       }`}
                     >
                       {loadingPlan === plan.id && <ButtonSpinner size="sm" />}
@@ -465,7 +507,7 @@ export function PlansPage() {
                         {loadingPlan === plan.id
                           ? 'Abrindo checkout...'
                           : config.stripeConfigured
-                          ? `Assinar ${plan.name} ${cyclePricing.intervalLabel}`
+                          ? `Assinar ${plan.name}`
                           : `Avisar sobre ${plan.name}`}
                       </span>
                     </button>
@@ -476,293 +518,75 @@ export function PlansPage() {
           })}
         </section>
 
-        {/* Teste Inicial Grátis (10 créditos no cadastro) */}
-        <section
-          aria-label="Teste Inicial Grátis"
-          className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-6"
-        >
-          <div className="space-y-2 max-w-2xl">
-            <div className="flex items-center gap-3 flex-wrap">
-              <h2 className="font-display text-lg sm:text-xl font-bold text-slate-950 dark:text-white">
-                Teste Inicial Grátis · R$ 0 no cadastro
-              </h2>
-              <span className="text-xs font-medium text-violet-700 dark:text-[#A855F7] font-mono-num">
-                {INITIAL_SIGNUP_CREDITS} créditos grátis · 1 foto completa · Sem cartão
-              </span>
-            </div>
-            <p className="text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
-              Envie suas fotos de referência com proteção LGPD, monte seu Perfil Visual e teste qualquer um dos {activeScenarioCount} cenários antes de escolher um plano mensal, trimestral ou anual.
-            </p>
-          </div>
-
-          <div className="shrink-0">
-            {user ? (
-              <Link
-                to="/criar"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl border border-slate-300 bg-slate-100 text-xs font-semibold uppercase tracking-wider text-slate-950 hover:border-violet-700 dark:border-white/15 dark:bg-[#08080C] dark:text-white dark:hover:border-[#8B5CF6] transition-colors whitespace-nowrap"
-              >
-                <span>Criar fotografia agora</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </Link>
-            ) : (
-              <Link
-                to="/login?modo=cadastro"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl border border-slate-300 bg-slate-100 text-xs font-semibold uppercase tracking-wider text-slate-950 hover:border-violet-700 dark:border-white/15 dark:bg-[#08080C] dark:text-white dark:hover:border-[#8B5CF6] transition-colors whitespace-nowrap"
-              >
-                <span>Testar grátis agora</span>
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </Link>
-            )}
-          </div>
-        </section>
+        {/* Tabela comparativa estilo Krea.ai logo abaixo dos cards */}
+        <PlansComparisonTable
+          billingInterval={billingInterval}
+          activeScenarioCount={activeScenarioCount}
+          essencialPlan={essencialPlan}
+          proPlan={proPlan}
+          premiumPlan={premiumPlan}
+        />
 
         {/* Simulador / Calculadora interativa de créditos mensais */}
-        <section
-          aria-labelledby="simulador-creditos-titulo"
-          className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface p-6 sm:p-8"
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-7 space-y-5">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2 text-xs font-medium text-violet-700 dark:text-[#A855F7]">
-                  <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Simulador de consumo mensal</span>
-                </div>
-                <h2
-                  id="simulador-creditos-titulo"
-                  className="font-display text-xl sm:text-2xl font-bold text-slate-950 dark:text-white"
-                >
-                  Calcule de quantos créditos você precisa por mês
-                </h2>
-                <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">
-                  Ajuste a quantidade estimada de criações e edições para descobrir o plano mais econômico.
-                </p>
-              </div>
+        <PlansUsageSimulator
+          photosPerMonth={photosPerMonth}
+          studioActionsPerMonth={studioActionsPerMonth}
+          promptEnhancementsPerMonth={promptEnhancementsPerMonth}
+          onPhotosChange={setPhotosPerMonth}
+          onStudioActionsChange={setStudioActionsPerMonth}
+          onPromptEnhancementsChange={setPromptEnhancementsPerMonth}
+          plans={plans}
+          proPlan={proPlan}
+          billingInterval={billingInterval}
+          isLoggedIn={Boolean(user)}
+          stripeConfigured={Boolean(config.stripeConfigured)}
+          loadingPlan={loadingPlan}
+          onSubscribe={(plan) => void handleSubscribe(plan)}
+          onScrollToWaitlist={scrollToWaitlist}
+        />
 
-              <div className="space-y-4">
-                <UsageCounterRow
-                  label="Novas fotografias por mês"
-                  costHint={`${CREDIT_COSTS.generate} créditos por foto`}
-                  value={photosPerMonth}
-                  max={160}
-                  step={1}
-                  onChange={setPhotosPerMonth}
-                />
-                <UsageCounterRow
-                  label="Variações e edições no Studio"
-                  costHint={`${CREDIT_COSTS.studio_edit} créditos por operação`}
-                  value={studioActionsPerMonth}
-                  max={60}
-                  step={1}
-                  onChange={setStudioActionsPerMonth}
-                />
-                <UsageCounterRow
-                  label="Melhorias de descrição com IA"
-                  costHint={`${CREDIT_COSTS.enhance_prompt} crédito por melhoria`}
-                  value={promptEnhancementsPerMonth}
-                  max={100}
-                  step={5}
-                  onChange={setPromptEnhancementsPerMonth}
-                />
-              </div>
-            </div>
-
-            <div className="lg:col-span-5 rounded-2xl border border-violet-600/40 bg-slate-100 dark:border-[#7C3AED]/40 dark:bg-[#08080C] p-6 space-y-5">
-              <div>
-                <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">Consumo mensal estimado</p>
-                <p
-                  data-testid="calculator-total-credits"
-                  className="mt-1 font-display text-3xl sm:text-4xl font-bold text-slate-950 dark:text-white font-mono-num"
-                >
-                  {usageSummary.totalCredits} créditos
-                </p>
-                <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA] font-mono-num">
-                  {usageSummary.generationCredits} fotos · {usageSummary.studioCredits} Studio/variações ·{' '}
-                  {usageSummary.enhanceCredits} descrições
-                </p>
-              </div>
-
-              <div className="pt-4 border-t border-slate-300 dark:border-white/10 space-y-2">
-                <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">Plano recomendado para este ritmo</p>
-                <p
-                  data-testid="calculator-recommended-plan"
-                  className="font-display text-xl font-bold text-violet-800 dark:text-[#A855F7]"
-                >
-                  {recommendedLabel}
-                </p>
-                <p className="text-xs text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
-                  {usageSummary.exceedsPremiumLimit
-                    ? 'Seu volume supera os 1.600 créditos do ciclo Premium mensal. Para uso contínuo acima disso, recomenda-se iniciar pelo Premium e acompanhar o saldo em Meu Espaço.'
-                    : usageSummary.recommendedPlanId === 'free_trial'
-                    ? 'Os 10 créditos gratuitos do cadastro já cobrem esse teste inicial sem custo.'
-                    : recommendedPlanObj && recommendedCyclePricing
-                    ? `O plano ${recommendedPlanObj.name} entrega ${recommendedPlanObj.creditsMonthly} créditos mensais por ${recommendedCyclePricing.monthlyEquivalentFormatted}/mês no ciclo ${recommendedCyclePricing.intervalLabel}.`
-                    : ''}
-                </p>
-              </div>
-
-              {usageSummary.recommendedPlanId === 'free_trial' ? (
-                <Link
-                  to={user ? '/criar' : '/login?modo=cadastro'}
-                  className="inline-flex items-center justify-center gap-2 w-full px-5 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 transition-all whitespace-nowrap"
-                >
-                  <span>{user ? 'Ir para criação' : 'Começar teste grátis'}</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  disabled={loadingPlan === usageSummary.recommendedPlanId}
-                  onClick={() => {
-                    const targetPlan =
-                      plans.find((p) => p.id === usageSummary.recommendedPlanId) ?? proPlan;
-                    if (user && targetPlan) {
-                      void handleSubscribe(targetPlan);
-                    } else if (!user) {
-                      scrollToWaitlist(targetPlan?.name);
-                    }
-                  }}
-                  className="inline-flex items-center justify-center gap-2 w-full px-5 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-60 transition-all whitespace-nowrap"
-                >
-                  {loadingPlan === usageSummary.recommendedPlanId ? (
-                    <>
-                      <ButtonSpinner size="sm" />
-                      <span>Abrindo checkout...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>
-                        {user && config.stripeConfigured
-                          ? `Assinar ${recommendedLabel}`
-                          : `Quero o ${recommendedLabel}`}
-                      </span>
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </>
-                  )}
-                </button>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* Tabela comparativa completa */}
-        <section aria-labelledby="comparativo-planos-titulo" className="space-y-4">
+        {/* Custo transparente por operação (5 colunas equilibradas no desktop) */}
+        <section className="rounded-2xl border border-slate-200 bg-white dark:border-white/[0.09] dark:bg-[#0B0B11] p-6 sm:p-8 space-y-5">
           <div className="space-y-1">
-            <h2
-              id="comparativo-planos-titulo"
-              className="font-display text-xl sm:text-2xl font-bold text-slate-950 dark:text-white"
-            >
-              Comparativo completo entre planos ({essencialCycle.intervalLabel})
+            <h2 className="font-display text-xl font-bold tracking-tight text-slate-950 dark:text-white">
+              Custo transparente por operação
             </h2>
-            <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">
-              Todos os recursos incluídos no Teste Inicial, Essencial, PRO e PREMIUM em uma visão única.
+            <p className="text-sm text-slate-600 dark:text-[#A1A1AA]">
+              Se uma geração ou edição falhar no processamento, os créditos reservados voltam automaticamente para o seu saldo.
             </p>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface">
-            <table className="w-full text-left border-collapse min-w-[760px]">
-              <thead>
-                <tr className="border-b border-slate-300 dark:border-white/10 text-xs uppercase tracking-wider text-slate-700 dark:text-[#A1A1AA]">
-                  <th className="py-4 px-5 font-medium">Recurso</th>
-                  <th className="py-4 px-5 font-medium">Teste Inicial</th>
-                  <th className="py-4 px-5 font-medium">
-                    Essencial · {essencialCycle.monthlyEquivalentFormatted}
-                  </th>
-                  <th className="py-4 px-5 font-medium">
-                    PRO · {proCycle.monthlyEquivalentFormatted}
-                  </th>
-                  <th className="py-4 px-5 font-medium text-violet-700 dark:text-[#A855F7]">
-                    PREMIUM · {premiumCycle.monthlyEquivalentFormatted}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-white/10 text-sm">
-                {comparisonRows.map((row) => (
-                  <tr key={row.label} className="hover:bg-slate-100/70 dark:hover:bg-white/[0.02] transition-colors">
-                    <td className="py-3.5 px-5 font-medium text-slate-950 dark:text-white">{row.label}</td>
-                    <td className="py-3.5 px-5 text-slate-700 dark:text-[#A1A1AA] font-mono-num">{row.freeTrial}</td>
-                    <td className="py-3.5 px-5 text-slate-900 dark:text-white/90 font-mono-num">{row.essencial}</td>
-                    <td className="py-3.5 px-5 text-slate-900 dark:text-white/90 font-mono-num">{row.pro}</td>
-                    <td className="py-3.5 px-5 text-slate-950 dark:text-white font-medium font-mono-num">
-                      {row.premium}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        {/* Custo transparente por operação */}
-        <section className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface p-6 sm:p-8 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-display text-xl font-bold text-slate-950 dark:text-white">
-                Custo transparente por operação
-              </h2>
-              <p className="mt-1 text-sm text-slate-700 dark:text-[#A1A1AA]">
-                Se uma geração ou edição falhar no processamento, os créditos reservados voltam automaticamente para o seu saldo.
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[
-              {
-                label: 'Gerar foto',
-                cost: `${CREDIT_COSTS.generate} créditos`,
-                detail: `${activeScenarioCount} cenários ou criação livre`,
-              },
-              {
-                label: 'Gerar foto em PromptFace Ultra HD',
-                cost: `${CREDIT_COSTS.generate_pro} créditos`,
-                detail: 'Máxima qualidade de rosto e detalhes',
-              },
-              {
-                label: 'Criar variação',
-                cost: `${CREDIT_COSTS.variation} créditos`,
-                detail: 'Nova versão a partir de foto pronta',
-              },
-              {
-                label: 'Editar no Studio',
-                cost: `${CREDIT_COSTS.studio_edit} créditos`,
-                detail: 'Ajuste roupa, cenário ou luz',
-              },
-              {
-                label: 'Melhorar descrição',
-                cost: `${CREDIT_COSTS.enhance_prompt} crédito`,
-                detail: 'Refina seu texto antes de gerar',
-              },
-            ].map((op) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            {operationCosts.map((op) => (
               <div
                 key={op.label}
-                className="rounded-xl border border-slate-300 bg-slate-100 dark:border-white/10 dark:bg-[#08080C] p-4 space-y-1"
+                className="rounded-xl border border-slate-200 bg-slate-50/70 dark:border-white/[0.08] dark:bg-[#08080D] p-4 space-y-1"
               >
-                <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">{op.label}</p>
+                <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">{op.label}</p>
                 <p className="font-display text-lg font-bold text-slate-950 dark:text-white font-mono-num">
                   {op.cost}
                 </p>
-                <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">{op.detail}</p>
+                <p className="text-xs text-slate-500 dark:text-[#71717A]">{op.detail}</p>
               </div>
             ))}
           </div>
         </section>
 
         {/* Perguntas frequentes sobre planos e créditos */}
-        <section aria-labelledby="faq-planos-titulo" className="space-y-4">
-          <div className="space-y-1">
+        <section aria-labelledby="faq-planos-titulo" className="max-w-4xl mx-auto space-y-5">
+          <div className="text-center space-y-1.5">
             <h2
               id="faq-planos-titulo"
-              className="font-display text-xl sm:text-2xl font-bold text-slate-950 dark:text-white"
+              className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-950 dark:text-white"
             >
-              Dúvidas sobre planos, créditos e cancelamento
+              Dúvidas frequentes
             </h2>
-            <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">
+            <p className="text-sm text-slate-600 dark:text-[#A1A1AA]">
               Respostas diretas sobre cobrança em reais, renovação mensal e privacidade das suas fotos.
             </p>
           </div>
 
-          <div className="divide-y divide-slate-200 dark:divide-white/10 rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface overflow-hidden">
+          <div className="divide-y divide-slate-200 dark:divide-white/[0.08] rounded-2xl border border-slate-200 bg-white dark:border-white/[0.09] dark:bg-[#0B0B11] overflow-hidden">
             {FAQ_ITEMS.map((item, idx) => {
               const isOpen = openFaqIndex === idx;
               return (
@@ -771,20 +595,20 @@ export function PlansPage() {
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                    className="w-full px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-100/70 dark:hover:bg-white/[0.02] transition-colors"
+                    className="w-full min-h-[52px] px-6 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-50 dark:hover:bg-white/[0.02] transition-colors"
                   >
                     <span className="font-display text-sm sm:text-base font-semibold text-slate-950 dark:text-white">
                       {item.q}
                     </span>
                     <ChevronDown
-                      className={`w-4 h-4 text-slate-600 dark:text-[#A1A1AA] shrink-0 transition-transform duration-200 ${
-                        isOpen ? 'rotate-180 text-violet-700 dark:text-[#A855F7]' : ''
+                      className={`w-4 h-4 text-slate-500 dark:text-[#A1A1AA] shrink-0 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180 text-violet-700 dark:text-[#C084FC]' : ''
                       }`}
                       aria-hidden="true"
                     />
                   </button>
                   {isOpen && (
-                    <div className="px-6 pb-5 text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
+                    <div className="px-6 pb-5 text-sm text-slate-600 dark:text-[#A1A1AA] leading-relaxed">
                       {item.a}
                     </div>
                   )}
@@ -794,13 +618,9 @@ export function PlansPage() {
           </div>
         </section>
 
-        {/* Lista de espera quando pagamentos recorrentes ainda não estão ativos.
-            Só para quem ainda não tem conta. */}
+        {/* Lista de espera quando pagamentos recorrentes ainda não estão ativos (visitantes) */}
         {!user && !config.stripeConfigured && (
-          <section
-            ref={waitlistSectionRef}
-            aria-labelledby="lista-espera-pagamentos"
-          >
+          <section ref={waitlistSectionRef} aria-labelledby="lista-espera-pagamentos">
             <PriorityWaitlistCard
               idPrefix="plans-waitlist"
               source="payments"
@@ -812,55 +632,6 @@ export function PlansPage() {
             />
           </section>
         )}
-      </div>
-    </div>
-  );
-}
-
-function UsageCounterRow({
-  label,
-  costHint,
-  value,
-  max,
-  step,
-  onChange,
-}: {
-  label: string;
-  costHint: string;
-  value: number;
-  max: number;
-  step: number;
-  onChange: (nextValue: number) => void;
-}) {
-  return (
-    <div className="rounded-xl border border-slate-300 bg-slate-100 dark:border-white/10 dark:bg-[#08080C] px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <p className="text-sm font-medium text-slate-950 dark:text-white">{label}</p>
-        <p className="text-xs text-slate-700 dark:text-[#A1A1AA] font-mono-num">{costHint}</p>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          aria-label={`Diminuir ${label}`}
-          onClick={() => onChange(Math.max(0, value - step))}
-          className="w-10 h-10 rounded-lg border border-slate-300 bg-white flex items-center justify-center text-slate-950 hover:border-violet-700 dark:border-white/15 dark:bg-[#17171F] dark:text-white dark:hover:border-[#8B5CF6] transition-colors"
-        >
-          <Minus className="w-4 h-4" aria-hidden="true" />
-        </button>
-
-        <span className="w-12 text-center font-display text-base font-bold text-slate-950 dark:text-white font-mono-num">
-          {value}
-        </span>
-
-        <button
-          type="button"
-          aria-label={`Aumentar ${label}`}
-          onClick={() => onChange(Math.min(max, value + step))}
-          className="w-10 h-10 rounded-lg border border-slate-300 bg-white flex items-center justify-center text-slate-950 hover:border-violet-700 dark:border-white/15 dark:bg-[#17171F] dark:text-white dark:hover:border-[#8B5CF6] transition-colors"
-        >
-          <Plus className="w-4 h-4" aria-hidden="true" />
-        </button>
       </div>
     </div>
   );
