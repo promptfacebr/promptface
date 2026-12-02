@@ -4,7 +4,6 @@ import {
   Camera,
   ChevronDown,
   Clapperboard,
-  Coins,
   Copy,
   Crown,
   Folder,
@@ -577,12 +576,13 @@ function DesktopFloatingSidebar({
                 <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#A855F7]">
                   {planInfo.label}
                 </p>
-                <span className="relative h-6 w-6 shrink-0 overflow-hidden rounded-full pf-coin-mask">
+                <span className="relative h-7 w-7 shrink-0 overflow-hidden rounded-full ring-1 ring-[#A855F7]/35 shadow-sm shadow-[#7C3AED]/30 pf-coin-mask">
                   <img
                     src={CREDIT_COIN_P_URL}
                     alt=""
                     aria-hidden="true"
-                    className="h-6 w-6 rounded-full object-cover"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full scale-[1.18] rounded-full object-cover"
                   />
                   <span aria-hidden="true" className="pf-coin-shine" />
                 </span>
@@ -619,12 +619,13 @@ function DesktopFloatingSidebar({
               onBlur={hideTooltip}
               className="group mx-auto flex w-12 flex-col items-center justify-center gap-0.5 rounded-2xl border border-white/10 bg-[#14141C] py-2 text-center transition-colors hover:border-[#7C3AED]/60 hover:bg-[#22212E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
             >
-              <span className="relative h-6 w-6 overflow-hidden rounded-full pf-coin-mask">
+              <span className="relative h-6 w-6 overflow-hidden rounded-full ring-1 ring-[#A855F7]/35 pf-coin-mask">
                 <img
                   src={CREDIT_COIN_P_URL}
                   alt=""
                   aria-hidden="true"
-                  className="h-6 w-6 rounded-full object-cover"
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full scale-[1.18] rounded-full object-cover"
                 />
                 <span aria-hidden="true" className="pf-coin-shine" />
               </span>
@@ -1082,9 +1083,16 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
             </p>
             <span
               aria-hidden="true"
-              className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-violet-300/80 text-violet-700 dark:border-white/10 dark:text-[#A855F7]"
+              className="relative h-6 w-6 shrink-0 overflow-hidden rounded-full ring-1 ring-[#A855F7]/35 pf-coin-mask"
             >
-              <Coins className="h-3 w-3" />
+              <img
+                src={CREDIT_COIN_P_URL}
+                alt=""
+                aria-hidden="true"
+                referrerPolicy="no-referrer"
+                className="h-full w-full scale-[1.18] rounded-full object-cover"
+              />
+              <span aria-hidden="true" className="pf-coin-shine" />
             </span>
           </div>
 

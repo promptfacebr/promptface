@@ -69,7 +69,7 @@ export const LOGO_P_LINE_URL =
  * o endereço é o mesmo do anterior.
  */
 export const CREDIT_COIN_P_URL =
-  'https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/credit-coin-p.webp?v=3';
+  '/src/assets/images/promptface_credit_coin_1796243121662.jpg';
 
 export const HERO_SHOWCASE_IMAGES = [
   {

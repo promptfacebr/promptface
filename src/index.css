@@ -85,29 +85,16 @@
   background: linear-gradient(
     115deg,
     transparent 30%,
-    rgba(255, 255, 255, 0.85) 50%,
+    rgba(255, 255, 255, 0.45) 50%,
     transparent 70%
   );
   animation: pf-coin-shine 4.5s ease-in-out infinite;
   pointer-events: none;
 }
 
-/* Máscara da moeda: recorta tudo o que está dentro do invólucro (moeda +
-   reflexo) pelo alfa da própria imagem da moeda. mask-mode: alpha faz
-   valer qualquer pixel opaco, não só os mais claros; mask-size: 100% 100%
-   porque a imagem da máscara tem 256 px e a moeda na tela tem 24 px. Se
-   a máscara falhar, o rounded-full + overflow-hidden do invólucro segue
-   segurando o brilho dentro do círculo. */
 .pf-coin-mask {
-  -webkit-mask-image: url('https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/credit-coin-p.webp?v=3');
-  -webkit-mask-size: 100% 100%;
-  -webkit-mask-position: center;
-  -webkit-mask-repeat: no-repeat;
-  mask-image: url('https://fbpgsastfracksfvunpd.supabase.co/storage/v1/object/public/site-images/credit-coin-p.webp?v=3');
-  mask-mode: alpha;
-  mask-size: 100% 100%;
-  mask-position: center;
-  mask-repeat: no-repeat;
+  border-radius: 9999px;
+  overflow: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {
