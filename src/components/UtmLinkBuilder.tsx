@@ -487,7 +487,7 @@ export function UtmLinkBuilder() {
                     type="button"
                     onClick={() => removeSaved(displayUrl)}
                     aria-label={`Remover ${displayUrl} do histórico`}
-                    className="inline-flex items-center justify-center rounded-lg border border-slate-300 p-1.5 text-slate-500 hover:bg-slate-100 hover:text-red-600 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:bg-white/5"
+                    className="inline-flex items-center justify-center rounded-lg border border-slate-300 p-1.5 text-slate-500 hover:bg-slate-100 hover:text-red-600 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:bg-white/5 dark:hover:text-red-400"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
@@ -579,7 +579,7 @@ export function UtmLinkBuilder() {
                     className={`inline-flex items-center justify-center rounded-lg border px-2 py-1.5 text-[11px] font-semibold transition-colors ${
                       confirmDeleteCode === row.code
                         ? 'border-red-600 bg-red-600 text-white dark:border-red-500 dark:bg-red-500'
-                        : 'border-slate-300 text-slate-500 hover:bg-slate-100 hover:text-red-600 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:bg-white/5'
+                        : 'border-slate-300 text-slate-500 hover:bg-slate-100 hover:text-red-600 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:bg-white/5 dark:hover:text-red-400'
                     }`}
                   >
                     {confirmDeleteCode === row.code ? (

@@ -340,7 +340,7 @@ export function CopyScenePanel(props: CopyScenePanelProps) {
               <button
                 type="button"
                 onClick={() => void handlePasteFromClipboardClick()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 hover:border-violet-500 hover:text-violet-950 dark:border-white/15 dark:bg-[#191824] dark:text-white dark:hover:border-[#8B5CF6] whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 hover:border-violet-500 hover:bg-violet-50 hover:text-violet-950 dark:border-white/15 dark:bg-[#191824] dark:text-white dark:hover:border-[#8B5CF6] dark:hover:bg-[#242234] dark:hover:text-white whitespace-nowrap"
               >
                 <ClipboardPaste className="h-4 w-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
                 Colar imagem (Ctrl+V)
@@ -435,7 +435,7 @@ export function CopyScenePanel(props: CopyScenePanelProps) {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={describing}
-                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-violet-500 disabled:opacity-50 dark:border-white/15 dark:bg-[#191824] dark:text-[#D4D4D8] dark:hover:border-white/30 whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-violet-500 hover:text-violet-950 disabled:opacity-50 dark:border-white/15 dark:bg-[#191824] dark:text-[#D4D4D8] dark:hover:border-white/30 dark:hover:text-white whitespace-nowrap"
                 >
                   <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
                   Nova foto
@@ -939,7 +939,7 @@ export function CopyScenePanel(props: CopyScenePanelProps) {
                     <button
                       type="button"
                       onClick={onCopyPrompt}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-violet-500 dark:border-white/15 dark:bg-[#191824] dark:text-[#D4D4D8] dark:hover:border-[#8B5CF6]/60 whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:border-violet-500 hover:text-violet-950 dark:border-white/15 dark:bg-[#191824] dark:text-[#D4D4D8] dark:hover:border-[#8B5CF6]/60 dark:hover:text-white whitespace-nowrap"
                     >
                       {copiedPrompt ? (
                         <>

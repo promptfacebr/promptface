@@ -1257,7 +1257,7 @@ export function CreatePage() {
               <button
                 type="button"
                 onClick={() => void loadLibrary()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/40 bg-white px-3.5 py-2 text-xs font-semibold text-red-900 hover:bg-red-100 dark:bg-white/5 dark:text-white"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/40 bg-white px-3.5 py-2 text-xs font-semibold text-red-900 hover:bg-red-100 dark:bg-white/5 dark:text-white dark:hover:bg-red-500/20"
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Tentar novamente</span>
