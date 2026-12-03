@@ -1,23 +1,74 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react';
+import {
+  Bookmark,
+  Check,
+  ChevronDown,
+  Copy,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { filterScenarios } from '../shared/rules';
 import { useCatalog } from '../shared/useCatalog';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import {
+  deleteUserScenario,
+  listUserScenarios,
+  type UserScenarioItem,
+} from '../lib/db';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 
 export function ScenariosPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCat = searchParams.get('categoria') || 'all';
+  const initialTab = searchParams.get('aba') === 'meus' ? 'saved' : 'catalog';
 
+  const { user } = useAuth();
+  const { addToast } = useToast();
   const { categories, scenarios } = useCatalog();
+  const [activeTab, setActiveTab] = useState<'catalog' | 'saved'>(initialTab);
   const [selectedCategory, setSelectedCategory] = useState(initialCat);
   const [query, setQuery] = useState('');
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [myScenarios, setMyScenarios] = useState<UserScenarioItem[]>([]);
+  const [loadingSaved, setLoadingSaved] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     const paramCat = searchParams.get('categoria') || 'all';
     setSelectedCategory(paramCat);
-  }, [searchParams]);
+    if (searchParams.get('aba') === 'meus' && user) {
+      setActiveTab('saved');
+    } else if (searchParams.get('aba') !== 'meus') {
+      setActiveTab('catalog');
+    }
+  }, [searchParams, user]);
+
+  useEffect(() => {
+    if (!user) {
+      setMyScenarios([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingSaved(true);
+    listUserScenarios()
+      .then((items) => {
+        if (!cancelled) setMyScenarios(items);
+      })
+      .catch(() => {
+        if (!cancelled) setMyScenarios([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSaved(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   useEffect(() => {
     if (!mobileFilterOpen) return;
@@ -64,6 +115,47 @@ export function ScenariosPage() {
     setMobileFilterOpen(false);
   };
 
+  const filteredSavedScenarios = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return myScenarios;
+    return myScenarios.filter((item) => {
+      const hay = `${item.title} ${item.description} ${item.environment} ${item.outfit}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [myScenarios, query]);
+
+  const handleTabSwitch = (nextTab: 'catalog' | 'saved') => {
+    setActiveTab(nextTab);
+    const nextParams = new URLSearchParams(searchParams);
+    if (nextTab === 'saved') {
+      nextParams.set('aba', 'meus');
+    } else {
+      nextParams.delete('aba');
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
+
+  const handleDeleteSaved = async (id: string) => {
+    setDeletingId(id);
+    try {
+      await deleteUserScenario(id);
+      setMyScenarios((prev) => prev.filter((item) => item.id !== id));
+      addToast({
+        variant: 'info',
+        title: 'Cenário removido',
+        description: 'O cenário saiu da sua lista salva.',
+      });
+    } catch (err) {
+      addToast({
+        variant: 'error',
+        title: 'Não foi possível excluir',
+        description: err instanceof Error ? err.message : 'Tente novamente em instantes.',
+      });
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   const clearFilters = () => {
     setQuery('');
     handleCategorySelect('all');
@@ -73,21 +165,66 @@ export function ScenariosPage() {
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-4 sm:space-y-5">
       <h1 className="sr-only">Cenários</h1>
 
-      <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3 text-xs text-slate-700 dark:text-[#A1A1AA] font-mono-num">
-          <span>Exibindo {filtered.length} cenários</span>
-          {(selectedCategory !== 'all' || query) && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="text-violet-700 dark:text-[#8B5CF6] hover:underline"
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {user && (
+            <div
+              role="tablist"
+              aria-label="Tipo de cenários"
+              className="inline-flex rounded-xl border border-slate-300 bg-slate-100 p-1 dark:border-white/10 dark:bg-white/[0.04]"
             >
-              Limpar filtros
-            </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'catalog'}
+                onClick={() => handleTabSwitch('catalog')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  activeTab === 'catalog'
+                    ? 'bg-white text-slate-950 shadow-xs dark:bg-[#7C3AED] dark:text-white'
+                    : 'text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Catálogo ({activeScenarios.length})</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'saved'}
+                onClick={() => handleTabSwitch('saved')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  activeTab === 'saved'
+                    ? 'bg-white text-slate-950 shadow-xs dark:bg-[#7C3AED] dark:text-white'
+                    : 'text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
+                }`}
+              >
+                <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Meus cenários salvos ({myScenarios.length})</span>
+              </button>
+            </div>
           )}
+
+          <div className="flex items-center gap-3 text-xs text-slate-700 dark:text-[#A1A1AA] font-mono-num">
+            <span>
+              {activeTab === 'saved'
+                ? `Exibindo ${filteredSavedScenarios.length} ${
+                    filteredSavedScenarios.length === 1 ? 'cenário salvo' : 'cenários salvos'
+                  }`
+                : `Exibindo ${filtered.length} cenários`}
+            </span>
+            {((activeTab === 'catalog' && selectedCategory !== 'all') || query) && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="text-violet-700 dark:text-[#8B5CF6] hover:underline"
+              >
+                Limpar filtros
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="relative w-full sm:w-80 shrink-0">
+        <div className="relative w-full lg:w-80 shrink-0">
           <Search
             className="w-4 h-4 text-slate-600 dark:text-[#A1A1AA] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
             aria-hidden="true"
@@ -100,7 +237,11 @@ export function ScenariosPage() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar cenário (ex.: Dubai, CEO, Paris)"
+            placeholder={
+              activeTab === 'saved'
+                ? 'Buscar nos meus cenários salvos...'
+                : 'Buscar cenário (ex.: Dubai, CEO, Paris)'
+            }
             className="w-full min-h-[40px] pl-10 pr-9 py-2 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 placeholder:text-slate-500 dark:bg-[#17171F] dark:border-white/15 dark:text-white dark:placeholder:text-[#A1A1AA]/70 focus:outline-none focus:border-[#8B5CF6] focus:ring-2 focus:ring-[#8B5CF6]/30"
           />
           {query && (
@@ -116,6 +257,111 @@ export function ScenariosPage() {
         </div>
       </div>
 
+      {activeTab === 'saved' && user ? (
+        loadingSaved ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="h-80 rounded-2xl border border-slate-200 bg-slate-100 animate-pulse dark:border-white/10 dark:bg-white/[0.04]"
+              />
+            ))}
+          </div>
+        ) : filteredSavedScenarios.length === 0 ? (
+          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-10 sm:p-12 text-center space-y-4">
+            <Bookmark className="h-8 w-8 mx-auto text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+            <h2 className="font-display text-lg font-semibold text-slate-950 dark:text-white">
+              {myScenarios.length === 0
+                ? 'Você ainda não salvou cenários personalizados'
+                : 'Nenhum cenário salvo encontrado'}
+            </h2>
+            <p className="text-sm text-slate-700 dark:text-[#A1A1AA] max-w-md mx-auto">
+              {myScenarios.length === 0
+                ? 'No modo Copiar foto você pode analisar qualquer referência e salvar o cenário aqui para reutilizar quantas vezes quiser.'
+                : 'Limpe a busca para visualizar todos os seus cenários salvos.'}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  className="px-5 py-2.5 rounded-xl border border-violet-700 text-xs font-semibold uppercase tracking-wider text-violet-950 hover:bg-violet-100 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15"
+                >
+                  Limpar busca
+                </button>
+              )}
+              <Link
+                to="/criar?modo=copiar"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110"
+              >
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Extrair cenário de uma foto</span>
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredSavedScenarios.map((item) => (
+              <article
+                key={item.id}
+                className="group rounded-2xl border border-slate-300 pf-card-surface dark:border-white/10 overflow-hidden flex flex-col shadow-sm transition-all duration-200 hover:border-violet-500/40 dark:hover:border-[#8B5CF6]/45"
+              >
+                <div className="relative aspect-[5/6] overflow-hidden bg-slate-900">
+                  {item.coverUrl ? (
+                    <ImageWithFallback
+                      src={item.coverUrl}
+                      alt={item.title}
+                      showSkeleton
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-[#151420] text-[#C4B5FD]">
+                      <Copy className="h-10 w-10 opacity-70" aria-hidden="true" />
+                    </div>
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#08080C]/85 via-transparent to-transparent" />
+                  <span className="absolute top-3 left-3 rounded-lg bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs">
+                    {item.hasPerson ? 'Com estilo e pose' : 'Só ambiente e luz'}
+                  </span>
+                </div>
+
+                <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                  <div>
+                    <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">Cenário salvo</p>
+                    <h2 className="mt-1 font-display text-base font-semibold text-slate-950 dark:text-white">
+                      {item.title}
+                    </h2>
+                    <p className="mt-1.5 text-sm text-slate-700 dark:text-[#A1A1AA] line-clamp-2">
+                      {item.description || item.environment}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Link
+                      to={`/criar?modo=copiar&cenarioSalvo=${item.id}`}
+                      className="flex-1 inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-violet-700 text-xs font-semibold uppercase tracking-wider text-violet-950 hover:bg-violet-100 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 transition-colors"
+                    >
+                      Usar cenário
+                    </Link>
+                    <button
+                      type="button"
+                      disabled={deletingId === item.id}
+                      onClick={() => void handleDeleteSaved(item.id)}
+                      aria-label={`Excluir cenário ${item.title}`}
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 text-slate-600 hover:border-red-500 hover:bg-red-50 hover:text-red-700 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:border-red-500/60 dark:hover:bg-red-500/15 dark:hover:text-red-300 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )
+      ) : (
+        <>
       {/* Mobile: compact category selector trigger (replaces 8 rows of wrapped buttons) */}
       <div className="flex sm:hidden items-center gap-2">
         <button
@@ -267,6 +513,8 @@ export function ScenariosPage() {
             </article>
           ))}
         </div>
+      )}
+        </>
       )}
 
       {/* Mobile category picker bottom sheet */}

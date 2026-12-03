@@ -157,6 +157,8 @@ export const COPY_QUICK_MODIFIERS: readonly CopyQuickModifier[] = [
   },
 ];
 
+export type CopyPreGoal = 'auto' | 'full' | 'scene_only' | 'custom';
+
 export const DEFAULT_COPY_INCLUDE_FLAGS: CopySceneIncludeFlags = {
   environment: true,
   lighting: true,
@@ -176,6 +178,107 @@ export function createCopyIncludeFlagsForChoice(withPersonStyle: boolean | null)
     };
   }
   return { ...DEFAULT_COPY_INCLUDE_FLAGS };
+}
+
+export function resolveFlagsForPreGoal(
+  goal: CopyPreGoal,
+  currentFlags: CopySceneIncludeFlags
+): CopySceneIncludeFlags {
+  if (goal === 'scene_only') {
+    return {
+      environment: true,
+      lighting: true,
+      style: true,
+      outfit: false,
+      pose: false,
+    };
+  }
+  if (goal === 'full' || goal === 'auto') {
+    return { ...DEFAULT_COPY_INCLUDE_FLAGS };
+  }
+  return { ...currentFlags };
+}
+
+export function inferPreGoalFromFlags(flags: CopySceneIncludeFlags): CopyPreGoal {
+  if (
+    flags.environment &&
+    flags.lighting &&
+    flags.style &&
+    !flags.outfit &&
+    !flags.pose
+  ) {
+    return 'scene_only';
+  }
+  if (
+    flags.environment &&
+    flags.lighting &&
+    flags.style &&
+    flags.outfit &&
+    flags.pose
+  ) {
+    return 'full';
+  }
+  return 'custom';
+}
+
+export function resolvePostDescribeCopyState(params: {
+  preGoal: CopyPreGoal;
+  preIncludeFlags: CopySceneIncludeFlags;
+  hasPerson: boolean;
+  baseFields: CopySceneFields;
+  personOutfit: string;
+  personPose: string;
+  personStyle: string;
+}): {
+  withPersonStyle: boolean | null;
+  includeFlags: CopySceneIncludeFlags;
+  fields: CopySceneFields;
+} {
+  if (params.preGoal === 'scene_only') {
+    return {
+      withPersonStyle: false,
+      includeFlags: createCopyIncludeFlagsForChoice(false),
+      fields: { ...params.baseFields },
+    };
+  }
+
+  if (params.preGoal === 'full') {
+    return {
+      withPersonStyle: true,
+      includeFlags: { ...DEFAULT_COPY_INCLUDE_FLAGS },
+      fields: params.hasPerson
+        ? {
+            ...params.baseFields,
+            outfit: params.personOutfit || params.baseFields.outfit,
+            pose: params.personPose || params.baseFields.pose,
+            style: params.personStyle || params.baseFields.style,
+          }
+        : { ...params.baseFields },
+    };
+  }
+
+  if (params.preGoal === 'custom') {
+    const keepPerson = params.preIncludeFlags.outfit || params.preIncludeFlags.pose;
+    return {
+      withPersonStyle: keepPerson,
+      includeFlags: { ...params.preIncludeFlags },
+      fields:
+        params.hasPerson && keepPerson
+          ? {
+              ...params.baseFields,
+              outfit: params.personOutfit || params.baseFields.outfit,
+              pose: params.personPose || params.baseFields.pose,
+              style: params.personStyle || params.baseFields.style,
+            }
+          : { ...params.baseFields },
+    };
+  }
+
+  return {
+    withPersonStyle: null,
+    includeFlags: { ...DEFAULT_COPY_INCLUDE_FLAGS },
+    fields: { ...params.baseFields },
+  };
 }
 
 export function validateCopyPhotoFile(file: { type: string; size: number }):

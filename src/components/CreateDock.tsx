@@ -534,54 +534,66 @@ export function CreateDock({
             )}
 
             {/* Iluminação, Estilo e Formato visual */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 pt-1 border-t border-slate-200 dark:border-white/10">
-              <div className="lg:col-span-4 space-y-1.5">
-                <label
-                  htmlFor="dock-custom-lighting"
-                  className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]"
-                >
-                  Iluminação
-                </label>
-                <select
-                  id="dock-custom-lighting"
-                  value={lighting}
-                  onChange={(e) => onLightingChange(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-950 focus:border-violet-700 focus:outline-none dark:border-white/15 dark:bg-[#0B0B10] dark:text-white dark:focus:border-[#8B5CF6]"
-                >
-                  {CUSTOMIZATION_OPTIONS.lighting.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
+            <div className="space-y-4 pt-2 border-t border-slate-200 dark:border-white/10">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-6 space-y-1.5">
+                  <span className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]">
+                    Iluminação
+                  </span>
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Iluminação">
+                    {CUSTOMIZATION_OPTIONS.lighting.map((opt) => {
+                      const selected = lighting === opt;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => onLightingChange(opt)}
+                          className={`rounded-xl border px-2.5 py-1.5 text-xs font-medium text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
+                            selected
+                              ? 'border-violet-600 bg-violet-50 text-violet-950 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/20 dark:text-white'
+                              : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-violet-500 hover:text-slate-950 dark:border-white/10 dark:bg-[#0B0B10] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6]/60 dark:hover:text-white'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="lg:col-span-6 space-y-1.5">
+                  <span className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]">
+                    Estilo fotográfico
+                  </span>
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Estilo fotográfico">
+                    {CUSTOMIZATION_OPTIONS.styles.map((opt) => {
+                      const selected = style === opt;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => onStyleChange(opt)}
+                          className={`rounded-xl border px-2.5 py-1.5 text-xs font-medium text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
+                            selected
+                              ? 'border-violet-600 bg-violet-50 text-violet-950 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/20 dark:text-white'
+                              : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-violet-500 hover:text-slate-950 dark:border-white/10 dark:bg-[#0B0B10] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6]/60 dark:hover:text-white'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
 
-              <div className="lg:col-span-4 space-y-1.5">
-                <label
-                  htmlFor="dock-custom-style"
-                  className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]"
-                >
-                  Estilo fotográfico
-                </label>
-                <select
-                  id="dock-custom-style"
-                  value={style}
-                  onChange={(e) => onStyleChange(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-950 focus:border-violet-700 focus:outline-none dark:border-white/15 dark:bg-[#0B0B10] dark:text-white dark:focus:border-[#8B5CF6]"
-                >
-                  {CUSTOMIZATION_OPTIONS.styles.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="sm:col-span-2 lg:col-span-4 space-y-1.5">
+              <div className="space-y-1.5">
                 <span className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]">
                   Proporção
                 </span>
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {CUSTOMIZATION_OPTIONS.aspectRatios.map((opt) => {
                     const selected = aspectRatio === opt.id;
                     const ui = ASPECT_RATIO_UI[opt.id] || {
@@ -594,15 +606,29 @@ export function CreateDock({
                         type="button"
                         aria-pressed={selected}
                         onClick={() => onAspectRatioChange(opt.id)}
-                        className={`flex flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-1.5 text-center transition-colors ${
+                        className={`flex items-center justify-center gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
                           selected
                             ? 'border-violet-600 bg-violet-50 text-violet-950 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/20 dark:text-white'
-                            : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-400 dark:border-white/10 dark:bg-[#0B0B10] dark:text-[#A1A1AA]'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-violet-500 hover:text-slate-950 dark:border-white/10 dark:bg-[#0B0B10] dark:text-[#A1A1AA] dark:hover:border-[#8B5CF6]/60 dark:hover:text-white'
                         }`}
                       >
-                        <span className="font-mono-num text-[11px] font-bold">{opt.id}</span>
-                        <span className="text-[10px] opacity-85 truncate max-w-full">
-                          {ui.shortName}
+                        <span
+                          aria-hidden="true"
+                          className="flex h-5 w-5 shrink-0 items-center justify-center"
+                        >
+                          <span
+                            className={`rounded-[3px] border-2 ${ui.frameClass} ${
+                              selected
+                                ? 'border-violet-700 bg-violet-500/20 dark:border-[#C4B5FD]'
+                                : 'border-slate-400 dark:border-white/35'
+                            }`}
+                          />
+                        </span>
+                        <span className="min-w-0 leading-tight">
+                          <span className="block font-mono-num text-xs font-bold">{opt.id}</span>
+                          <span className="block text-[10px] opacity-85 truncate">
+                            {ui.shortName}
+                          </span>
                         </span>
                       </button>
                     );
@@ -656,7 +682,7 @@ export function CreateDock({
           }}
           className="pf-dock-glow rounded-2xl p-[1.5px] shadow-2xl shadow-slate-900/15 dark:shadow-black/80"
         >
-          <div className="relative z-10 rounded-[calc(1rem-1.5px)] bg-white p-2.5 sm:p-3 dark:bg-[#13121A] space-y-2">
+          <div className="relative z-10 rounded-[calc(1rem-1.5px)] bg-white p-2 sm:p-3 dark:bg-[#13121A] space-y-2">
           {generating && generationProgress && (
             <div
               data-testid="create-dock-progress"
@@ -789,9 +815,9 @@ export function CreateDock({
           )}
 
           {/* Linha 2: Controles inline + Botão Criar */}
-          <div className="mt-2 flex items-center justify-between gap-1.5 sm:gap-2 border-t border-slate-200/80 pt-2 dark:border-white/10">
-            <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
-              {/* Seletor de Modo: Cenário | Livre | Vídeo */}
+          <div className="mt-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-t border-slate-200/80 pt-2 dark:border-white/10">
+            <div className="flex min-w-0 flex-wrap sm:flex-nowrap items-center gap-1 sm:gap-1.5">
+              {/* Seletor de Modo: Cenário | Livre | Copiar */}
               <div
                 role="group"
                 aria-label="Modo de criação"
@@ -804,13 +830,13 @@ export function CreateDock({
                     onDockKindChange('preset');
                     onModeChange('preset');
                   }}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
                     isPreset
                       ? 'bg-white text-slate-950 shadow-xs dark:bg-[#7C3AED] dark:text-white'
                       : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
                   }`}
                 >
-                  <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ImageIcon className="hidden sm:inline h-3.5 w-3.5" aria-hidden="true" />
                   <span>Cenário</span>
                 </button>
                 <button
@@ -820,14 +846,30 @@ export function CreateDock({
                     onDockKindChange('free');
                     onModeChange('free');
                   }}
-                  className={`inline-flex items-center gap-1 rounded-lg px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
                     isFree
                       ? 'bg-white text-slate-950 shadow-xs dark:bg-[#7C3AED] dark:text-white'
                       : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
                   }`}
                 >
-                  <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
+                  <PenLine className="hidden sm:inline h-3.5 w-3.5" aria-hidden="true" />
                   <span>Livre</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={isCopy}
+                  onClick={() => {
+                    onDockKindChange('copy');
+                    onModeChange('copy');
+                  }}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
+                    isCopy
+                      ? 'bg-white text-slate-950 shadow-xs dark:bg-[#7C3AED] dark:text-white'
+                      : 'text-slate-600 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
+                  }`}
+                >
+                  <Copy className="hidden sm:inline h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Copiar</span>
                 </button>
               </div>
 
@@ -836,13 +878,13 @@ export function CreateDock({
                 type="button"
                 onClick={() => setSettingsOpen((prev) => !prev)}
                 aria-expanded={settingsOpen}
-                className={`inline-flex shrink-0 items-center gap-1 sm:gap-1.5 rounded-xl border px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
+                className={`inline-flex shrink-0 items-center gap-1 sm:gap-1.5 rounded-xl border px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
                   settingsOpen || customizedCount > 0
                     ? 'border-violet-600/50 bg-violet-50 text-violet-900 dark:border-[#8B5CF6]/60 dark:bg-[#7C3AED]/20 dark:text-white'
                     : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-[#D4D4D8] dark:hover:border-white/25'
                 }`}
               >
-                <SlidersHorizontal className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                <SlidersHorizontal className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
                 <span>Ajustes</span>
                 {customizedCount > 0 && (
                   <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-violet-700 px-1 text-[10px] font-bold text-white dark:bg-[#A855F7]">

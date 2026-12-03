@@ -60,12 +60,15 @@ import { ImageWithFallback } from '../components/ImageWithFallback';
 import { MediaCardSkeletonGrid } from '../components/CardSkeleton';
 import { ProfileAvatar } from '../components/ProfileAvatar';
 import { CreateDock, type CreateDockKind } from '../components/CreateDock';
-import { CopyScenePanel, type CopySceneFields } from '../components/CopyScenePanel';
+import { CopyScenePanel, type CopyPreGoal, type CopySceneFields } from '../components/CopyScenePanel';
 import {
   applyCopyMoodAndCameraToFields,
   composeCopySceneFieldsForPrompt,
   createCopyIncludeFlagsForChoice,
   DEFAULT_COPY_INCLUDE_FLAGS,
+  inferPreGoalFromFlags,
+  resolveFlagsForPreGoal,
+  resolvePostDescribeCopyState,
   type CopySceneElementKey,
   type CopySceneIncludeFlags,
 } from '../shared/copySceneOptions';
@@ -94,6 +97,33 @@ const LOADING_MESSAGES = [
   'Montando o cenário...',
   'Ajustando a luz...',
   'Preservando texturas naturais...',
+];
+
+const FREE_PROMPT_STARTERS: Array<{ title: string; subtitle: string; prompt: string }> = [
+  {
+    title: 'Executivo em cobertura',
+    subtitle: 'Editorial moderno · Pôr do sol',
+    prompt:
+      'Retrato editorial masculino/feminino em cobertura panorâmica de cidade moderna ao pôr do sol, roupa social elegante bem ajustada, luz dourada lateral suave, profundidade de campo cinematográfica 50mm.',
+  },
+  {
+    title: 'Café em Paris',
+    subtitle: 'Espontâneo · Luz da manhã',
+    prompt:
+      'Foto espontânea em bistrô parisiense charmoso na calçada, xícara de café na mesa, luz natural suave da manhã, vestimenta casual elegante em tons neutros, lente 35mm com desfoque suave ao fundo.',
+  },
+  {
+    title: 'Estúdio P&B Clássico',
+    subtitle: 'Alto contraste · Retrato',
+    prompt:
+      'Retrato clássico de estúdio em preto e branco de alto contraste, fundo escuro neutro, iluminação lateral dramática estilo Rembrandt valorizando traços naturais do rosto, foco nítido nos olhos.',
+  },
+  {
+    title: 'Mirante ao entardecer',
+    subtitle: 'Hora azul · Cinema',
+    prompt:
+      'Foto cinematográfica em mirante elevado durante a hora azul com luzes da cidade acendendo ao fundo, expressão serena e postura natural, cores fílmicas equilibradas.',
+  },
 ];
 
 export function CreatePage() {
@@ -476,6 +506,10 @@ export function CreatePage() {
   const [copyFields, setCopyFields] = useState<CopySceneFields>(emptyCopyFields);
   const [copyBaseFields, setCopyBaseFields] = useState<CopySceneFields>(emptyCopyFields);
   const [copyWithPersonStyle, setCopyWithPersonStyle] = useState<boolean | null>(null);
+  const [copyPreGoal, setCopyPreGoal] = useState<CopyPreGoal>('auto');
+  const [copyActiveTab, setCopyActiveTab] = useState<'editor' | 'saved'>(() =>
+    searchParams.get('aba') === 'salvos' ? 'saved' : 'editor'
+  );
   const [copyIncludeFlags, setCopyIncludeFlags] = useState<CopySceneIncludeFlags>(DEFAULT_COPY_INCLUDE_FLAGS);
   const [copyVariation, setCopyVariation] = useState<string | null>(null);
   const [copyCameraPreset, setCopyCameraPreset] = useState<string | null>(null);
@@ -512,6 +546,13 @@ export function CreatePage() {
     }
   }, [mode, myScenariosLoaded, loadMyScenarios]);
 
+  useEffect(() => {
+    const aba = searchParams.get('aba');
+    if (aba === 'salvos') {
+      setCopyActiveTab('saved');
+    }
+  }, [searchParams]);
+
   const resetCopyDescription = () => {
     setCopyDescription(null);
     setCopyDescribeError(null);
@@ -519,6 +560,7 @@ export function CreatePage() {
     setCopyFields(emptyCopyFields);
     setCopyBaseFields(emptyCopyFields);
     setCopyWithPersonStyle(null);
+    setCopyPreGoal('auto');
     setCopyIncludeFlags(DEFAULT_COPY_INCLUDE_FLAGS);
     setCopyVariation(null);
     setCopyCameraPreset(null);
@@ -548,18 +590,27 @@ export function CreatePage() {
     try {
       const result = await describeUserSceneFromFile(copyPhoto.file);
       setCopyDescription(result);
-      const fields: CopySceneFields = {
+      const baseFields: CopySceneFields = {
         outfit: result.outfit,
         environment: result.environment,
         pose: result.pose,
         lighting: result.lighting,
         style: result.style,
       };
-      setCopyFields(fields);
-      setCopyBaseFields(fields);
+      const postState = resolvePostDescribeCopyState({
+        preGoal: copyPreGoal,
+        preIncludeFlags: copyIncludeFlags,
+        hasPerson: result.hasPerson,
+        baseFields,
+        personOutfit: result.personOutfit,
+        personPose: result.personPose,
+        personStyle: result.personStyle,
+      });
+      setCopyBaseFields(baseFields);
+      setCopyFields(postState.fields);
       setCopyTitle(result.title);
-      setCopyWithPersonStyle(null);
-      setCopyIncludeFlags(DEFAULT_COPY_INCLUDE_FLAGS);
+      setCopyWithPersonStyle(postState.withPersonStyle);
+      setCopyIncludeFlags(postState.includeFlags);
       setCopyVariation(null);
       setCopyCameraPreset(null);
       setCopyFramingPreset(null);
@@ -594,8 +645,19 @@ export function CreatePage() {
     }
   };
 
+  const handleCopyPreGoalChange = (goal: CopyPreGoal) => {
+    setCopyPreGoal(goal);
+    setCopyIncludeFlags((prev) => resolveFlagsForPreGoal(goal, prev));
+  };
+
   const handleCopyIncludeFlagToggle = (key: CopySceneElementKey) => {
-    setCopyIncludeFlags((prev) => ({ ...prev, [key]: !prev[key] }));
+    setCopyIncludeFlags((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      if (copyDescription === null) {
+        setCopyPreGoal(inferPreGoalFromFlags(next));
+      }
+      return next;
+    });
   };
 
   const handleCopyVariationChange = (id: string | null) => {
@@ -801,8 +863,22 @@ export function CreatePage() {
     setCopyExtraNote('');
     setCopySavedNotice(false);
     setCopyDescribeError(null);
+    setCopyActiveTab('editor');
     if (mode !== 'copy') handleModeSwitch('copy');
   };
+
+  useEffect(() => {
+    const requestedSavedId = searchParams.get('cenarioSalvo');
+    if (!requestedSavedId || !myScenariosLoaded) return;
+    const match = myScenarios.find((item) => item.id === requestedSavedId);
+    if (match) {
+      handleCopyLoadScenario(match);
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('cenarioSalvo');
+      setSearchParams(nextParams, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myScenariosLoaded, myScenarios, searchParams]);
 
   const handleCopyDeleteScenario = async (id: string) => {
     try {
@@ -834,6 +910,8 @@ export function CreatePage() {
     onFieldsChange: setCopyFields,
     withPersonStyle: copyWithPersonStyle,
     onChoosePersonStyle: handleCopyChoosePersonStyle,
+    preGoal: copyPreGoal,
+    onPreGoalChange: handleCopyPreGoalChange,
     includeFlags: copyIncludeFlags,
     onIncludeFlagToggle: handleCopyIncludeFlagToggle,
     variation: copyVariation,
@@ -859,6 +937,17 @@ export function CreatePage() {
     onSaveScenario: handleCopySaveScenario,
     saving: copySaving,
     savedNotice: copySavedNotice,
+    activeTab: copyActiveTab,
+    onTabChange: (tab: 'editor' | 'saved') => {
+      setCopyActiveTab(tab);
+      const nextParams = new URLSearchParams(searchParams);
+      if (tab === 'saved') {
+        nextParams.set('aba', 'salvos');
+      } else {
+        nextParams.delete('aba');
+      }
+      setSearchParams(nextParams, { replace: true });
+    },
     myScenarios,
     myScenariosLoading,
     onLoadScenario: handleCopyLoadScenario,
@@ -1271,76 +1360,225 @@ export function CreatePage() {
               testId="create-library-skeleton-grid"
             />
           ) : filteredLibraryItems.length === 0 && !generating ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 dark:border-white/12 dark:bg-[#121119]/80 px-6 py-10 sm:py-14 text-center space-y-4">
-              <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-[#A855F7]">
-                <ImageIcon className="w-6 h-6" aria-hidden="true" />
-              </div>
+            libraryItems.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#13121A] p-4 sm:p-6">
+                {mode === 'preset' && selectedScenario ? (
+                  <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch">
+                    {/* Prévia do cenário ativo */}
+                    <div className="lg:col-span-5 overflow-hidden rounded-2xl border border-slate-200 bg-slate-950 dark:border-white/12 flex flex-col">
+                      <div className="relative aspect-[4/5] lg:aspect-auto lg:flex-1 lg:min-h-[360px] w-full overflow-hidden">
+                        <ImageWithFallback
+                          src={getMediaUrl(selectedScenario.image)}
+                          alt={selectedScenario.title}
+                          showSkeleton
+                          className="h-full w-full object-cover object-top"
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent"
+                        />
+                        <div className="absolute inset-x-0 bottom-0 p-4 space-y-1">
+                          <span className="block text-[11px] font-semibold uppercase tracking-wider text-[#C4B5FD]">
+                            {selectedScenario.categoryName}
+                          </span>
+                          <h2 className="font-display text-lg font-bold text-white leading-snug">
+                            {selectedScenario.title}
+                          </h2>
+                          <p className="text-xs text-white/80 line-clamp-2">
+                            {selectedScenario.description}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-[#0E0D14] px-3.5 py-2.5 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => setScenarioPickerOpen(true)}
+                          className="inline-flex items-center gap-1.5 font-semibold text-[#C4B5FD] hover:text-white"
+                        >
+                          <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Explorar todos ({activeScenarios.length})</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleModeSwitch('copy')}
+                          className="inline-flex items-center gap-1 text-white/80 hover:text-white"
+                        >
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Copiar foto</span>
+                        </button>
+                      </div>
+                    </div>
 
-              {libraryItems.length === 0 ? (
-                <div className="mx-auto max-w-md space-y-2">
-                  <h3 className="font-display text-base sm:text-lg font-semibold text-slate-950 dark:text-white">
-                    Sua biblioteca de criações começa aqui
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-[#A1A1AA] leading-relaxed">
-                    Todas as fotografias geradas aparecem organizadas neste espaço e ficam salvas automaticamente no seu Meu Espaço. Use a barra inferior para escolher um cenário ou descrever sua cena.
-                  </p>
-                </div>
-              ) : (
-                <div className="mx-auto max-w-md space-y-2">
-                  <h3 className="font-display text-base font-semibold text-slate-950 dark:text-white">
-                    Nenhuma foto encontrada com esse filtro
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
-                    Tente limpar a busca ou voltar para a aba Todas.
-                  </p>
-                </div>
-              )}
+                    {/* Estúdio interativo de escolha rápida */}
+                    <div className="lg:col-span-7 flex flex-col justify-between gap-4">
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h2 className="font-display text-base font-bold text-slate-950 dark:text-white">
+                              Escolha um cenário rápido ou personalize na barra abaixo
+                            </h2>
+                            <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+                              Toque em qualquer miniatura para atualizar o estúdio na hora.
+                            </p>
+                          </div>
+                        </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-                {libraryItems.length === 0 ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleModeSwitch('preset');
-                        setScenarioPickerOpen(true);
-                      }}
-                      className="inline-flex items-center gap-2 rounded-xl border border-violet-700 bg-white px-4 py-2 text-xs font-semibold text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:bg-[#191824] dark:text-white dark:hover:bg-[#7C3AED]/20 transition-colors"
-                    >
-                      <LayoutGrid className="w-4 h-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
-                      <span>Escolher cenário vendo as fotos</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleModeSwitch('free')}
-                      className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:border-violet-600 dark:border-white/12 dark:bg-transparent dark:text-[#D4D4D8] dark:hover:text-white transition-colors"
-                    >
-                      <PenLine className="w-4 h-4" aria-hidden="true" />
-                      <span>Modo Criação Livre</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleModeSwitch('copy')}
-                      className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:border-violet-600 dark:border-white/12 dark:bg-transparent dark:text-[#D4D4D8] dark:hover:text-white transition-colors"
-                    >
-                      <Copy className="w-4 h-4" aria-hidden="true" />
-                      <span>Copiar foto</span>
-                    </button>
-                  </>
+                        {/* Categorias rápidas */}
+                        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                          <button
+                            type="button"
+                            onClick={() => handleCategoryChange('all')}
+                            className={`shrink-0 rounded-xl border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                              selectedCategoryFilter === 'all'
+                                ? 'border-violet-600 bg-violet-600 text-white dark:border-[#8B5CF6] dark:bg-[#7C3AED]'
+                                : 'border-slate-300 bg-slate-50 text-slate-700 hover:border-violet-500 dark:border-white/12 dark:bg-[#0B0B10] dark:text-[#D4D4D8] dark:hover:text-white'
+                            }`}
+                          >
+                            Todas
+                          </button>
+                          {categories.slice(0, 6).map((cat) => {
+                            const active = selectedCategoryFilter === cat.id;
+                            return (
+                              <button
+                                key={cat.id}
+                                type="button"
+                                onClick={() => handleCategoryChange(cat.id)}
+                                className={`shrink-0 rounded-xl border px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                                  active
+                                    ? 'border-violet-600 bg-violet-600 text-white dark:border-[#8B5CF6] dark:bg-[#7C3AED]'
+                                    : 'border-slate-300 bg-slate-50 text-slate-700 hover:border-violet-500 dark:border-white/12 dark:bg-[#0B0B10] dark:text-[#D4D4D8] dark:hover:text-white'
+                                }`}
+                              >
+                                {cat.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* Grade de seleção rápida (6 cenários) */}
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                          {filteredScenarios.slice(0, 6).map((s) => {
+                            const isSelected = s.id === selectedScenarioId;
+                            return (
+                              <button
+                                key={s.id}
+                                type="button"
+                                aria-pressed={isSelected}
+                                onClick={() => setSelectedScenarioId(s.id)}
+                                className={`group relative overflow-hidden rounded-xl border text-left transition-all ${
+                                  isSelected
+                                    ? 'border-violet-600 ring-2 ring-violet-600/35 dark:border-[#8B5CF6]'
+                                    : 'border-slate-200 bg-slate-50 hover:border-violet-500 dark:border-white/10 dark:bg-[#0B0B10]'
+                                }`}
+                              >
+                                <div className="relative aspect-[4/3] overflow-hidden bg-slate-900">
+                                  <ImageWithFallback
+                                    src={getMediaUrl(s.image)}
+                                    alt={s.title}
+                                    showSkeleton
+                                    className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.04]"
+                                  />
+                                  <div
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent"
+                                  />
+                                  {isSelected && (
+                                    <span className="absolute right-1.5 top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#7C3AED] text-white shadow">
+                                      <Check className="h-3 w-3" aria-hidden="true" />
+                                    </span>
+                                  )}
+                                  <span className="absolute inset-x-2 bottom-1.5 truncate text-[11px] font-semibold text-white">
+                                    {s.title}
+                                  </span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-[#0E0D14]">
+                        <span className="text-slate-600 dark:text-[#A1A1AA]">
+                          Modelo ativo: <strong className="text-slate-950 dark:text-white">{modelLabel}</strong> · Proporção{' '}
+                          <strong className="text-slate-950 dark:text-white">{aspectRatio}</strong>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleModeSwitch('free')}
+                          className="inline-flex items-center gap-1 font-semibold text-violet-700 hover:underline dark:text-[#C4B5FD]"
+                        >
+                          <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Prefiro escrever do zero</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLibraryFilter('all');
-                      setLibraryQuery('');
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-violet-700 px-4 py-2 text-xs font-semibold text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15"
-                  >
-                    Limpar filtros
-                  </button>
+                  <div className="space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div>
+                        <h2 className="font-display text-base sm:text-lg font-bold text-slate-950 dark:text-white">
+                          Ideias prontas para começar na Criação Livre
+                        </h2>
+                        <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+                          Clique em qualquer modelo abaixo para preencher a barra e personalizar do seu jeito.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleModeSwitch('preset')}
+                        className="inline-flex items-center gap-1.5 self-start rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:border-violet-600 dark:border-white/15 dark:bg-[#191824] dark:text-white"
+                      >
+                        <LayoutGrid className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                        <span>Voltar aos cenários prontos</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {FREE_PROMPT_STARTERS.map((starter) => (
+                        <button
+                          key={starter.title}
+                          type="button"
+                          onClick={() => setFreePrompt(starter.prompt)}
+                          className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-left transition-colors hover:border-violet-500 hover:bg-violet-50/40 dark:border-white/10 dark:bg-[#0B0B10] dark:hover:border-[#8B5CF6] dark:hover:bg-[#191824]"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-950 dark:text-white">
+                              {starter.title}
+                            </span>
+                            <span className="text-[11px] font-medium text-violet-700 dark:text-[#C4B5FD]">
+                              {starter.subtitle}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 text-xs text-slate-600 dark:text-[#A1A1AA] line-clamp-2">
+                            {starter.prompt}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
               </div>
-            </div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white/80 dark:border-white/12 dark:bg-[#121119]/80 px-6 py-10 text-center space-y-3">
+                <h3 className="font-display text-base font-semibold text-slate-950 dark:text-white">
+                  Nenhuma foto encontrada com esse filtro
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+                  Tente limpar a busca ou voltar para a aba Todas.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLibraryFilter('all');
+                    setLibraryQuery('');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-violet-700 px-4 py-2 text-xs font-semibold text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15"
+                >
+                  Limpar filtros
+                </button>
+              </div>
+            )
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
               {generating && (
@@ -1446,31 +1684,52 @@ export function CreatePage() {
                       </span>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={isToggling}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void handleToggleItemFavorite(item.id);
-                      }}
-                      aria-label={item.favorite ? 'Remover dos favoritos' : 'Favoritar foto'}
-                      className={`absolute top-2.5 right-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-sm transition-colors ${
-                        item.favorite
-                          ? 'border-pink-400/60 bg-pink-500/25 text-white'
-                          : 'border-white/15 bg-[#08080C]/70 text-white/85 hover:bg-[#08080C] hover:text-white'
-                      }`}
-                    >
-                      {isToggling ? (
-                        <ButtonSpinner size="sm" />
-                      ) : (
-                        <Heart
-                          className={`w-3.5 h-3.5 ${
-                            item.favorite ? 'fill-[#EC4899] text-[#EC4899]' : ''
-                          }`}
-                          aria-hidden="true"
-                        />
-                      )}
-                    </button>
+                    <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                      <Link
+                        to={`/studio?foto=${item.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        aria-label={`Editar ${item.scenarioTitle} no Studio`}
+                        title="Editar no Studio"
+                        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-[#08080C]/75 text-white/90 backdrop-blur-sm transition-all hover:bg-[#7C3AED] hover:text-white"
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                      </Link>
+                      <a
+                        href={getMediaUrl(item.url)}
+                        download={`promptface-${item.id}.png`}
+                        onClick={(e) => e.stopPropagation()}
+                        aria-label={`Baixar ${item.scenarioTitle}`}
+                        title="Baixar foto"
+                        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-[#08080C]/75 text-white/90 backdrop-blur-sm transition-all hover:bg-[#7C3AED] hover:text-white"
+                      >
+                        <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                      </a>
+                      <button
+                        type="button"
+                        disabled={isToggling}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleToggleItemFavorite(item.id);
+                        }}
+                        aria-label={item.favorite ? 'Remover dos favoritos' : 'Favoritar foto'}
+                        className={`inline-flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-sm transition-colors ${
+                          item.favorite
+                            ? 'border-pink-400/60 bg-pink-500/25 text-white'
+                            : 'border-white/15 bg-[#08080C]/70 text-white/85 hover:bg-[#08080C] hover:text-white'
+                        }`}
+                      >
+                        {isToggling ? (
+                          <ButtonSpinner size="sm" />
+                        ) : (
+                          <Heart
+                            className={`w-3.5 h-3.5 ${
+                              item.favorite ? 'fill-[#EC4899] text-[#EC4899]' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+                    </div>
                   </motion.article>
                 );
               })}

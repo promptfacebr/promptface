@@ -6,7 +6,10 @@ import {
   createCopyIncludeFlagsForChoice,
   DEFAULT_COPY_INCLUDE_FLAGS,
   filterUserScenarios,
+  inferPreGoalFromFlags,
   MAX_COPY_PHOTO_BYTES,
+  resolveFlagsForPreGoal,
+  resolvePostDescribeCopyState,
   validateCopyPhotoFile,
   type CopySceneFields,
 } from './copySceneOptions';
@@ -48,6 +51,61 @@ test('createCopyIncludeFlagsForChoice disables outfit and pose when copying only
 
   const fullCopy = createCopyIncludeFlagsForChoice(true);
   assert.deepEqual(fullCopy, DEFAULT_COPY_INCLUDE_FLAGS);
+});
+
+test('resolveFlagsForPreGoal and inferPreGoalFromFlags round-trip cleanly', () => {
+  const sceneOnly = resolveFlagsForPreGoal('scene_only', DEFAULT_COPY_INCLUDE_FLAGS);
+  assert.equal(sceneOnly.outfit, false);
+  assert.equal(sceneOnly.pose, false);
+  assert.equal(sceneOnly.environment, true);
+  assert.equal(inferPreGoalFromFlags(sceneOnly), 'scene_only');
+
+  const full = resolveFlagsForPreGoal('full', sceneOnly);
+  assert.deepEqual(full, DEFAULT_COPY_INCLUDE_FLAGS);
+  assert.equal(inferPreGoalFromFlags(full), 'full');
+
+  const custom = { ...DEFAULT_COPY_INCLUDE_FLAGS, lighting: false };
+  assert.equal(inferPreGoalFromFlags(custom), 'custom');
+});
+
+test('resolvePostDescribeCopyState preserves pre-analysis choices after extraction', () => {
+  const sceneOnlyResult = resolvePostDescribeCopyState({
+    preGoal: 'scene_only',
+    preIncludeFlags: { ...DEFAULT_COPY_INCLUDE_FLAGS, outfit: false, pose: false },
+    hasPerson: true,
+    baseFields: sampleBase,
+    personOutfit: 'terno preto',
+    personPose: 'sentado',
+    personStyle: 'editorial',
+  });
+  assert.equal(sceneOnlyResult.withPersonStyle, false);
+  assert.equal(sceneOnlyResult.includeFlags.outfit, false);
+  assert.equal(sceneOnlyResult.fields.outfit, sampleBase.outfit);
+
+  const fullResult = resolvePostDescribeCopyState({
+    preGoal: 'full',
+    preIncludeFlags: DEFAULT_COPY_INCLUDE_FLAGS,
+    hasPerson: true,
+    baseFields: sampleBase,
+    personOutfit: 'terno preto',
+    personPose: 'sentado',
+    personStyle: 'editorial 85mm',
+  });
+  assert.equal(fullResult.withPersonStyle, true);
+  assert.equal(fullResult.fields.outfit, 'terno preto');
+  assert.equal(fullResult.fields.pose, 'sentado');
+  assert.equal(fullResult.fields.style, 'editorial 85mm');
+
+  const autoResult = resolvePostDescribeCopyState({
+    preGoal: 'auto',
+    preIncludeFlags: DEFAULT_COPY_INCLUDE_FLAGS,
+    hasPerson: true,
+    baseFields: sampleBase,
+    personOutfit: 'terno preto',
+    personPose: 'sentado',
+    personStyle: 'editorial',
+  });
+  assert.equal(autoResult.withPersonStyle, null);
 });
 
 test('applyCopyMoodAndCameraToFields updates lighting, rain suffix, and camera style cleanly', () => {
