@@ -259,7 +259,7 @@ export function ScenariosPage() {
 
       {activeTab === 'saved' && user ? (
         loadingSaved ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             {Array.from({ length: 3 }).map((_, idx) => (
               <div
                 key={idx}
@@ -300,7 +300,7 @@ export function ScenariosPage() {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             {filteredSavedScenarios.map((item) => (
               <article
                 key={item.id}
@@ -327,7 +327,7 @@ export function ScenariosPage() {
                   </span>
                 </div>
 
-                <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                   <div>
                     <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">Cenário salvo</p>
                     <h2 className="mt-1 font-display text-base font-semibold text-slate-950 dark:text-white">
@@ -404,45 +404,37 @@ export function ScenariosPage() {
         )}
       </div>
 
-      {/* Desktop / Tablet: Category tabs cleanly wrapped in rows */}
-      <div
-        role="tablist"
-        aria-label="Categorias de cenários"
-        className="hidden sm:flex flex-wrap gap-2"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={selectedCategory === 'all'}
-          onClick={() => handleCategorySelect('all')}
-          className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-            selectedCategory === 'all'
-              ? 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-[#7C3AED]/25'
-              : 'bg-white text-slate-800 border border-slate-300 hover:text-slate-950 hover:border-slate-500 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:border-white/10 dark:hover:text-white'
-          }`}
+      {/* Desktop / Tablet: compact category dropdown (one line, no pill wall) */}
+      <div className="hidden sm:flex items-center gap-2">
+        <label
+          htmlFor="scenarios-category"
+          className="flex items-center gap-2 text-sm text-slate-700 dark:text-[#A1A1AA] shrink-0"
         >
-          Todas ({activeScenarios.length})
-        </button>
-
-        {categories.map((cat) => {
-          const active = selectedCategory === cat.id;
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => handleCategorySelect(cat.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                active
-                  ? 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-[#7C3AED]/25'
-                  : 'bg-white text-slate-800 border border-slate-300 hover:text-slate-950 hover:border-slate-500 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:border-white/10 dark:hover:text-white'
-              }`}
-            >
-              {cat.name}
-            </button>
-          );
-        })}
+          <SlidersHorizontal
+            className="w-4 h-4 text-violet-700 dark:text-[#A855F7]"
+            aria-hidden="true"
+          />
+          Categoria:
+        </label>
+        <div className="relative">
+          <select
+            id="scenarios-category"
+            value={selectedCategory}
+            onChange={(e) => handleCategorySelect(e.target.value)}
+            className="min-h-[40px] pl-3.5 pr-9 py-2 rounded-xl bg-white border border-slate-300 text-sm font-medium text-slate-900 dark:bg-[#17171F] dark:border-white/15 dark:text-white focus:outline-none focus:border-[#8B5CF6] focus:ring-2 focus:ring-[#8B5CF6]/30 appearance-none cursor-pointer"
+          >
+            <option value="all">Todas ({activeScenarios.length})</option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name} ({categoryCounts[cat.id] || 0})
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className="w-4 h-4 text-slate-600 dark:text-[#A1A1AA] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
+        </div>
       </div>
 
       {filtered.length === 0 ? (
@@ -470,7 +462,7 @@ export function ScenariosPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
           {filtered.map((scenario, idx) => (
             <article
               key={scenario.id}
@@ -492,7 +484,7 @@ export function ScenariosPage() {
                 </span>
               </div>
 
-              <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+              <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                 <div>
                   <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">{scenario.categoryName}</p>
                   <h2 className="mt-1 font-display text-base font-semibold text-slate-950 dark:text-white">
