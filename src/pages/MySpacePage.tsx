@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import JSZip from 'jszip';
 import {
   Archive,
+  Bookmark,
   Camera,
   Check,
   CheckSquare,
@@ -14,11 +15,13 @@ import {
   Folder,
   FolderInput,
   FolderPlus,
+  Gift,
   Heart,
   HelpCircle,
   History,
   ImagePlus,
   Info,
+  LogOut,
   Maximize2,
   MessageCircle,
   MoreVertical,
@@ -67,17 +70,12 @@ import { MySpaceActivityHistory } from '../components/MySpaceActivityHistory';
 import { MySpacePromptLibrarySection } from '../components/MySpacePromptLibrarySection';
 import { PhotoLightboxModal } from '../components/PhotoLightboxModal';
 import { PhotoComparisonModal } from '../components/PhotoComparisonModal';
+import { FloatingBatchToolbar } from '../components/FloatingBatchToolbar';
 import { MySpaceOnboardingTour } from '../components/MySpaceOnboardingTour';
 import { ButtonSpinner } from '../components/ButtonSpinner';
 import { ProfileAvatar } from '../components/ProfileAvatar';
 import { Tooltip } from '../components/Tooltip';
-import { normalizePromptPlanTier } from '../shared/promptLibrary';
-import {
-  MY_SPACE_PRIMARY_TABS,
-  formatPlanDisplayName,
-  normalizeMySpaceTab,
-  type MySpaceTabId,
-} from '../shared/mySpaceLayout';
+import { loadPromptLibraryState, normalizePromptPlanTier } from '../shared/promptLibrary';
 import { resolveProfileAvatarDisplay } from '../shared/defaultAvatars';
 import type { VisualProfileData } from '../shared/rules';
 import { getPreferredAiModelOption } from '../shared/aiModels';
@@ -152,7 +150,16 @@ function errorMessage(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
 }
 
-type TabId = MySpaceTabId;
+type TabId =
+  | 'resumo'
+  | 'fotos'
+  | 'favoritos'
+  | 'prompts'
+  | 'historico'
+  | 'referencias'
+  | 'perfil'
+  | 'creditos'
+  | 'assinatura';
 
 interface GenerationItem {
   id: string;
@@ -204,15 +211,15 @@ interface PaymentItem {
 }
 
 export function MySpacePage() {
-  const { user, config, getMediaUrl, effectivePlanId, isPlanOverrideActive } = useAuth();
+  const { user, config, getMediaUrl, logout, effectivePlanId, isPlanOverrideActive } = useAuth();
   const { addToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  const rawTab = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState<TabId>(() => normalizeMySpaceTab(rawTab));
-
-  useEffect(() => {
-    setActiveTab(normalizeMySpaceTab(rawTab));
-  }, [rawTab]);
+  const rawTab = searchParams.get('tab') as TabId | null;
+  // Abas de geração/créditos foram removidas (em breve): qualquer link antigo
+  // para elas cai no "Meus prompts".
+  const visibleTabs: TabId[] = ['prompts', 'assinatura', 'perfil', 'referencias', 'resumo', 'historico'];
+  const initialTab = rawTab && visibleTabs.includes(rawTab) ? rawTab : 'prompts';
+  const [activeTab, setActiveTab] = useState<TabId>(initialTab);
 
   const [generations, setGenerations] = useState<GenerationItem[]>([]);
   const [userScenarios, setUserScenarios] = useState<UserScenarioItem[]>([]);
@@ -400,10 +407,10 @@ export function MySpacePage() {
       folderFilter,
       tagFilter,
       dateFilter,
-      onlyFavorites,
+      onlyFavorites: activeTab === 'favoritos' || onlyFavorites,
       folders,
     });
-  }, [generations, folders, onlyFavorites, categoryFilter, folderFilter, tagFilter, dateFilter, searchQuery]);
+  }, [generations, folders, activeTab, onlyFavorites, categoryFilter, folderFilter, tagFilter, dateFilter, searchQuery]);
 
   const closeOnboardingTour = useCallback(() => {
     setTourOpen(false);
@@ -1106,60 +1113,59 @@ export function MySpacePage() {
     );
   };
 
+  const tabs: { id: TabId; label: string }[] = [
+    { id: 'prompts', label: 'Meus prompts' },
+    { id: 'assinatura', label: 'Meu plano' },
+    { id: 'perfil', label: 'Perfil visual' },
+    { id: 'referencias', label: 'Referências faciais' },
+    { id: 'resumo', label: 'Resumo' },
+    { id: 'historico', label: 'Histórico de gerações' },
+  ];
+
+  const promptLibrarySummary = useMemo(() => loadPromptLibraryState(), [activeTab]);
   // Exibição do plano no Meu Espaço: usa o plano de teste quando o admin
-  // ativou o override no /admin, senão o plano da assinatura/perfil.
+  // ativou o override no /admin, senão o plano da assinatura/perfil — para
+  // não mostrar "PREMIUM" enquanto testa como Essencial/Gratuito.
   const activeTier = normalizePromptPlanTier(
     isPlanOverrideActive ? effectivePlanId : subscription?.planId ?? user?.planId
   );
-  const activePlanDisplayLabel = formatPlanDisplayName(activeTier);
+  const activePlanDisplayLabel =
+    activeTier === 'premium'
+      ? 'PREMIUM'
+      : activeTier === 'pro'
+      ? 'PRO'
+      : activeTier === 'essencial'
+      ? 'Essencial'
+      : 'Gratuito';
 
   return (
     <div
-      className={`mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-5 sm:space-y-6 ${
+      className={`mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8 ${
         selectedIds.length > 0 ? 'pb-32' : ''
       }`}
     >
-      {/* Cabeçalho enxuto: identidade + no máximo 2 ações principais + utilitários discretos */}
-      <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 sm:gap-4">
-        <div className="flex items-center justify-between gap-3 min-w-0">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <ProfileAvatar
-              faces={faces}
-              seed={user?.id || user?.email}
-              getMediaUrl={getMediaUrl}
-              size="md"
-            />
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A78BFA] truncate">
-                Área pessoal · Plano {activePlanDisplayLabel}
-              </p>
-              <h1 className="mt-0.5 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
-                Meu Espaço
-              </h1>
-              <p className="mt-0.5 text-xs text-slate-600 dark:text-[#A1A1AA] truncate">
-                {avatarDisplay.label}
-                {user?.email ? ` · ${user.email}` : ''}
-              </p>
-            </div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <ProfileAvatar
+            faces={faces}
+            seed={user?.id || user?.email}
+            getMediaUrl={getMediaUrl}
+            size="md"
+          />
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6]">
+              Área pessoal · {user?.email}
+            </p>
+            <h1 className="mt-0.5 font-display text-3xl sm:text-4xl font-bold tracking-tight text-slate-950 dark:text-white">
+              Meu Espaço
+            </h1>
+            <p className="mt-0.5 text-xs text-slate-700 dark:text-[#A1A1AA]">
+              {avatarDisplay.label} · Plano {activePlanDisplayLabel}
+            </p>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (!tourOpen && activeTab !== 'prompts') {
-                switchTab('prompts');
-              }
-              setTourStep(0);
-              setTourOpen((prev) => !prev);
-            }}
-            aria-label="Abrir guia rápido do Meu Espaço"
-            className="sm:hidden inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:text-slate-950 hover:bg-slate-50 dark:border-white/10 dark:bg-[#14141C] dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5 transition-colors"
-          >
-            <HelpCircle className="w-4 h-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
-          </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => {
@@ -1169,42 +1175,73 @@ export function MySpacePage() {
               setTourStep(0);
               setTourOpen((prev) => !prev);
             }}
-            aria-label="Abrir guia rápido do Meu Espaço"
-            className="hidden sm:inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-50 hover:border-violet-600 dark:border-white/10 dark:bg-[#14141C] dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5 dark:hover:border-[#8B5CF6] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-800 hover:text-slate-950 hover:border-violet-700 dark:border-white/15 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:text-white dark:hover:border-[#8B5CF6] transition-colors whitespace-nowrap"
           >
             <HelpCircle className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
-            <span>Guia</span>
+            <span>Guia rápido</span>
           </button>
-
+          <Link
+            to="/convites"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-800 hover:text-slate-950 hover:border-violet-700 dark:border-white/15 dark:bg-[#17171F] dark:text-[#D4D4D8] dark:hover:text-white dark:hover:border-[#8B5CF6] transition-colors whitespace-nowrap"
+          >
+            <Gift className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+            <span>Convites</span>
+          </Link>
           {config.whatsappGroupUrl && (
             <a
               href={config.whatsappGroupUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="col-span-2 sm:col-span-1 inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-600/35 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 hover:text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20 dark:hover:text-emerald-200 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-emerald-600/40 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20 transition-colors whitespace-nowrap"
             >
               <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Grupo VIP</span>
             </a>
           )}
-
+          {user?.role === 'admin' && (
+            <Link
+              to="/admin"
+              className="px-4 py-2.5 rounded-xl border border-violet-700 text-xs font-semibold uppercase tracking-wider text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15"
+            >
+              Painel Admin
+            </Link>
+          )}
           <Link
             to="/criar?modo=copiar"
-            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-violet-600/40 bg-violet-50 text-xs font-semibold text-violet-900 hover:bg-violet-100 hover:text-violet-950 dark:border-[#8B5CF6]/45 dark:bg-[#7C3AED]/15 dark:text-white dark:hover:bg-[#7C3AED]/25 dark:hover:text-white transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-violet-700/60 bg-violet-50 text-xs font-semibold uppercase tracking-wider text-violet-900 hover:bg-violet-100 dark:border-[#8B5CF6]/50 dark:bg-[#7C3AED]/15 dark:text-white dark:hover:bg-[#7C3AED]/25 transition whitespace-nowrap"
           >
             <Camera className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Criar prompt</span>
           </Link>
-
           <Link
             to="/prompts"
-            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold text-white shadow-md shadow-[#7C3AED]/20 hover:brightness-110 transition whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 transition whitespace-nowrap"
           >
             <Compass className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Explorar prompts</span>
           </Link>
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-800 hover:text-slate-950 dark:border-white/15 dark:bg-transparent dark:text-[#A1A1AA] dark:hover:text-white"
+          >
+            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+            Sair
+          </button>
         </div>
-      </header>
+      </div>
+
+      {/* Resumo rápido da biblioteca e conta (sem créditos: geração/vendas em breve) */}
+      {!loading && (
+        <div className="flex flex-wrap items-center gap-2" aria-label="Resumo da conta">
+          <Tooltip content="Prompts favoritados na biblioteca para copiar quando quiser" side="bottom" align="start">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 dark:border-white/15 dark:bg-[#17171F] dark:text-white">
+              <Bookmark className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+              {promptLibrarySummary.favoriteIds.length} favoritos
+            </span>
+          </Tooltip>
+        </div>
+      )}
 
       {/* Guia interativo na primeira visita */}
       <MySpaceOnboardingTour
@@ -1214,41 +1251,25 @@ export function MySpacePage() {
         onClose={closeOnboardingTour}
       />
 
-      {/* Navegação enxuta do Meu Espaço (4 abas visíveis sem cortes no mobile e desktop) */}
-      <div
-        role="tablist"
-        aria-label="Abas do Meu Espaço"
-        className="grid grid-cols-4 sm:inline-flex items-center gap-1 rounded-2xl border border-slate-200 bg-white p-1 dark:border-white/10 dark:bg-[#121219]"
-      >
-        {MY_SPACE_PRIMARY_TABS.map((tab) => {
-          const mobileShortLabel =
-            tab.id === 'prompts'
-              ? 'Prompts'
-              : tab.id === 'assinatura'
-                ? 'Plano'
-                : tab.id === 'perfil'
-                  ? 'Perfil'
-                  : 'Referências';
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-label={tab.label}
-              data-myspace-tour={tab.id === 'prompts' ? 'prompts' : undefined}
-              aria-selected={activeTab === tab.id}
-              onClick={() => switchTab(tab.id)}
-              className={`min-h-[40px] sm:min-h-[36px] px-1.5 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-semibold transition-colors whitespace-nowrap text-center ${
-                activeTab === tab.id
-                  ? 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-[#7C3AED]/25'
-                  : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5'
-              }`}
-            >
-              <span className="sm:hidden">{mobileShortLabel}</span>
-              <span className="hidden sm:inline">{tab.label}</span>
-            </button>
-          );
-        })}
+      {/* Tabs */}
+      <div role="tablist" aria-label="Abas do Meu Espaço" className="flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 dark:border-white/10 dark:bg-[#121219]">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            data-myspace-tour={tab.id === 'prompts' ? 'prompts' : undefined}
+            aria-selected={activeTab === tab.id}
+            onClick={() => switchTab(tab.id)}
+            className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              activeTab === tab.id
+                ? 'bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-white shadow-md shadow-[#7C3AED]/25'
+                : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {errorMsg && (
@@ -1283,13 +1304,7 @@ export function MySpacePage() {
               fotos para baixo; agora vivem só aqui. */}
           {activeTab === 'resumo' && !errorMsg && (
             <div className="space-y-4">
-              <MySpaceDashboard
-                generations={generations}
-                remainingCredits={user?.credits ?? 0}
-                planId={subscription?.planId ?? user?.planId}
-                ledger={ledger}
-                defaultExpandedCharts
-              />
+              <MySpaceDashboard />
               <MySpaceActivityHistory
                 generations={generations}
                 getMediaUrl={getMediaUrl}
@@ -1308,8 +1323,8 @@ export function MySpacePage() {
               />
             </div>
           )}
-          {/* TAB 1 & 2: GALLERY (acessível por link direto ?tab=fotos) */}
-          {activeTab === 'fotos' && (() => {
+          {/* TAB 1 & 2: GALLERY & FAVORITES */}
+          {(activeTab === 'fotos' || activeTab === 'favoritos') && (() => {
             const activeExtraFilters =
               (categoryFilter !== 'all' ? 1 : 0) +
               (folderFilter !== 'all' ? 1 : 0) +
@@ -2594,27 +2609,27 @@ export function MySpacePage() {
             </div>
           )}
 
-          {/* TAB: REFERÊNCIAS FACIAIS */}
+          {/* TAB 4: FACE REFERENCES */}
           {activeTab === 'referencias' && (
-            <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 sm:p-6 space-y-5 shadow-sm dark:shadow-none">
+            <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-6 shadow-sm dark:shadow-none">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h2 className="font-display text-lg font-semibold text-slate-950 dark:text-white">
                     Minhas referências faciais ({faces.length})
                   </h2>
-                  <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
-                    Suas fotos ficam privadas e protegidas por LGPD.
+                  <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+                    Todas as fotos enviadas são privadas e protegidas por LGPD.
                   </p>
                 </div>
                 <Link
                   to="/perfil-visual"
-                  className="inline-flex min-h-[40px] items-center px-4 py-2 rounded-xl border border-violet-600/50 text-xs font-semibold text-violet-900 hover:bg-violet-50 hover:text-violet-950 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 dark:hover:text-white transition-colors whitespace-nowrap"
+                  className="px-4 py-2.5 rounded-xl border border-violet-700 text-xs font-semibold uppercase tracking-wider text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15"
                 >
                   Gerenciar fotos
                 </Link>
               </div>
               {faces.length === 0 ? (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-[#0B0B11] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="rounded-xl border border-slate-300 bg-slate-50 dark:border-white/10 dark:bg-[#08080C] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-4">
                     <ProfileAvatar
                       faces={faces}
@@ -2626,24 +2641,24 @@ export function MySpacePage() {
                       <p className="text-sm font-semibold text-slate-950 dark:text-white">
                         {avatarDisplay.label}
                       </p>
-                      <p className="mt-1 text-xs text-slate-600 dark:text-[#A1A1AA] max-w-md">
-                        Nenhuma foto de referência enviada ainda. Seu perfil usa um avatar padrão até o primeiro envio.
+                      <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA] max-w-md">
+                        Nenhuma foto de referência enviada ainda. Seu perfil exibe automaticamente um avatar abstrato padrão até o primeiro envio.
                       </p>
                     </div>
                   </div>
                   <Link
                     to="/perfil-visual"
-                    className="inline-flex min-h-[42px] items-center justify-center px-4 py-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold text-white whitespace-nowrap shrink-0"
+                    className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white whitespace-nowrap shrink-0 text-center"
                   >
                     Enviar meu rosto
                   </Link>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                   {faces.map((f) => (
                     <div
                       key={f.id}
-                      className="aspect-[3/4] rounded-xl overflow-hidden border border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-[#08080C]"
+                      className="aspect-[3/4] rounded-xl overflow-hidden border border-slate-300 bg-slate-100 dark:border-white/10 dark:bg-[#08080C]"
                     >
                       <ImageWithFallback
                         src={getMediaUrl(f.url)}
@@ -2658,9 +2673,9 @@ export function MySpacePage() {
             </div>
           )}
 
-          {/* TAB: PERFIL VISUAL */}
+          {/* TAB 5: VISUAL PROFILE */}
           {activeTab === 'perfil' && (
-            <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 sm:p-6 space-y-5 shadow-sm dark:shadow-none">
+            <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-5 shadow-sm dark:shadow-none">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
                   <ProfileAvatar
@@ -2673,60 +2688,118 @@ export function MySpacePage() {
                     <h2 className="font-display text-lg font-semibold text-slate-950 dark:text-white">
                       Resumo do Perfil Visual
                     </h2>
-                    <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+                    <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
                       {avatarDisplay.label}
                     </p>
                   </div>
                 </div>
                 <Link
                   to="/perfil-visual"
-                  className="inline-flex min-h-[40px] items-center px-4 py-2 rounded-xl border border-violet-600/50 text-xs font-semibold text-violet-900 hover:bg-violet-50 hover:text-violet-950 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 dark:hover:text-white transition-colors whitespace-nowrap"
+                  className="px-4 py-2.5 rounded-xl border border-violet-700 text-xs font-semibold uppercase tracking-wider text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15"
                 >
                   Editar Perfil Visual
                 </Link>
               </div>
               {profile ? (
-                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm pt-2 border-t border-slate-100 dark:border-white/10">
+                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                   <div>
-                    <dt className="text-xs text-slate-500 dark:text-[#A1A1AA]">Olhos</dt>
-                    <dd className="mt-0.5 text-slate-950 dark:text-white font-medium">{profile.eyeColor || 'Não informado'}</dd>
+                    <dt className="text-xs text-slate-700 dark:text-[#A1A1AA]">Olhos</dt>
+                    <dd className="text-slate-950 dark:text-white">{profile.eyeColor || 'Não informado'}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-slate-500 dark:text-[#A1A1AA]">Cabelo</dt>
-                    <dd className="mt-0.5 text-slate-950 dark:text-white font-medium">{profile.hairColorStyle || 'Não informado'}</dd>
+                    <dt className="text-xs text-slate-700 dark:text-[#A1A1AA]">Cabelo</dt>
+                    <dd className="text-slate-950 dark:text-white">{profile.hairColorStyle || 'Não informado'}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-slate-500 dark:text-[#A1A1AA]">Barba / bigode</dt>
-                    <dd className="mt-0.5 text-slate-950 dark:text-white font-medium">{profile.beardMustache || 'Não informado'}</dd>
+                    <dt className="text-xs text-slate-700 dark:text-[#A1A1AA]">Barba / bigode</dt>
+                    <dd className="text-slate-950 dark:text-white">{profile.beardMustache || 'Não informado'}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-slate-500 dark:text-[#A1A1AA]">Tom de pele</dt>
-                    <dd className="mt-0.5 text-slate-950 dark:text-white font-medium">{profile.skinTone || 'Não informado'}</dd>
+                    <dt className="text-xs text-slate-700 dark:text-[#A1A1AA]">Tom de pele</dt>
+                    <dd className="text-slate-950 dark:text-white">{profile.skinTone || 'Não informado'}</dd>
                   </div>
                   <div className="sm:col-span-2">
-                    <dt className="text-xs text-slate-500 dark:text-[#A1A1AA]">Qualidade preferida</dt>
-                    <dd className="mt-0.5 font-medium text-violet-700 dark:text-[#A855F7]">
+                    <dt className="text-xs text-slate-700 dark:text-[#A1A1AA]">Qualidade preferida</dt>
+                    <dd className="font-medium text-violet-700 dark:text-[#A855F7]">
                       {getPreferredAiModelOption(profile.preferredModel ?? user?.preferredModel).label}
                     </dd>
                   </div>
                 </dl>
               ) : (
-                <p className="text-sm text-slate-600 dark:text-[#A1A1AA]">
+                <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">
                   Você ainda não preencheu os detalhes opcionais do seu Perfil Visual.
                 </p>
               )}
             </div>
           )}
 
-          {/* TAB: MEU PLANO (Créditos removidos — recurso em breve) */}
-          {activeTab === 'assinatura' && (
-            <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 sm:p-6 space-y-5 shadow-sm dark:shadow-none">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {/* TAB 6: CREDITS */}
+          {activeTab === 'creditos' && (
+            <div className="space-y-6">
+              <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 flex flex-wrap items-center justify-between gap-4 shadow-sm dark:shadow-none">
                 <div className="space-y-1">
-                  <p className="text-xs font-medium text-slate-500 dark:text-[#A1A1AA]">
-                    Plano atual da biblioteca
+                  <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">Saldo disponível</p>
+                  <p className="font-display text-3xl font-bold text-slate-950 dark:text-white font-mono-num">
+                    {user?.credits ?? 0} créditos
                   </p>
-                  <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-950 dark:text-white">
+                  <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+                    Seus créditos ficam salvos para usar quando a geração de fotos no site abrir. O uso da biblioteca de prompts não consome créditos.
+                  </p>
+                </div>
+                <Link
+                  to="/planos"
+                  className="px-5 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white"
+                >
+                  Ver pacotes de créditos
+                </Link>
+              </div>
+
+              <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] overflow-x-auto shadow-sm dark:shadow-none">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                    <tr>
+                      <th className="py-3.5 px-5">Data</th>
+                      <th className="py-3.5 px-5">Movimentação</th>
+                      <th className="py-3.5 px-5 text-right">Variação</th>
+                      <th className="py-3.5 px-5 text-right">Saldo</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-white/5">
+                    {ledger.map((entry) => (
+                      <tr key={entry.id}>
+                        <td className="py-3 px-5 text-xs text-slate-700 dark:text-[#A1A1AA] font-mono-num whitespace-nowrap">
+                          {new Date(entry.createdAt).toLocaleString('pt-BR')}
+                        </td>
+                        <td className="py-3 px-5 text-slate-950 dark:text-white">{entry.description}</td>
+                        <td
+                          className={`py-3 px-5 text-right font-mono-num font-semibold ${
+                            entry.amount > 0
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : entry.amount < 0
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : 'text-slate-700 dark:text-[#A1A1AA]'
+                          }`}
+                        >
+                          {entry.amount > 0 ? `+${entry.amount}` : entry.amount}
+                        </td>
+                        <td className="py-3 px-5 text-right font-mono-num text-slate-950 dark:text-white">
+                          {entry.balanceAfter}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 7: SUBSCRIPTION */}
+          {activeTab === 'assinatura' && (
+            <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-6 shadow-sm dark:shadow-none">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">Plano atual</p>
+                  <h2 className="font-display text-xl font-bold text-slate-950 dark:text-white">
                     {activeTier === 'free'
                       ? 'Gratuito'
                       : `${activePlanDisplayLabel} ${
@@ -2737,29 +2810,23 @@ export function MySpacePage() {
                             : '· Mensal'
                         }`}
                   </h2>
-                  <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
-                    {activeTier === 'premium'
-                      ? 'Acesso completo à biblioteca · chatbot e criação por foto ilimitados · PDF · pedido sob medida.'
-                      : activeTier === 'pro'
-                      ? 'Acesso completo à biblioteca · chatbot ilimitado · 10 criações por foto/mês · exportar PDF.'
-                      : activeTier === 'essencial'
-                      ? '69 cenários prontos · pastas personalizadas · 5 edições no chatbot/mês.'
-                      : 'Acesso ao prompt do dia e cenários gratuitos da biblioteca.'}
+                  <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                    Status: {subscription?.subscriptionStatus === 'active' ? 'Ativa' : 'Plano gratuito da biblioteca'} · Os planos da biblioteca não incluem créditos de geração.
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <div className="flex flex-wrap gap-3">
                   <Link
                     to="/planos"
-                    className="inline-flex min-h-[42px] items-center justify-center px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold text-white hover:brightness-110 transition whitespace-nowrap"
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white"
                   >
-                    {activeTier === 'free' ? 'Fazer upgrade' : 'Alterar plano'}
+                    Alterar / Assinar plano
                   </Link>
                   {subscription?.subscriptionStatus === 'active' && (
                     <button
                       type="button"
                       disabled={cancelingSubscription}
                       onClick={handleCancelSubscription}
-                      className="inline-flex min-h-[42px] items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-50 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5 disabled:opacity-60 transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white disabled:opacity-60"
                     >
                       {cancelingSubscription && <ButtonSpinner size="sm" />}
                       <span>{cancelingSubscription ? 'Cancelando...' : 'Cancelar renovação'}</span>
@@ -2768,31 +2835,23 @@ export function MySpacePage() {
                 </div>
               </div>
 
-              {(user?.credits ?? 0) > 0 && (
-                <p className="text-xs text-slate-500 dark:text-[#A1A1AA] border-t border-slate-100 dark:border-white/10 pt-3">
-                  Créditos guardados: <span className="font-mono-num font-semibold text-slate-800 dark:text-white">{user?.credits}</span> — disponíveis em breve quando a geração de fotos no site abrir.
-                </p>
-              )}
-
-              <div className="pt-4 border-t border-slate-100 dark:border-white/10">
-                <h3 className="font-display text-sm font-semibold text-slate-950 dark:text-white mb-2.5">
+              <div className="pt-4 border-t border-slate-200 dark:border-white/10">
+                <h3 className="font-display text-sm font-semibold text-slate-950 dark:text-white mb-3">
                   Histórico de pagamentos
                 </h3>
                 {!subscription?.payments?.length ? (
-                  <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
-                    Nenhum pagamento registrado ainda.
-                  </p>
+                  <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">Nenhum pagamento registrado ainda.</p>
                 ) : (
-                  <div className="divide-y divide-slate-100 dark:divide-white/5">
+                  <div className="space-y-2">
                     {subscription.payments.map((p) => (
                       <div
                         key={p.id}
-                        className="flex items-center justify-between text-xs py-2.5"
+                        className="flex items-center justify-between text-xs py-2 border-b border-slate-200 dark:border-white/5"
                       >
-                        <span className="text-slate-950 dark:text-white font-medium uppercase">
+                        <span className="text-slate-950 dark:text-white uppercase">
                           Plano {p.planId} · {p.method}
                         </span>
-                        <span className="text-slate-600 dark:text-[#A1A1AA] font-mono-num">
+                        <span className="text-slate-700 dark:text-[#A1A1AA] font-mono-num">
                           R$ {p.amountBrl.toFixed(2).replace('.', ',')} · {p.status}
                         </span>
                       </div>
@@ -2805,7 +2864,37 @@ export function MySpacePage() {
         </>
       )}
 
-      {/* Barra de ferramentas flutuante não é mais necessária nesta versão sem fotos geradas */}
+      {/* Barra de ferramentas flutuante para ações em lote — só na visão de
+          favoritos; na aba "Minhas fotos (em breve)" não há nada para
+          selecionar, então ela não aparece. */}
+      {activeTab === 'favoritos' && (
+        <FloatingBatchToolbar
+          selectedCount={selectedIds.length}
+          folders={folders}
+          batchTargetFolderId={batchTargetFolderId}
+          onChangeTargetFolderId={setBatchTargetFolderId}
+          onMoveToFolder={handleBatchMoveToFolder}
+          movingBatch={movingBatch}
+          onApplyBatchFilter={handleApplyBatchFilter}
+          onApplyBatchTag={handleBatchAddTag}
+          taggingBatch={taggingBatch}
+          onExportPdf={() =>
+            handleExportPdfAlbum(
+              generations.filter((g) => selectedIds.includes(g.id)),
+              selectedIds.length === 1
+                ? generations.find((g) => g.id === selectedIds[0])?.scenarioTitle || 'Seleção PromptFace'
+                : `Seleção PromptFace (${selectedIds.length} fotos)`
+            )
+          }
+          exportingPdf={exportingPdf}
+          onDownloadZip={handleDownloadZip}
+          downloadingZip={downloadingZip}
+          onDeleteSelected={handleBatchDeleteSelected}
+          deletingBatch={deletingBatch}
+          onCompareSelected={handleOpenComparison}
+          onClearSelection={() => setSelectedIds([])}
+        />
+      )}
 
       {/* Modal de Comparação Lado a Lado */}
       {activeComparisonPair && (
