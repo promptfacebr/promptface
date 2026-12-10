@@ -26,12 +26,7 @@ import { getThemeToggleLabel } from '../shared/theme';
 import { getPlanDisplayInfo } from '../shared/mySpaceAnalytics';
 import { getPlanOverrideLabel } from '../shared/planOverride';
 import { useCatalog } from '../shared/useCatalog';
-import { CREDIT_COSTS } from '../shared/rules';
-import { CREDIT_COIN_P_URL } from '../shared/catalog';
 import {
-  computeCreditBarPercent,
-  formatCompactCredits,
-  formatCreditsPtBr,
   getActiveFolderForPath,
   getDesktopNavIconClasses,
   getDesktopNavItemClasses,
@@ -39,7 +34,6 @@ import {
   type StudioFolderId,
 } from '../shared/studioShell';
 import { BrandLogo } from './BrandLogo';
-import { CreditIndicator } from './CreditIndicator';
 import { WelcomeTour } from './WelcomeTour';
 
 const CREATION_NAV_ITEMS = [
@@ -178,12 +172,8 @@ function DesktopFloatingSidebar({
   // Rótulo do plano que o cartão mostra: o plano EFETIVO (o de teste, quando
   // o admin está testando outro plano), não o plano real — senão o cartão diz
   // "PLANO PREMIUM" ao mesmo tempo que o selo diz "Testando como Gratuito".
-  // Os créditos e a barra continuam do plano real (o saldo não muda no teste).
+  // Créditos não aparecem aqui: geração/vendas em breve.
   const displayPlanLabel = getPlanDisplayInfo(effectivePlanId).label;
-  const credits = user?.credits ?? 0;
-  const formattedCredits = formatCreditsPtBr(credits);
-  const compactCredits = formatCompactCredits(credits);
-  const creditBarPercent = computeCreditBarPercent(credits, planInfo.monthlyQuotaCredits);
   const initial = (user?.name || user?.email || '?').trim().charAt(0).toUpperCase();
   const activeScenarioCount = scenarios.filter((s) => s.active !== false).length;
 
@@ -653,9 +643,9 @@ function DesktopFloatingSidebar({
           )}
         </nav>
 
-        {/* Cartão de créditos */}
-        <div className={`shrink-0 ${expanded ? 'px-3 pb-2' : 'px-2 pb-2'}`}>
-          {expanded ? (
+        {/* Cartão do plano (sem créditos: geração/vendas em breve) */}
+        {expanded && (
+          <div className="shrink-0 px-3 pb-2">
             <Link
               to="/planos"
               className="block rounded-2xl border border-white/10 bg-[#13121B] p-2.5 transition-[border-color] hover:border-[#7C3AED]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
@@ -664,93 +654,25 @@ function DesktopFloatingSidebar({
                 <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#A855F7]">
                   {displayPlanLabel}
                 </p>
-                <span className="relative h-7 w-7 shrink-0 overflow-hidden rounded-full ring-1 ring-[#A855F7]/35 shadow-sm shadow-[#7C3AED]/30 pf-coin-mask">
-                  <img
-                    src={CREDIT_COIN_P_URL}
-                    alt=""
-                    aria-hidden="true"
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full scale-[1.18] rounded-full object-cover"
-                  />
-                  <span aria-hidden="true" className="pf-coin-shine" />
-                </span>
+                <span className="shrink-0 text-[11px] font-semibold text-[#C4B5FD]">Planos →</span>
               </div>
-
-              <p className="mt-1 flex items-baseline gap-1.5 leading-none">
-                <span className="font-display text-lg font-bold tabular-nums text-white">
-                  {formattedCredits}
-                </span>
-                <span className="text-[11px] font-medium text-[#A1A1AA]">créd. (em breve)</span>
-              </p>
-
-              <div
-                aria-hidden="true"
-                className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10"
+            </Link>
+            {/* Selo do override de plano (só para o admin): deixa claro que as
+                travas estão usando um plano de teste, não o plano real. */}
+            {isPlanOverrideActive && planOverride && (
+              <Link
+                to="/admin"
+                title="Você está testando outro plano — clique para alterar ou voltar ao seu plano real"
+                className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-[#7C3AED]/50 bg-[#7C3AED]/15 px-2.5 py-2 text-[11px] font-semibold text-[#C4B5FD] transition-colors hover:border-[#7C3AED] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
               >
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] transition-all duration-300"
-                  style={{ width: `${creditBarPercent}%` }}
-                />
-              </div>
-
-              <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-                <span className="truncate text-[10px] text-[#A1A1AA]">Para gerar no site</span>
-                <span className="shrink-0 font-semibold text-[#C4B5FD]">Planos →</span>
-              </div>
-            </Link>
-          ) : (
-            <Link
-              to="/planos"
-              aria-label={`${formattedCredits} créditos — Planos${
-                isPlanOverrideActive && planOverride
-                  ? ` — Testando como ${getPlanOverrideLabel(planOverride)}`
-                  : ''
-              }`}
-              onMouseEnter={(e) =>
-                showTooltip(
-                  e.currentTarget,
-                  `${formattedCredits} créditos · Planos${
-                    isPlanOverrideActive && planOverride
-                      ? ` · Testando como ${getPlanOverrideLabel(planOverride)}`
-                      : ''
-                  }`
-                )
-              }
-              onMouseLeave={hideTooltip}
-              onFocus={(e) => showTooltip(e.currentTarget, `${formattedCredits} créditos · Planos`)}
-              onBlur={hideTooltip}
-              className="group mx-auto flex w-12 flex-col items-center justify-center gap-0.5 rounded-2xl border border-white/10 bg-[#14141C] py-2 text-center transition-colors hover:border-[#7C3AED]/60 hover:bg-[#22212E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
-            >
-              <span className="relative h-6 w-6 overflow-hidden rounded-full ring-1 ring-[#A855F7]/35 pf-coin-mask">
-                <img
-                  src={CREDIT_COIN_P_URL}
-                  alt=""
-                  aria-hidden="true"
-                  referrerPolicy="no-referrer"
-                  className="h-full w-full scale-[1.18] rounded-full object-cover"
-                />
-                <span aria-hidden="true" className="pf-coin-shine" />
-              </span>
-              <span className="font-mono-num text-[10px] font-bold leading-none text-white">
-                {compactCredits}
-              </span>
-            </Link>
-          )}
-          {/* Selo do override de plano (só para o admin): deixa claro que as
-              travas estão usando um plano de teste, não o plano real. */}
-          {expanded && isPlanOverrideActive && planOverride && (
-            <Link
-              to="/admin"
-              title="Você está testando outro plano — clique para alterar ou voltar ao seu plano real"
-              className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-[#7C3AED]/50 bg-[#7C3AED]/15 px-2.5 py-2 text-[11px] font-semibold text-[#C4B5FD] transition-colors hover:border-[#7C3AED] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
-            >
-              <span className="truncate">
-                Testando como {getPlanOverrideLabel(planOverride)}
-              </span>
-              <span className="shrink-0 underline underline-offset-2">alterar</span>
-            </Link>
-          )}
-        </div>
+                <span className="truncate">
+                  Testando como {getPlanOverrideLabel(planOverride)}
+                </span>
+                <span className="shrink-0 underline underline-offset-2">alterar</span>
+              </Link>
+            )}
+          </div>
+        )}
 
         {/* Usuário + controles + botão de expandir/recolher na base */}
         <div
@@ -967,10 +889,8 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
   const planInfo = getPlanDisplayInfo(user?.planId);
   // Mesmo motivo do DesktopFloatingSidebar: o cartão mostra o plano efetivo
   // (o de teste), não o plano real, para não contradizer o selo de teste.
+  // Créditos não aparecem aqui: geração/vendas em breve.
   const displayPlanLabel = getPlanDisplayInfo(effectivePlanId).label;
-  const credits = user?.credits ?? 0;
-  const formattedCredits = formatCreditsPtBr(credits);
-  const creditBarPercent = computeCreditBarPercent(credits, planInfo.monthlyQuotaCredits);
   const initial = (user?.name || user?.email || '?').trim().charAt(0).toUpperCase();
   const activeScenarioCount = scenarios.filter((s) => s.active !== false).length;
 
@@ -1227,7 +1147,7 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
         )}
       </nav>
 
-      {/* Cartão de créditos */}
+      {/* Cartão do plano (sem créditos: geração/vendas em breve) */}
       <div className="shrink-0 px-3 pb-3">
         <Link
           to="/planos"
@@ -1238,43 +1158,7 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
             <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
               {displayPlanLabel}
             </p>
-            <span
-              aria-hidden="true"
-              className="relative h-6 w-6 shrink-0 overflow-hidden rounded-full ring-1 ring-[#A855F7]/35 pf-coin-mask"
-            >
-              <img
-                src={CREDIT_COIN_P_URL}
-                alt=""
-                aria-hidden="true"
-                referrerPolicy="no-referrer"
-                className="h-full w-full scale-[1.18] rounded-full object-cover"
-              />
-              <span aria-hidden="true" className="pf-coin-shine" />
-            </span>
-          </div>
-
-          <p className="mt-1.5 flex items-baseline gap-1.5 leading-none">
-            <span className="font-display text-xl font-bold tabular-nums text-slate-950 dark:text-white">
-              {formattedCredits}
-            </span>
-            <span className="text-[11px] font-medium text-slate-600 dark:text-[#A1A1AA]">
-              créd. (em breve)
-            </span>
-          </p>
-
-          <div
-            aria-hidden="true"
-            className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10"
-          >
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] transition-all duration-300"
-              style={{ width: `${creditBarPercent}%` }}
-            />
-          </div>
-
-          <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
-            <span className="truncate text-[10px] text-slate-600 dark:text-[#A1A1AA]">Para gerar no site</span>
-            <span className="shrink-0 font-semibold text-violet-700 dark:text-[#C4B5FD]">
+            <span className="shrink-0 text-[11px] font-semibold text-violet-700 dark:text-[#C4B5FD]">
               Planos →
             </span>
           </div>
@@ -1407,10 +1291,6 @@ export function StudioShell({ children }: { children: ReactNode }) {
               <BrandLogo size="sm" animateEntrance />
             </Link>
           </div>
-
-          <span className="max-[340px]:hidden inline-flex shrink-0">
-            <CreditIndicator compact />
-          </span>
         </div>
         {children}
       </div>

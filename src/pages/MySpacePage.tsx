@@ -1230,19 +1230,13 @@ export function MySpacePage() {
         </div>
       </div>
 
-      {/* Resumo rápido da biblioteca e conta */}
+      {/* Resumo rápido da biblioteca e conta (sem créditos: geração/vendas em breve) */}
       {!loading && (
         <div className="flex flex-wrap items-center gap-2" aria-label="Resumo da conta">
           <Tooltip content="Prompts favoritados na biblioteca para copiar quando quiser" side="bottom" align="start">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 dark:border-white/15 dark:bg-[#17171F] dark:text-white">
               <Bookmark className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
               {promptLibrarySummary.favoriteIds.length} favoritos · {promptLibrarySummary.createdPrompts.length + userScenarios.length} criados por foto
-            </span>
-          </Tooltip>
-          <Tooltip content="Créditos guardados na sua conta para quando a geração no site abrir" side="bottom">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 dark:border-white/15 dark:bg-[#17171F] dark:text-white">
-              <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-              {user?.credits ?? 0} créditos guardados
             </span>
           </Tooltip>
         </div>
