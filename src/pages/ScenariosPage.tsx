@@ -260,6 +260,10 @@ export function ScenariosPage() {
   };
 
   const handleToggleFavorite = (scenarioId: string) => {
+    if (!user) {
+      navigate('/login?modo=cadastro', { state: { from: '/prompts' } });
+      return;
+    }
     const isFav = libraryState.favoriteIds.includes(scenarioId);
     const nextIds = isFav
       ? libraryState.favoriteIds.filter((id) => id !== scenarioId)
@@ -338,6 +342,14 @@ export function ScenariosPage() {
               <FileDown className="w-4 h-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
               <span>Exportar meus prompts em PDF</span>
             </button>
+          ) : !user ? (
+            <Link
+              to="/login?modo=cadastro"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-600/35 bg-violet-50 px-3.5 py-2 text-xs font-semibold text-violet-800 hover:bg-violet-100 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/15 dark:text-[#C4B5FD] dark:hover:bg-[#7C3AED]/25 transition-colors"
+            >
+              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Entrar para liberar todos ({mergedScenarios.length})</span>
+            </Link>
           ) : (
             <Link
               to="/planos"
@@ -405,13 +417,24 @@ export function ScenariosPage() {
                   </>
                 )}
               </button>
-              <button
-                type="button"
-                onClick={() => handleOpenScenarioModal(promptOfTheDay)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-100 dark:border-white/15 dark:bg-[#17171F] dark:text-white dark:hover:bg-white/10 transition-colors"
-              >
-                <span>Abrir e personalizar no chatbot</span>
-              </button>
+              {!user ? (
+                <button
+                  type="button"
+                  onClick={() => navigate('/login?modo=cadastro', { state: { from: '/prompts' } })}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-100 dark:border-white/15 dark:bg-[#17171F] dark:text-white dark:hover:bg-white/10 transition-colors"
+                >
+                  <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Entrar para personalizar</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleOpenScenarioModal(promptOfTheDay)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-100 dark:border-white/15 dark:bg-[#17171F] dark:text-white dark:hover:bg-white/10 transition-colors"
+                >
+                  <span>Abrir e personalizar no chatbot</span>
+                </button>
+              )}
             </div>
           </div>
         </section>
@@ -821,7 +844,16 @@ export function ScenariosPage() {
                         </p>
                       </div>
 
-                      {unlocked ? (
+                      {!user ? (
+                        <button
+                          type="button"
+                          onClick={() => navigate('/login?modo=cadastro', { state: { from: '/prompts' } })}
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-sm hover:brightness-110 transition-all"
+                        >
+                          <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Entrar para copiar</span>
+                        </button>
+                      ) : unlocked ? (
                         <button
                           type="button"
                           onClick={() => handleOpenScenarioModal(scenario)}

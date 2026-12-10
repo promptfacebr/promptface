@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Check, ChevronDown, Coins, ShieldCheck, Tag } from 'lucide-react';
 import {
   CREDIT_PACKS,
@@ -42,6 +42,7 @@ function parseInitialInterval(param: string | null): BillingInterval {
 
 export function PlansPage() {
   const { user, config } = useAuth();
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const [searchParams] = useSearchParams();
   const { scenarios } = useCatalog();
@@ -100,9 +101,7 @@ export function PlansPage() {
   const handleSubscribe = async (plan: PlanDefinition) => {
     setStatusMsg(null);
     if (!user) {
-      setStatusMsg(
-        'Crie sua conta grátis para gerenciar sua assinatura e salvar seus prompts favoritos.'
-      );
+      navigate('/login?modo=cadastro', { state: { from: '/planos' } });
       return;
     }
     setLoadingPlan(plan.id);
@@ -114,6 +113,10 @@ export function PlansPage() {
   };
 
   const handleBuyCreditPack = (pack: CreditPackDefinition) => {
+    if (!user) {
+      navigate('/login?modo=cadastro', { state: { from: '/planos' } });
+      return;
+    }
     const pricing = getCreditPackPriceForPlan(pack, user?.planId);
     const msg = `Pacote de ${pack.credits} créditos (${formatBrlCurrency(pricing.finalPriceBrl)}) — compra em breve junto com a abertura da geração no site.`;
     setStatusMsg(msg);

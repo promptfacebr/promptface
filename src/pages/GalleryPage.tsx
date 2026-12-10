@@ -50,7 +50,7 @@ export function GalleryPage() {
 
   const handleLike = async (item: CommunityGalleryItem) => {
     if (!user) {
-      navigate('/login');
+      navigate('/login?modo=cadastro', { state: { from: '/galeria' } });
       return;
     }
     if (likingIds.includes(item.id)) return;

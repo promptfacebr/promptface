@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Bot,
   Calendar,
@@ -65,6 +65,9 @@ export function PromptDetailModal({
   onClose,
 }: PromptDetailModalProps) {
   const { addToast } = useToast();
+  const navigate = useNavigate();
+  // Sem conta não há acesso ao conteúdo do prompt: a ação leva ao cadastro.
+  const goLogin = () => navigate('/login?modo=cadastro', { state: { from: '/prompts' } });
   // Travas da biblioteca usam o plano efetivo: quando o admin está testando
   // um plano no /admin, vale o plano de teste; senão, o plano real do perfil.
   const { effectivePlanId } = useAuth();
@@ -165,6 +168,10 @@ export function PromptDetailModal({
   };
 
   const handleCopyPrompt = async (promptText: string, versionId: string) => {
+    if (!user) {
+      goLogin();
+      return;
+    }
     if (!unlocked) return;
     try {
       await navigator.clipboard.writeText(promptText);
@@ -189,6 +196,10 @@ export function PromptDetailModal({
   };
 
   const handleToggleFavorite = () => {
+    if (!user) {
+      goLogin();
+      return;
+    }
     const nextFavs = isFavorited
       ? libraryState.favoriteIds.filter((id) => id !== scenario.id)
       : [...libraryState.favoriteIds, scenario.id];
@@ -211,6 +222,10 @@ export function PromptDetailModal({
   };
 
   const handleSelectFolder = (folder: string) => {
+    if (!user) {
+      goLogin();
+      return;
+    }
     if (!canUseFolders) return;
     const nextMap = { ...libraryState.folderByPromptId };
     if (!folder) {
@@ -234,6 +249,10 @@ export function PromptDetailModal({
 
   const handleCreateFolder = () => {
     const clean = newFolderName.trim();
+    if (!user) {
+      goLogin();
+      return;
+    }
     if (!clean || !canUseFolders) return;
     const folders = libraryState.folders.includes(clean)
       ? libraryState.folders
@@ -256,6 +275,10 @@ export function PromptDetailModal({
   };
 
   const appendVersion = async (instruction: string, label?: string, presetPrompt?: string) => {
+    if (!user) {
+      goLogin();
+      return;
+    }
     if (!unlocked) return;
     if (chatRemaining <= 0) {
       addToast({
@@ -346,6 +369,10 @@ export function PromptDetailModal({
   };
 
   const handleGenerateProVariations = () => {
+    if (!user) {
+      goLogin();
+      return;
+    }
     if (!canProVars || !unlocked) return;
     const baseList =
       libraryState.versionsByPromptId[scenario.id] &&
@@ -386,6 +413,10 @@ export function PromptDetailModal({
   };
 
   const handleExportPdf = () => {
+    if (!user) {
+      goLogin();
+      return;
+    }
     if (!canPdf) return;
     const single = collectExportablePrompts({
       scenarios: [scenario],
@@ -400,6 +431,10 @@ export function PromptDetailModal({
   };
 
   const handleCopyShareLink = async () => {
+    if (!user) {
+      goLogin();
+      return;
+    }
     try {
       await navigator.clipboard.writeText(shareUrl);
     } catch {
@@ -513,23 +548,43 @@ export function PromptDetailModal({
 
             {/* Quick social & collection controls */}
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={handleToggleFavorite}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors ${
-                  isFavorited
-                    ? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                    : 'border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white'
-                }`}
-              >
-                <Heart
-                  className={`w-4 h-4 ${isFavorited ? 'fill-current' : ''}`}
-                  aria-hidden="true"
-                />
-                <span>{isFavorited ? 'Favoritado' : 'Favoritar'}</span>
-              </button>
+              {!user ? (
+                <button
+                  type="button"
+                  onClick={goLogin}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+                >
+                  <Lock className="w-4 h-4" aria-hidden="true" />
+                  <span>Entrar para favoritar</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleToggleFavorite}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors ${
+                    isFavorited
+                      ? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                      : 'border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white'
+                  }`}
+                >
+                  <Heart
+                    className={`w-4 h-4 ${isFavorited ? 'fill-current' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span>{isFavorited ? 'Favoritado' : 'Favoritar'}</span>
+                </button>
+              )}
 
-              {canPdf ? (
+              {!user ? (
+                <button
+                  type="button"
+                  onClick={goLogin}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+                >
+                  <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Entrar para exportar</span>
+                </button>
+              ) : canPdf ? (
                 <button
                   type="button"
                   onClick={handleExportPdf}
@@ -548,28 +603,41 @@ export function PromptDetailModal({
                 </Link>
               )}
 
-              <button
-                type="button"
-                onClick={() => void handleCopyShareLink()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
-              >
-                {copiedLink ? (
-                  <Check className="w-4 h-4 text-emerald-500" aria-hidden="true" />
-                ) : (
-                  <Share2 className="w-4 h-4" aria-hidden="true" />
-                )}
-                <span>{copiedLink ? 'Link copiado!' : 'Compartilhar'}</span>
-              </button>
+              {!user ? (
+                <button
+                  type="button"
+                  onClick={goLogin}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+                >
+                  <Lock className="w-4 h-4" aria-hidden="true" />
+                  <span>Entrar para compartilhar</span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyShareLink()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+                  >
+                    {copiedLink ? (
+                      <Check className="w-4 h-4 text-emerald-500" aria-hidden="true" />
+                    ) : (
+                      <Share2 className="w-4 h-4" aria-hidden="true" />
+                    )}
+                    <span>{copiedLink ? 'Link copiado!' : 'Compartilhar'}</span>
+                  </button>
 
-              <a
-                href={whatsappShareHref}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-600/40 bg-emerald-500/10 text-xs font-semibold text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/20 transition-colors"
-              >
-                <MessageCircle className="w-4 h-4" aria-hidden="true" />
-                <span>WhatsApp</span>
-              </a>
+                  <a
+                    href={whatsappShareHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-600/40 bg-emerald-500/10 text-xs font-semibold text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/20 transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                    <span>WhatsApp</span>
+                  </a>
+                </>
+              )}
             </div>
 
             {/* Folders / Collections (Essencial+) */}
@@ -578,13 +646,22 @@ export function PromptDetailModal({
                 <span className="text-xs font-semibold text-slate-800 dark:text-white">
                   Pasta / Coleção
                 </span>
-                {!canUseFolders && (
+                {!user ? (
                   <Link
-                    to="/planos"
+                    to="/login?modo=cadastro"
                     className="text-[11px] font-semibold text-violet-700 dark:text-[#C4B5FD] hover:underline"
                   >
-                    Disponível no Essencial+
+                    Entre para organizar em pastas
                   </Link>
+                ) : (
+                  !canUseFolders && (
+                    <Link
+                      to="/planos"
+                      className="text-[11px] font-semibold text-violet-700 dark:text-[#C4B5FD] hover:underline"
+                    >
+                      Disponível no Essencial+
+                    </Link>
+                  )
                 )}
               </div>
 
@@ -635,7 +712,9 @@ export function PromptDetailModal({
                 </div>
               ) : (
                 <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
-                  Organize seus prompts em pastas personalizadas assinando a partir do plano Essencial.
+                  {!user
+                    ? 'Crie sua conta grátis para organizar seus prompts em pastas personalizadas.'
+                    : 'Organize seus prompts em pastas personalizadas assinando a partir do plano Essencial.'}
                 </p>
               )}
             </div>
@@ -643,7 +722,28 @@ export function PromptDetailModal({
 
           {/* Right column: Prompt Text + Chatbot Editor + History + Related */}
           <div className="lg:col-span-7 space-y-5">
-            {!unlocked ? (
+            {!user ? (
+              <div className="rounded-2xl border border-violet-600/35 bg-violet-50/70 dark:border-[#8B5CF6]/40 dark:bg-[#191528] p-6 sm:p-8 text-center space-y-4">
+                <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-600/15 text-violet-700 dark:bg-[#8B5CF6]/20 dark:text-[#C4B5FD]">
+                  <Lock className="w-6 h-6" aria-hidden="true" />
+                </div>
+                <h3 className="font-display text-lg sm:text-xl font-bold text-slate-950 dark:text-white">
+                  Entre para ver o prompt completo
+                </h3>
+                <p className="text-sm text-slate-700 dark:text-[#A1A1AA] max-w-md mx-auto leading-relaxed">
+                  Crie sua conta grátis para copiar este prompt, favoritar, editar no chatbot e muito mais.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                  <Link
+                    to="/login?modo=cadastro"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110"
+                  >
+                    <Lock className="w-4 h-4" aria-hidden="true" />
+                    <span>Entrar para copiar</span>
+                  </Link>
+                </div>
+              </div>
+            ) : !unlocked ? (
               <div className="rounded-2xl border border-violet-600/35 bg-violet-50/70 dark:border-[#8B5CF6]/40 dark:bg-[#191528] p-6 sm:p-8 text-center space-y-4">
                 <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-600/15 text-violet-700 dark:bg-[#8B5CF6]/20 dark:text-[#C4B5FD]">
                   <Lock className="w-6 h-6" aria-hidden="true" />

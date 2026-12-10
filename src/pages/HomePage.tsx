@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
@@ -64,6 +64,7 @@ const FLOATING_PROMPT_PREVIEWS = [
 export function HomePage() {
   const heroImages = useRotatingHeroImages(HERO_SHOWCASE_POOL);
   const { user, config, effectivePlanId } = useAuth();
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const [searchParams] = useSearchParams();
 
@@ -120,6 +121,10 @@ export function HomePage() {
   }, [activeScenarios, promptOfTheDay]);
 
   const handleCopyPrompt = async (scenario: ScenarioItem) => {
+    if (!user) {
+      navigate('/login?modo=cadastro', { state: { from: '/' } });
+      return;
+    }
     const unlocked = canAccessScenarioPrompt(effectivePlanId, scenario);
     if (!unlocked) return;
     const text = buildScenarioFullPrompt(scenario);
@@ -388,7 +393,15 @@ export function HomePage() {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {unlocked ? (
+                    {!user ? (
+                      <Link
+                        to="/login?modo=cadastro"
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold text-white shadow-sm hover:brightness-110 transition-all"
+                      >
+                        <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Entrar para copiar</span>
+                      </Link>
+                    ) : unlocked ? (
                       <button
                         type="button"
                         onClick={() => void handleCopyPrompt(scenario)}
