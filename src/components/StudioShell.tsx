@@ -9,7 +9,6 @@ import {
   Folder,
   FolderOpen,
   Gift,
-  Home,
   Images,
   LayoutGrid,
   LogOut,
@@ -42,13 +41,6 @@ import {
 import { BrandLogo } from './BrandLogo';
 import { CreditIndicator } from './CreditIndicator';
 import { WelcomeTour } from './WelcomeTour';
-
-const HOME_NAV_ITEM = {
-  to: '/',
-  label: 'Início',
-  end: true,
-  icon: Home,
-} as const;
 
 const CREATION_NAV_ITEMS = [
   {
@@ -255,27 +247,6 @@ function DesktopFloatingSidebar({
             expanded ? 'px-3 space-y-1' : 'px-2 space-y-0.5'
           }`}
         >
-          {/* Início */}
-          <NavLink
-            to={HOME_NAV_ITEM.to}
-            end={HOME_NAV_ITEM.end}
-            aria-label={HOME_NAV_ITEM.label}
-            onMouseEnter={(e) => showTooltip(e.currentTarget, HOME_NAV_ITEM.label)}
-            onMouseLeave={hideTooltip}
-            onFocus={(e) => showTooltip(e.currentTarget, HOME_NAV_ITEM.label)}
-            onBlur={hideTooltip}
-            className={({ isActive }) => getDesktopNavItemClasses({ isActive, expanded })}
-          >
-            {({ isActive }) => (
-              <>
-                <HOME_NAV_ITEM.icon className={getDesktopNavIconClasses(isActive)} aria-hidden="true" />
-                {expanded && (
-                  <span className="min-w-0 flex-1 truncate whitespace-nowrap">{HOME_NAV_ITEM.label}</span>
-                )}
-              </>
-            )}
-          </NavLink>
-
           {expanded ? (
             <>
               {/* Subpasta: Criação */}
@@ -1035,27 +1006,6 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
         aria-label="Navegação do estúdio"
         className="pf-sidebar-scroll flex-1 overflow-y-auto overflow-x-hidden px-3 py-3 space-y-1.5"
       >
-        <NavLink
-          to={HOME_NAV_ITEM.to}
-          end={HOME_NAV_ITEM.end}
-          onClick={onNavigate}
-          className={navItemClass}
-        >
-          {({ isActive }) => (
-            <>
-              <HOME_NAV_ITEM.icon
-                className={`h-4 w-4 shrink-0 transition-colors ${
-                  isActive
-                    ? 'text-violet-700 dark:text-[#7C3AED]'
-                    : 'text-slate-500 group-hover:text-slate-800 dark:text-[#71717A] dark:group-hover:text-[#7C3AED]'
-                }`}
-                aria-hidden="true"
-              />
-              <span className="min-w-0 flex-1 truncate">{HOME_NAV_ITEM.label}</span>
-            </>
-          )}
-        </NavLink>
-
         {/* Subpasta: Criação */}
         <div>
           <button
