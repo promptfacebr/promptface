@@ -4,6 +4,8 @@ import {
   Bot,
   Calendar,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   FileDown,
   FolderPlus,
@@ -109,9 +111,12 @@ export function PromptDetailModal({
   const [showNewFolderInput, setShowNewFolderInput] = useState(false);
   const [copiedVersionId, setCopiedVersionId] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  // Prompt grande começa recolhido (sanfona) para não ocupar a tela toda.
+  const [promptExpanded, setPromptExpanded] = useState(false);
 
   useEffect(() => {
     setSelectedVersionIdx(versions.length - 1);
+    setPromptExpanded(false);
   }, [scenario.id, versions.length]);
 
   useEffect(() => {
@@ -789,11 +794,32 @@ export function PromptDetailModal({
                   <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#13121C] p-4">
                     <p
                       data-testid="modal-full-prompt-text"
-                      className="text-xs sm:text-sm font-mono text-slate-900 dark:text-[#E4E4E7] leading-relaxed whitespace-pre-wrap select-all"
+                      className={`text-xs sm:text-sm font-mono text-slate-900 dark:text-[#E4E4E7] leading-relaxed whitespace-pre-wrap select-all ${
+                        promptExpanded ? '' : 'line-clamp-3'
+                      }`}
                     >
                       {activeVersion.prompt}
                     </p>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setPromptExpanded((prev) => !prev)}
+                    aria-expanded={promptExpanded}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700 hover:underline dark:text-[#C4B5FD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] rounded"
+                  >
+                    {promptExpanded ? (
+                      <>
+                        <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                        Recolher prompt
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                        Ver prompt completo
+                      </>
+                    )}
+                  </button>
 
                   <div className="flex flex-wrap items-center gap-2.5">
                     <button
