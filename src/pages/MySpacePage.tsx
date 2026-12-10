@@ -66,7 +66,6 @@ import { useToast } from '../context/ToastContext';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { MediaCardSkeletonGrid, MetricCardSkeletonRow } from '../components/CardSkeleton';
 import { MySpaceDashboard } from '../components/MySpaceDashboard';
-import { MySpaceActivityHistory } from '../components/MySpaceActivityHistory';
 import { MySpacePromptLibrarySection } from '../components/MySpacePromptLibrarySection';
 import { PhotoLightboxModal } from '../components/PhotoLightboxModal';
 import { PhotoComparisonModal } from '../components/PhotoComparisonModal';
@@ -1305,22 +1304,10 @@ export function MySpacePage() {
           {activeTab === 'resumo' && !errorMsg && (
             <div className="space-y-4">
               <MySpaceDashboard />
-              <MySpaceActivityHistory
-                generations={generations}
-                getMediaUrl={getMediaUrl}
-                downloadingId={downloadingId}
-                deletingPhotoId={deletingPhotoId}
-                defaultExpanded
-                onDownload={(item) => {
-                  const full = generations.find((g) => g.id === item.id);
-                  if (full) void handleDownloadImage(full);
-                }}
-                onDelete={(id) => void handleDeleteGeneration(id)}
-                onOpen={(item) => {
-                  const full = generations.find((g) => g.id === item.id);
-                  if (full) setLightboxItem(full);
-                }}
-              />
+              {/* Histórico de atividade (gerações) não aparece no Resumo:
+                  geração está em breve, então só fica o que é acessível
+                  (Indique e ganhe). O histórico continua na aba
+                  "Histórico de gerações". */}
             </div>
           )}
           {/* TAB 1 & 2: GALLERY & FAVORITES */}
