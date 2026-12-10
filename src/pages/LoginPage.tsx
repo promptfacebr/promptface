@@ -10,7 +10,7 @@ import {
   User,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { FREE_PLAN_DEFINITION, HERO_SHOWCASE_IMAGES, INITIAL_PLANS } from '../shared/catalog';
+import { FREE_PLAN_DEFINITION, HERO_SHOWCASE_POOL, INITIAL_PLANS } from '../shared/catalog';
 import { normalizeInviteCode } from '../shared/invites';
 import {
   clearStoredInviteCode,
@@ -63,10 +63,10 @@ export function LoginPage() {
   useEffect(() => {
     const timer = window.setInterval(() => {
       setShowcaseIndex((prev) => {
-        if (HERO_SHOWCASE_IMAGES.length <= 1) return prev;
+        if (HERO_SHOWCASE_POOL.length <= 1) return prev;
         let next = prev;
         while (next === prev) {
-          next = Math.floor(Math.random() * HERO_SHOWCASE_IMAGES.length);
+          next = Math.floor(Math.random() * HERO_SHOWCASE_POOL.length);
         }
         return next;
       });
@@ -206,7 +206,7 @@ export function LoginPage() {
     );
   };
 
-  const activeShowcase = HERO_SHOWCASE_IMAGES[showcaseIndex];
+  const activeShowcase = HERO_SHOWCASE_POOL[showcaseIndex];
 
   return (
     <MotionConfig reducedMotion="user">
@@ -604,7 +604,7 @@ export function LoginPage() {
             transition={{ duration: 0.4, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
             className="lg:col-span-6 relative overflow-hidden rounded-2xl border border-slate-300 dark:border-white/12 pf-card-surface p-6 sm:p-8 flex flex-col justify-between gap-6 shadow-sm dark:shadow-none"
           >
-            <div className="rounded-xl overflow-hidden border border-slate-300 dark:border-white/12 bg-[#08080C]">
+            <div className="mx-auto w-full max-w-[420px] rounded-xl overflow-hidden border border-slate-300 dark:border-white/12 bg-[#08080C]">
               <div className="relative aspect-[4/5] overflow-hidden">
                 <AnimatePresence mode="wait">
                   <motion.div
@@ -644,7 +644,7 @@ export function LoginPage() {
                 </div>
 
                 <div className="flex items-center gap-1.5" role="tablist" aria-label="Exemplos de cenários">
-                  {HERO_SHOWCASE_IMAGES.map((item, idx) => {
+                  {HERO_SHOWCASE_POOL.map((item, idx) => {
                     const isCurrent = idx === showcaseIndex;
                     return (
                       <button
