@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bot,
@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { AuthUser } from '../context/AuthContext';
 import type { UserScenarioItem } from '../lib/db';
+import { getSupabase } from '../lib/supabase';
 import { useCatalog } from '../shared/useCatalog';
 import type { ScenarioItem } from '../shared/catalog';
 import {
@@ -31,6 +32,8 @@ import {
   formatPromptCreationDatePtBr,
   getCurrentMonthKey,
   loadPromptLibraryState,
+  loadPromptLibraryStateFromSupabase,
+  mergeServerLibrarySnapshot,
   savePromptLibraryState,
   type CustomPromptRequestItem,
   type PromptLibraryStoreState,
@@ -84,6 +87,21 @@ export function MySpacePromptLibrarySection({
     setLibraryState(next);
     savePromptLibraryState(next);
   };
+
+  // Hidrata favoritos, pastas, versões do chatbot, votos e pedidos com os
+  // dados do servidor (migração 29) na montagem. Junção por união, sem
+  // perder o que só existe no local.
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const server = await loadPromptLibraryStateFromSupabase();
+      if (!alive || !server) return;
+      setLibraryState((prev) => mergeServerLibrarySnapshot(prev, server));
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const mergedScenarios = useMemo(
     () =>
@@ -272,8 +290,11 @@ export function MySpacePromptLibrarySection({
     addToast({ variant: 'success', title: `${items.length} prompts exportados em PDF!` });
   };
 
-  // BACKEND_INTEGRATION (Muse): Salvar solicitação de prompt sob medida (1/mês) na tabela custom_prompt_requests do Supabase
-  const handleSubmitCustomRequest = (e: FormEvent) => {
+  // Pedido personalizado (1/mês, PREMIUM): grava na tabela
+  // custom_prompt_requests (migração 29) e usa o id do servidor na lista
+  // local, para o admin conseguir entregar depois. Se o banco ainda não
+  // tiver a tabela, segue só com o pedido local.
+  const handleSubmitCustomRequest = async (e: FormEvent) => {
     e.preventDefault();
     if (!canCustomRequest) return;
     if (requestsThisMonth.length >= 1) {
@@ -287,8 +308,42 @@ export function MySpacePromptLibrarySection({
     const cleanDetails = reqDetails.trim();
     if (!cleanTitle || !cleanDetails) return;
 
+    let serverId: string | null = null;
+    if (user) {
+      try {
+        const supabase = getSupabase();
+        const { data, error } = await supabase
+          .from('custom_prompt_requests')
+          .insert({
+            user_id: user.id,
+            title: cleanTitle,
+            details: cleanDetails,
+            reference_style: reqStyle.trim() || null,
+            status: 'pendente',
+            month_key: monthKey,
+          })
+          .select('id')
+          .single();
+        if (error) {
+          // Já existe um pedido neste mês no servidor (ex.: outro aparelho):
+          // não cria duplicata local.
+          if ((error as { code?: string }).code === '23505') {
+            addToast({
+              variant: 'info',
+              title: 'Você já enviou seu pedido personalizado deste mês.',
+            });
+            return;
+          }
+        } else if (data) {
+          serverId = String((data as { id: unknown }).id ?? '');
+        }
+      } catch {
+        // best-effort: segue com o pedido local.
+      }
+    }
+
     const newItem: CustomPromptRequestItem = {
-      id: `req-${Date.now()}`,
+      id: serverId || `req-${Date.now()}`,
       title: cleanTitle,
       details: cleanDetails,
       referenceStyle: reqStyle.trim() || undefined,
@@ -311,8 +366,10 @@ export function MySpacePromptLibrarySection({
     });
   };
 
-  // BACKEND_INTEGRATION (Muse): Persistir voto mensal na tabela scenario_votes do Supabase
-  const handleToggleScenarioVote = (optionId: string) => {
+  // Voto mensal nos próximos cenários: persiste em scenario_votes
+  // (migração 29). O estado local é atualizado na hora (otimista) e a
+  // escrita no servidor é best-effort.
+  const handleToggleScenarioVote = async (optionId: string) => {
     if (!canCustomRequest) return;
     const alreadyVoted = votedIdsThisMonth.includes(optionId);
     const nextVotes = alreadyVoted
@@ -325,6 +382,25 @@ export function MySpacePromptLibrarySection({
         [monthKey]: nextVotes,
       },
     });
+    if (!user) return;
+    try {
+      const supabase = getSupabase();
+      if (alreadyVoted) {
+        await supabase
+          .from('scenario_votes')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('option_id', optionId)
+          .eq('month_key', monthKey);
+      } else {
+        await supabase.from('scenario_votes').upsert(
+          { user_id: user.id, option_id: optionId, month_key: monthKey },
+          { onConflict: 'user_id,option_id,month_key' },
+        );
+      }
+    } catch {
+      // best-effort: o voto local já foi salvo.
+    }
   };
 
   return (

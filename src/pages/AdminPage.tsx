@@ -22,6 +22,7 @@ import {
 } from '../lib/db';
 import { useToast } from '../context/ToastContext';
 import { notifyCreditsChanged } from '../shared/creditsEvents';
+import { getSupabase } from '../lib/supabase';
 import {
   CREDIT_PACKS,
   INITIAL_PLANS,
@@ -40,6 +41,8 @@ import {
   getEffectivePlanDefinition,
   isScenarioNew,
   loadPromptLibraryState,
+  loadPromptLibraryStateFromSupabase,
+  mergeServerLibrarySnapshot,
   normalizePromptPlanTier,
   savePromptLibraryState,
   type CustomPromptRequestItem,
@@ -114,6 +117,21 @@ export function AdminPage() {
     setLibraryState(next);
     savePromptLibraryState(next);
   };
+
+  // Hidrata favoritos, pastas, versões do chatbot, votos e pedidos com os
+  // dados do servidor (migração 29) na montagem. A junção é por união e usa
+  // o estado mais recente, então não perde mudanças feitas durante a leitura.
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const server = await loadPromptLibraryStateFromSupabase();
+      if (!alive || !server) return;
+      setLibraryState((prev) => mergeServerLibrarySnapshot(prev, server));
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Cenários — formulário criar/editar
   interface ScenarioFormState {
@@ -410,7 +428,44 @@ export function AdminPage() {
     setScenarioModalOpen(true);
   };
 
-  // BACKEND_INTEGRATION (Muse): Persistir campos is_free, is_prompt_of_the_day, is_pro_exclusive, difficulty, tags, status e display_order direto no Supabase
+  // Metadados do cenário: o override local continua valendo na hora (a
+  // leitura do catálogo ainda vem dos seeds + overrides) e a mesma mudança
+  // é persistida na tabela scenarios (migração 29). Se a migração ainda
+  // não foi aplicada ou o cenário só existe no seed, a escrita no banco
+  // falha em silêncio e só o override local vale.
+  const persistScenarioMetadataToSupabase = async (
+    scenarioId: string,
+    override: ScenarioAdminOverride,
+  ) => {
+    try {
+      const supabase = getSupabase();
+      const patch: Record<string, unknown> = {};
+      if (override.isFree !== undefined) patch.is_free = override.isFree;
+      if (override.isPromptOfTheDay !== undefined) {
+        patch.is_prompt_of_the_day = override.isPromptOfTheDay;
+        if (override.isPromptOfTheDay) {
+          patch.prompt_of_the_day_at = new Date().toISOString();
+          // Só um Prompt do dia por vez no banco também.
+          await supabase
+            .from('scenarios')
+            .update({ is_prompt_of_the_day: false })
+            .neq('id', scenarioId);
+        }
+      }
+      if (override.isProExclusive !== undefined) {
+        patch.is_pro_exclusive = override.isProExclusive;
+      }
+      if (override.difficulty !== undefined) patch.difficulty = override.difficulty;
+      if (override.tags !== undefined) patch.tags = override.tags;
+      if (override.status !== undefined) patch.status = override.status;
+      if (override.order !== undefined) patch.sort_order = override.order;
+      if (Object.keys(patch).length === 0) return;
+      await supabase.from('scenarios').update(patch).eq('id', scenarioId);
+    } catch {
+      // best-effort: o override local já foi salvo.
+    }
+  };
+
   const applyScenarioMetadataOverride = (
     scenarioId: string,
     override: ScenarioAdminOverride
@@ -436,6 +491,7 @@ export function AdminPage() {
       ...libraryState,
       scenarioOverrides: nextOverrides,
     });
+    void persistScenarioMetadataToSupabase(scenarioId, override);
   };
 
   const handleSaveScenario = async (e: React.FormEvent) => {
@@ -830,7 +886,10 @@ export function AdminPage() {
     }
   };
 
-  // BACKEND_INTEGRATION (Muse): Salvar status e prompt entregue na tabela custom_prompt_requests
+  // Entrega do pedido personalizado: salva no local (a lista que o admin vê
+  // na hora) e na tabela custom_prompt_requests (migração 29) quando o
+  // pedido veio do servidor (id UUID). Pedidos antigos só-locais (id req-*)
+  // não existem no banco e seguem só no local.
   const handleSaveCustomRequestAdmin = (req: CustomPromptRequestItem) => {
     const draft = requestEdits[req.id] ?? {
       status: req.status,
@@ -849,6 +908,22 @@ export function AdminPage() {
       ...libraryState,
       customPromptRequests: nextRequests,
     });
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.id)) {
+      void (async () => {
+        try {
+          const supabase = getSupabase();
+          await supabase
+            .from('custom_prompt_requests')
+            .update({
+              status: draft.status,
+              delivered_prompt: draft.deliveredPrompt.trim() || null,
+            })
+            .eq('id', req.id);
+        } catch {
+          // best-effort: a lista local já foi atualizada.
+        }
+      })();
+    }
     setFeedback(`Pedido "${req.title}" atualizado.`);
   };
 

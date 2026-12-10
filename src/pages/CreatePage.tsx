@@ -20,6 +20,7 @@ import {
   type UserSceneDescription,
 } from '../lib/db';
 import { saveInviteCode } from '../shared/invites';
+import { getSupabase } from '../lib/supabase';
 import { useToast } from '../context/ToastContext';
 import { CopyScenePanel, type CopyPreGoal, type CopySceneFields } from '../components/CopyScenePanel';
 import {
@@ -38,6 +39,8 @@ import {
   getCurrentMonthKey,
   getPhotoToPromptMonthlyQuota,
   loadPromptLibraryState,
+  loadPromptLibraryStateFromSupabase,
+  mergeServerLibrarySnapshot,
   savePromptLibraryState,
   type CreatedPromptEntry,
 } from '../shared/promptLibrary';
@@ -110,6 +113,45 @@ export function CreatePage() {
       : effectivePhotoQuota > 0
         ? `${Math.max(0, effectivePhotoQuota - photoUsedThisMonth)} de ${effectivePhotoQuota} análises restantes este mês`
         : 'Disponível nos planos PRO (10/mês) e PREMIUM (ilimitado)';
+
+  // Hidrata favoritos, pastas, versões do chatbot, votos e pedidos com os
+  // dados do servidor (migração 29) na montagem. Junção por união, sem
+  // perder o que só existe no local.
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const server = await loadPromptLibraryStateFromSupabase();
+      if (!alive || !server) return;
+      setLibraryState((prev) => mergeServerLibrarySnapshot(prev, server));
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Quantos prompts de foto o usuário já salvou neste mês no servidor
+  // (user_scenarios). Vale entre aparelhos — o contador local sozinho não
+  // enxerga o que foi feito em outro lugar. null = não foi possível ler.
+  const getServerPhotoUsedThisMonth = async (): Promise<number | null> => {
+    if (!user) return null;
+    try {
+      const supabase = getSupabase();
+      const monthStart = new Date(
+        new Date().getFullYear(),
+        new Date().getMonth(),
+        1,
+      ).toISOString();
+      const { count, error } = await supabase
+        .from('user_scenarios')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .gte('created_at', monthStart);
+      if (error) return null;
+      return count ?? 0;
+    } catch {
+      return null;
+    }
+  };
 
   // --- Estado de "Criar prompt" a partir de foto ---
   const emptyCopyFields: CopySceneFields = {
@@ -215,6 +257,17 @@ export function CreatePage() {
         'Limite mensal atingido ou plano sem acesso. Atualize para PRO ou PREMIUM para analisar novas fotos.'
       );
       return;
+    }
+    // Trava real da cota mensal: o contador local não enxerga outros
+    // aparelhos, então confere também no servidor antes de descrever.
+    if (typeof effectivePhotoQuota === 'number' && effectivePhotoQuota > 0 && user) {
+      const serverUsed = await getServerPhotoUsedThisMonth();
+      if (serverUsed !== null && serverUsed >= effectivePhotoQuota) {
+        setCopyDescribeError(
+          'Limite mensal atingido ou plano sem acesso. Atualize para PRO ou PREMIUM para analisar novas fotos.'
+        );
+        return;
+      }
     }
     setCopyDescribing(true);
     setCopyDescribeError(null);
@@ -433,7 +486,9 @@ export function CreatePage() {
       const promptId = activeCreatedPromptId || `custom-photo-${Date.now()}`;
       setActiveCreatedPromptId(promptId);
 
-      // BACKEND_INTEGRATION (Muse): Persistir prompts extraídos de foto em tabela dedicada do usuário no Supabase
+      // A entrada local ("Meus prompts") é salva aqui; a persistência no
+      // banco já acontece logo abaixo, em saveUserScenario (tabela
+      // user_scenarios, migração 20261201000003) — sem duplicar a escrita.
       const createdEntry: CreatedPromptEntry = {
         id: promptId,
         title: cleanTitle,

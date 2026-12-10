@@ -1,4 +1,5 @@
 import type { BillingInterval, CreditPackDefinition, PlanDefinition, PromptDifficulty, PromptStatus, ScenarioItem } from './catalog';
+import { getSupabase } from '../lib/supabase';
 
 export type PromptPlanTier = 'free' | 'essencial' | 'pro' | 'premium';
 export type PromptSortBy = 'recent' | 'copied' | 'favorited' | 'az';
@@ -253,7 +254,9 @@ export function filterAndSortPromptCatalog(
   });
 }
 
-// BACKEND_INTEGRATION (Muse): Substituir pela Edge Function de edição via chatbot com Gemini mantendo o histórico versionado no banco
+// Chatbot de edição — a edição por IA vive na Edge Function prompt-chatbot
+// (Gemini + cota mensal no servidor, migração 29). applyPromptChatbotEdit
+// abaixo continua como fallback local quando a função não responde.
 export function applyPromptChatbotEdit(basePrompt: string, instruction: string): string {
   const cleanPrompt = basePrompt.trim();
   const cleanInstruction = instruction.trim();
@@ -314,6 +317,103 @@ export function applyPromptChatbotEdit(basePrompt: string, instruction: string):
   }
 
   return updated.trim();
+}
+
+export class ChatbotQuotaExceededError extends Error {
+  used: number;
+  quota: number;
+  constructor(used: number, quota: number) {
+    super('Limite mensal de edições do chatbot atingido.');
+    this.name = 'ChatbotQuotaExceededError';
+    this.used = used;
+    this.quota = quota;
+  }
+}
+
+export interface ChatbotEditResult {
+  prompt: string;
+  /** Número da versão gravada no servidor (null quando só salvou local). */
+  version: number | null;
+  used: number;
+  quota: number | 'unlimited';
+  remaining: number | 'unlimited';
+  /** false = a Edge Function não respondeu e o fallback local foi usado. */
+  usedServer: boolean;
+}
+
+/**
+ * Edita um prompt pelo chatbot usando a Edge Function prompt-chatbot
+ * (Gemini; a cota mensal é aplicada no servidor e a versão é gravada no
+ * histórico). Se a função estiver fora do ar ou a migração 29 ainda não
+ * tiver sido aplicada, cai para o applyPromptChatbotEdit local — exceto
+ * quando a cota estourou (ChatbotQuotaExceededError), que nunca usa o
+ * fallback local para não furar a cota.
+ */
+export async function requestPromptChatbotEdit(args: {
+  scenarioId: string;
+  basePrompt: string;
+  instruction: string;
+  label?: string;
+}): Promise<ChatbotEditResult> {
+  const fallbackPrompt = applyPromptChatbotEdit(args.basePrompt, args.instruction);
+  const fallbackResult = (used: number): ChatbotEditResult => ({
+    prompt: fallbackPrompt,
+    version: null,
+    used,
+    quota: 'unlimited',
+    remaining: 'unlimited',
+    usedServer: false,
+  });
+  try {
+    const supabase = getSupabase();
+    const { data, error } = await supabase.functions.invoke('prompt-chatbot', {
+      body: {
+        scenarioId: args.scenarioId,
+        basePrompt: args.basePrompt,
+        instruction: args.instruction,
+        label: args.label,
+      },
+    });
+    if (error || !data || typeof (data as { prompt?: unknown }).prompt !== 'string') {
+      // Sem a resposta da função, confere a cota no servidor: se estourou,
+      // não pode cair no fallback local. Outro erro qualquer usa o fallback.
+      try {
+        const { data: quotaData } = await supabase.rpc('check_prompt_chatbot_quota');
+        const quota = quotaData as { allowed?: boolean; used?: number; quota?: number | null } | null;
+        if (quota && quota.allowed === false) {
+          throw new ChatbotQuotaExceededError(
+            Number(quota.used ?? 0),
+            Number(quota.quota ?? 0),
+          );
+        }
+      } catch (quotaErr) {
+        if (quotaErr instanceof ChatbotQuotaExceededError) throw quotaErr;
+        // A checagem de cota também falhou (ex.: migração ainda não aplicada):
+        // segue com o fallback local.
+      }
+      return fallbackResult(0);
+    }
+    const payload = data as {
+      prompt: string;
+      version?: number | null;
+      used?: number;
+      quota?: number | null;
+      remaining?: number | null;
+      usedServer?: boolean;
+    };
+    if (!payload.prompt.trim()) return fallbackResult(0);
+    return {
+      prompt: payload.prompt.trim(),
+      version: typeof payload.version === 'number' ? payload.version : null,
+      used: Number(payload.used ?? 0),
+      quota: payload.quota == null ? 'unlimited' : Number(payload.quota),
+      remaining: payload.remaining == null ? 'unlimited' : Number(payload.remaining),
+      usedServer: payload.usedServer !== false,
+    };
+  } catch (err) {
+    if (err instanceof ChatbotQuotaExceededError) throw err;
+    return fallbackResult(0);
+  }
 }
 
 export function generateProVariations(basePrompt: string): Array<{
@@ -466,7 +566,12 @@ export function createDefaultPromptLibraryState(): PromptLibraryStoreState {
   };
 }
 
-// BACKEND_INTEGRATION (Muse): Substituir persistência localStorage pelas tabelas Supabase de favoritos, pastas, versões do chatbot, pedidos PREMIUM e métricas de cópia
+// Persistência: o localStorage continua sendo o cache de trabalho (leitura
+// síncrona no primeiro paint) e o Supabase é a fonte durável — a camada de
+// sincronização está logo abaixo (loadPromptLibraryStateFromSupabase +
+// syncPromptLibraryStateToSupabase, tabelas da migração 29). Enquanto a
+// migração não for aplicada, a sincronização falha em silêncio e só o
+// localStorage vale.
 export function loadPromptLibraryState(): PromptLibraryStoreState {
   const fallback = createDefaultPromptLibraryState();
   if (typeof window === 'undefined') return fallback;
@@ -493,6 +598,330 @@ export function savePromptLibraryState(state: PromptLibraryStoreState): void {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
     // ignore storage quota errors
+  }
+  schedulePromptLibrarySync(state);
+}
+
+// ---------------------------------------------------------------------------
+// Sincronização com o Supabase (migração 29)
+// ---------------------------------------------------------------------------
+// Best-effort e sem nunca quebrar a tela: qualquer erro (tabelas ainda não
+// aplicadas, sessão expirada, rede) só faz a sincronização ser ignorada e
+// o localStorage segue valendo. A junção (hydrate) é por união — o servidor
+// nunca apaga um favorito, uma versão ou um voto que só existe no local.
+
+export interface ServerLibrarySnapshot {
+  favoriteIds: string[];
+  folders: string[];
+  folderByPromptId: Record<string, string>;
+  versionsByPromptId: Record<string, ChatbotVersionEntry[]>;
+  votedNextScenariosByMonth: Record<string, string[]>;
+  customPromptRequests: CustomPromptRequestItem[];
+}
+
+interface ServerRow {
+  [key: string]: unknown;
+}
+
+function asRowArray(value: unknown): ServerRow[] {
+  return Array.isArray(value) ? (value as ServerRow[]) : [];
+}
+
+function asString(value: unknown, fallback = ''): string {
+  return typeof value === 'string' ? value : fallback;
+}
+
+/** id da linha de public.users do usuário logado (não é o id do Auth). */
+async function getServerProfileId(): Promise<string | null> {
+  try {
+    const supabase = getSupabase();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return null;
+    const { data, error } = await supabase
+      .from('users')
+      .select('id')
+      .eq('auth_user_id', user.id)
+      .maybeSingle();
+    if (error || !data) return null;
+    return asString((data as ServerRow).id) || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function loadPromptLibraryStateFromSupabase(): Promise<ServerLibrarySnapshot | null> {
+  try {
+    const profileId = await getServerProfileId();
+    if (!profileId) return null;
+    const supabase = getSupabase();
+    const [foldersRes, favoritesRes, versionsRes, votesRes, requestsRes] = await Promise.all([
+      supabase.from('prompt_folders').select('id, name').eq('user_id', profileId),
+      supabase.from('prompt_favorites').select('scenario_id, folder_id').eq('user_id', profileId),
+      supabase
+        .from('prompt_chatbot_versions')
+        .select('scenario_id, version, label, instruction, prompt, created_at')
+        .eq('user_id', profileId)
+        .order('version', { ascending: true }),
+      supabase
+        .from('scenario_votes')
+        .select('option_id, month_key')
+        .eq('user_id', profileId),
+      supabase
+        .from('custom_prompt_requests')
+        .select('id, title, details, reference_style, status, delivered_prompt, month_key, created_at')
+        .eq('user_id', profileId)
+        .order('created_at', { ascending: false }),
+    ]);
+    if (foldersRes.error || favoritesRes.error || versionsRes.error || votesRes.error || requestsRes.error) {
+      return null;
+    }
+    const folderNameById = new Map<string, string>();
+    const folders: string[] = [];
+    for (const row of asRowArray(foldersRes.data)) {
+      const name = asString(row.name);
+      if (!name) continue;
+      folderNameById.set(asString(row.id), name);
+      folders.push(name);
+    }
+    const favoriteIds: string[] = [];
+    const folderByPromptId: Record<string, string> = {};
+    for (const row of asRowArray(favoritesRes.data)) {
+      const scenarioId = asString(row.scenario_id);
+      if (!scenarioId) continue;
+      favoriteIds.push(scenarioId);
+      const folderName = folderNameById.get(asString(row.folder_id));
+      if (folderName) folderByPromptId[scenarioId] = folderName;
+    }
+    const versionsByPromptId: Record<string, ChatbotVersionEntry[]> = {};
+    for (const row of asRowArray(versionsRes.data)) {
+      const scenarioId = asString(row.scenario_id);
+      if (!scenarioId) continue;
+      const entry: ChatbotVersionEntry = {
+        id: `${scenarioId}-v${Number(row.version ?? 0)}`,
+        version: Number(row.version ?? 0),
+        label: asString(row.label) || `Ajuste v${Number(row.version ?? 0)}`,
+        instruction: asString(row.instruction) || undefined,
+        prompt: asString(row.prompt),
+        createdAt: asString(row.created_at, new Date().toISOString()),
+      };
+      (versionsByPromptId[scenarioId] ??= []).push(entry);
+    }
+    const votedNextScenariosByMonth: Record<string, string[]> = {};
+    for (const row of asRowArray(votesRes.data)) {
+      const month = asString(row.month_key);
+      const optionId = asString(row.option_id);
+      if (!month || !optionId) continue;
+      (votedNextScenariosByMonth[month] ??= []).push(optionId);
+    }
+    const customPromptRequests: CustomPromptRequestItem[] = asRowArray(requestsRes.data).map(
+      (row) => ({
+        id: asString(row.id),
+        title: asString(row.title),
+        details: asString(row.details),
+        referenceStyle: asString(row.reference_style) || undefined,
+        status: (row.status === 'em_producao' || row.status === 'entregue'
+          ? row.status
+          : 'pendente') as CustomPromptRequestItem['status'],
+        createdAt: asString(row.created_at, new Date().toISOString()),
+        monthKey: asString(row.month_key),
+        deliveredPrompt: asString(row.delivered_prompt) || undefined,
+      }),
+    );
+    return {
+      favoriteIds,
+      folders,
+      folderByPromptId,
+      versionsByPromptId,
+      votedNextScenariosByMonth,
+      customPromptRequests,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Junta o snapshot do servidor com o estado local (união: nada do local
+ * se perde). Função pura — pode ser usada dentro de setState funcional.
+ */
+export function mergeServerLibrarySnapshot(
+  local: PromptLibraryStoreState,
+  server: ServerLibrarySnapshot,
+): PromptLibraryStoreState {
+  const favoriteIds = Array.from(new Set([...local.favoriteIds, ...server.favoriteIds]));
+  const folders = Array.from(new Set([...local.folders, ...server.folders]));
+  const folderByPromptId = { ...local.folderByPromptId, ...server.folderByPromptId };
+  const versionsByPromptId: Record<string, ChatbotVersionEntry[]> = {
+    ...local.versionsByPromptId,
+  };
+  for (const [scenarioId, serverVersions] of Object.entries(server.versionsByPromptId)) {
+    const byVersion = new Map<number, ChatbotVersionEntry>();
+    for (const entry of local.versionsByPromptId[scenarioId] ?? []) {
+      byVersion.set(entry.version, entry);
+    }
+    for (const entry of serverVersions) {
+      byVersion.set(entry.version, entry);
+    }
+    versionsByPromptId[scenarioId] = [...byVersion.values()].sort(
+      (a, b) => a.version - b.version,
+    );
+  }
+  const votedNextScenariosByMonth: Record<string, string[]> = {
+    ...local.votedNextScenariosByMonth,
+  };
+  for (const [month, serverVotes] of Object.entries(server.votedNextScenariosByMonth)) {
+    votedNextScenariosByMonth[month] = Array.from(
+      new Set([...(local.votedNextScenariosByMonth[month] ?? []), ...serverVotes]),
+    );
+  }
+  // Pedidos: o servidor vence por id; pedidos locais (req-*) de um mês que
+  // já tem pedido no servidor são o mesmo pedido antes da sincronização.
+  const serverMonths = new Set(server.customPromptRequests.map((r) => r.monthKey));
+  const customPromptRequests = [
+    ...server.customPromptRequests,
+    ...local.customPromptRequests.filter(
+      (item) => !server.customPromptRequests.some((s) => s.id === item.id) &&
+        !(item.id.startsWith('req-') && serverMonths.has(item.monthKey)),
+    ),
+  ];
+  return {
+    ...local,
+    favoriteIds,
+    folders,
+    folderByPromptId,
+    versionsByPromptId,
+    votedNextScenariosByMonth,
+    customPromptRequests,
+  };
+}
+
+/**
+ * Junta o estado do servidor com o local (união: nada do local se perde).
+ * Devolve o estado mesclado ou null quando não há nada para mesclar.
+ */
+export async function hydratePromptLibraryStateFromSupabase(
+  local: PromptLibraryStoreState,
+): Promise<PromptLibraryStoreState | null> {
+  const server = await loadPromptLibraryStateFromSupabase();
+  if (!server) return null;
+  return mergeServerLibrarySnapshot(local, server);
+}
+
+let promptLibrarySyncTimer: number | null = null;
+
+/** Escreve o estado no servidor com debounce (best-effort, nunca estoura). */
+export function schedulePromptLibrarySync(state: PromptLibraryStoreState): void {
+  if (typeof window === 'undefined') return;
+  if (promptLibrarySyncTimer) window.clearTimeout(promptLibrarySyncTimer);
+  promptLibrarySyncTimer = window.setTimeout(() => {
+    void syncPromptLibraryStateToSupabase(state);
+  }, 1000);
+}
+
+export async function syncPromptLibraryStateToSupabase(
+  state: PromptLibraryStoreState,
+): Promise<void> {
+  try {
+    const profileId = await getServerProfileId();
+    if (!profileId) return;
+    const supabase = getSupabase();
+
+    // Pastas: upsert por (usuário, nome) e monta o mapa nome -> id.
+    const folderIdByName = new Map<string, string>();
+    if (state.folders.length > 0) {
+      const { data: folderRows, error: folderError } = await supabase
+        .from('prompt_folders')
+        .upsert(
+          state.folders.map((name) => ({ user_id: profileId, name })),
+          { onConflict: 'user_id,name' },
+        )
+        .select('id, name');
+      if (folderError) return;
+      for (const row of asRowArray(folderRows)) {
+        folderIdByName.set(asString(row.name), asString(row.id));
+      }
+    }
+
+    // Favoritos: reescreve a lista do usuário (volume pequeno).
+    const { error: deleteFavError } = await supabase
+      .from('prompt_favorites')
+      .delete()
+      .eq('user_id', profileId);
+    if (deleteFavError) return;
+    if (state.favoriteIds.length > 0) {
+      const { error: insertFavError } = await supabase.from('prompt_favorites').insert(
+        state.favoriteIds.map((scenarioId) => ({
+          user_id: profileId,
+          scenario_id: scenarioId,
+          folder_id: folderIdByName.get(state.folderByPromptId[scenarioId] ?? '') ?? null,
+        })),
+      );
+      if (insertFavError) return;
+    }
+
+    // Versões do chatbot: reescreve o histórico do usuário.
+    const { error: deleteVerError } = await supabase
+      .from('prompt_chatbot_versions')
+      .delete()
+      .eq('user_id', profileId);
+    if (deleteVerError) return;
+    const versionRows = Object.entries(state.versionsByPromptId).flatMap(
+      ([scenarioId, versions]) =>
+        versions
+          .filter((v) => v.version > 1 || (v.prompt ?? '').trim() !== '')
+          .map((v) => ({
+            user_id: profileId,
+            scenario_id: scenarioId,
+            version: v.version,
+            label: v.label ?? '',
+            instruction: v.instruction ?? '',
+            prompt: v.prompt,
+          })),
+    );
+    if (versionRows.length > 0) {
+      const { error: insertVerError } = await supabase
+        .from('prompt_chatbot_versions')
+        .upsert(versionRows, { onConflict: 'user_id,scenario_id,version' });
+      if (insertVerError) return;
+    }
+
+    // Votos do mês: reescreve os votos do usuário.
+    const { error: deleteVoteError } = await supabase
+      .from('scenario_votes')
+      .delete()
+      .eq('user_id', profileId);
+    if (deleteVoteError) return;
+    const voteRows = Object.entries(state.votedNextScenariosByMonth).flatMap(
+      ([monthKey, optionIds]) =>
+        optionIds.map((optionId) => ({
+          user_id: profileId,
+          option_id: optionId,
+          month_key: monthKey,
+        })),
+    );
+    if (voteRows.length > 0) {
+      const { error: insertVoteError } = await supabase
+        .from('scenario_votes')
+        .upsert(voteRows, { onConflict: 'user_id,option_id,month_key' });
+      if (insertVoteError) return;
+    }
+    // Pedidos personalizados e contadores de cópia não entram aqui: os
+    // pedidos têm fluxo próprio (MySpace/Admin, com id do servidor) e as
+    // cópias contam pela RPC register_prompt_copy no ato de copiar.
+  } catch {
+    // best-effort: o localStorage continua valendo.
+  }
+}
+
+/** Conta 1 cópia do prompt no servidor (RPC da migração 29). Best-effort. */
+export async function registerPromptCopyOnServer(scenarioId: string): Promise<void> {
+  try {
+    const supabase = getSupabase();
+    await supabase.rpc('register_prompt_copy', { p_scenario_id: scenarioId });
+  } catch {
+    // O contador local continua valendo.
   }
 }
 

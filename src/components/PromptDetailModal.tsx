@@ -26,11 +26,14 @@ import {
   canExportPromptsPdf,
   canUseFoldersAndCollections,
   canUseProVariations,
+  ChatbotQuotaExceededError,
   formatPromptCreationDatePtBr,
   generateProVariations,
   getChatbotMonthlyQuota,
   getCurrentMonthKey,
   isScenarioNew,
+  registerPromptCopyOnServer,
+  requestPromptChatbotEdit,
   savePromptLibraryState,
   type ChatbotVersionEntry,
   type PromptLibraryStoreState,
@@ -126,9 +129,12 @@ export function PromptDetailModal({
     if (typeof window === 'undefined') return '';
     const url = new URL('/cenarios', window.location.origin);
     url.searchParams.set('prompt', scenario.id);
-    // BACKEND_INTEGRATION (Muse): incluir ?ref=<referral_code> do perfil do usuário no shareUrl
+    // Código de convite do perfil (users.invite_code): quem abre o link
+    // chega com ?ref= e o cadastro vincula a indicação.
+    const referralCode = user?.inviteCode?.trim();
+    if (referralCode) url.searchParams.set('ref', referralCode);
     return url.toString();
-  }, [scenario.id]);
+  }, [scenario.id, user?.inviteCode]);
 
   const whatsappShareHref = useMemo(() => {
     const text = `Olha esse prompt do PromptFace ("${scenario.title}"): ${shareUrl}`;
@@ -173,6 +179,8 @@ export function PromptDetailModal({
         [scenario.id]: (libraryState.copyDeltaByPromptId[scenario.id] ?? 0) + 1,
       },
     });
+    // Contador global de cópias do cenário no servidor (RPC da migração 29).
+    void registerPromptCopyOnServer(scenario.id);
     addToast({ variant: 'success', title: 'Prompt copiado para a área de transferência!' });
   };
 
@@ -243,7 +251,7 @@ export function PromptDetailModal({
     addToast({ variant: 'success', title: `Pasta "${clean}" criada e vinculada ao prompt.` });
   };
 
-  const appendVersion = (instruction: string, label?: string, presetPrompt?: string) => {
+  const appendVersion = async (instruction: string, label?: string, presetPrompt?: string) => {
     if (!unlocked) return;
     if (chatRemaining <= 0) {
       addToast({
@@ -270,13 +278,41 @@ export function PromptDetailModal({
           ];
 
     const nextVersionNum = baseList.length + 1;
-    const nextPromptText =
-      presetPrompt ?? applyPromptChatbotEdit(activeVersion.prompt, instruction);
+    let nextPromptText = presetPrompt;
+    let serverVersion: number | null = null;
+    let serverUsed: number | null = null;
+    if (!nextPromptText) {
+      try {
+        const result = await requestPromptChatbotEdit({
+          scenarioId: scenario.id,
+          basePrompt: activeVersion.prompt,
+          instruction,
+          label: label || `Ajuste v${nextVersionNum}`,
+        });
+        nextPromptText = result.prompt;
+        // Só o contador do servidor vale quando a edição passou por ele.
+        if (result.usedServer) {
+          serverVersion = result.version;
+          serverUsed = result.used;
+        }
+      } catch (err) {
+        if (err instanceof ChatbotQuotaExceededError) {
+          addToast({
+            variant: 'info',
+            title:
+              'Você atingiu o limite de 5 edições mensais do plano Essencial. Faça upgrade para PRO para editar sem limites.',
+          });
+          return;
+        }
+        nextPromptText = applyPromptChatbotEdit(activeVersion.prompt, instruction);
+      }
+    }
 
+    const effectiveVersion = serverVersion ?? nextVersionNum;
     const nextEntry: ChatbotVersionEntry = {
-      id: `${scenario.id}-v${nextVersionNum}-${Date.now()}`,
-      version: nextVersionNum,
-      label: label || `Ajuste v${nextVersionNum}`,
+      id: `${scenario.id}-v${effectiveVersion}-${Date.now()}`,
+      version: effectiveVersion,
+      label: label || `Ajuste v${effectiveVersion}`,
       instruction,
       prompt: nextPromptText,
       createdAt: new Date().toISOString(),
@@ -291,7 +327,7 @@ export function PromptDetailModal({
       },
       chatbotUsageByMonth: {
         ...libraryState.chatbotUsageByMonth,
-        [monthKey]: chatUsed + 1,
+        [monthKey]: serverUsed ?? chatUsed + 1,
       },
     });
     setSelectedVersionIdx(updatedList.length - 1);

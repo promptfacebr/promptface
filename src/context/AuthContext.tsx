@@ -19,7 +19,7 @@ import {
   type FalQuotaSummary,
 } from '../shared/providerQuota';
 import { getSupabase, isSupabaseConfigured, SUPABASE_CONFIG_ERROR } from '../lib/supabase';
-import { clearProfileCache, fetchPublicSettings, getMyProfile } from '../lib/db';
+import { clearProfileCache, fetchPublicSettings, getMyInviteCode, getMyProfile } from '../lib/db';
 import { CREDITS_CHANGED_EVENT } from '../shared/creditsEvents';
 
 import type { BillingInterval, PlanId } from '../shared/catalog';
@@ -37,6 +37,10 @@ export interface AuthUser {
   currentPeriodEnd?: string;
   nextMonthlyCreditGrantAt?: string;
   preferredModel?: PreferredAiModelId;
+  /** Código de convite do usuário (users.invite_code, 8 letras) — usado
+   * como ?ref= nos links de compartilhamento da biblioteca de prompts.
+   * Ausente quando o perfil ainda não tem código ou a leitura falhou. */
+  inviteCode?: string;
   createdAt: string;
 }
 
@@ -157,6 +161,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Perfil + código de convite: o invite_code (users.invite_code) é criado
+  // na primeira leitura (get_or_create_invite_code) e depois reutilizado.
+  // A leitura do código nunca bloqueia o login — se falhar, o perfil vem
+  // sem inviteCode e o compartilhamento sai sem ?ref=.
+  const loadUserProfile = useCallback(async () => {
+    const profile = await getMyProfile();
+    if (!profile) return null;
+    try {
+      const inviteCode = await getMyInviteCode();
+      return { ...profile, inviteCode: inviteCode || undefined };
+    } catch {
+      return profile;
+    }
+  }, []);
+
   const refreshUser = useCallback(async () => {
     if (!isSupabaseConfigured()) {
       setUser(null);
@@ -164,14 +183,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     try {
-      const profile = await getMyProfile();
+      const profile = await loadUserProfile();
       setUser(profile);
     } catch {
       setUser(null);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [loadUserProfile]);
 
   useEffect(() => {
     if (!isSupabaseConfigured()) {
@@ -196,7 +215,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (session) {
         void (async () => {
           try {
-            const profile = await getMyProfile();
+            const profile = await loadUserProfile();
             setUser(profile);
           } catch {
             setUser(null);
