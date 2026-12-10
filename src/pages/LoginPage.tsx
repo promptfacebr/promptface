@@ -62,7 +62,14 @@ export function LoginPage() {
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setShowcaseIndex((prev) => (prev + 1) % HERO_SHOWCASE_IMAGES.length);
+      setShowcaseIndex((prev) => {
+        if (HERO_SHOWCASE_IMAGES.length <= 1) return prev;
+        let next = prev;
+        while (next === prev) {
+          next = Math.floor(Math.random() * HERO_SHOWCASE_IMAGES.length);
+        }
+        return next;
+      });
     }, 4500);
     return () => window.clearInterval(timer);
   }, []);
@@ -598,7 +605,7 @@ export function LoginPage() {
             className="lg:col-span-6 relative overflow-hidden rounded-2xl border border-slate-300 dark:border-white/12 pf-card-surface p-6 sm:p-8 flex flex-col justify-between gap-6 shadow-sm dark:shadow-none"
           >
             <div className="rounded-xl overflow-hidden border border-slate-300 dark:border-white/12 bg-[#08080C]">
-              <div className="relative h-64 sm:h-72 overflow-hidden">
+              <div className="relative aspect-[4/5] overflow-hidden">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={activeShowcase.image}
@@ -611,7 +618,7 @@ export function LoginPage() {
                     <ImageWithFallback
                       src={activeShowcase.image}
                       alt={activeShowcase.caption}
-                      className="w-full h-full object-cover object-[50%_18%]"
+                      className="w-full h-full object-cover object-center"
                     />
                   </motion.div>
                 </AnimatePresence>
