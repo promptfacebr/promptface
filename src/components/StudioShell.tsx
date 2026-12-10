@@ -136,7 +136,7 @@ function DesktopFloatingSidebar({
   expanded: boolean;
   onToggleExpanded: () => void;
 }) {
-  const { user, logout, planOverride, isPlanOverrideActive } = useAuth();
+  const { user, logout, planOverride, isPlanOverrideActive, effectivePlanId } = useAuth();
   const { theme, isDark, toggleTheme } = useTheme();
   const { scenarios } = useCatalog();
   const location = useLocation();
@@ -179,6 +179,11 @@ function DesktopFloatingSidebar({
   }, [togglePulse]);
 
   const planInfo = getPlanDisplayInfo(user?.planId);
+  // Rótulo do plano que o cartão mostra: o plano EFETIVO (o de teste, quando
+  // o admin está testando outro plano), não o plano real — senão o cartão diz
+  // "PLANO PREMIUM" ao mesmo tempo que o selo diz "Testando como Gratuito".
+  // Os créditos e a barra continuam do plano real (o saldo não muda no teste).
+  const displayPlanLabel = getPlanDisplayInfo(effectivePlanId).label;
   const credits = user?.credits ?? 0;
   const formattedCredits = formatCreditsPtBr(credits);
   const compactCredits = formatCompactCredits(credits);
@@ -575,7 +580,7 @@ function DesktopFloatingSidebar({
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#A855F7]">
-                  {planInfo.label}
+                  {displayPlanLabel}
                 </p>
                 <span className="relative h-7 w-7 shrink-0 overflow-hidden rounded-full ring-1 ring-[#A855F7]/35 shadow-sm shadow-[#7C3AED]/30 pf-coin-mask">
                   <img
@@ -844,7 +849,7 @@ function DesktopFloatingSidebar({
 }
 
 function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
-  const { user, logout, planOverride, isPlanOverrideActive } = useAuth();
+  const { user, logout, planOverride, isPlanOverrideActive, effectivePlanId } = useAuth();
   const { theme, isDark, toggleTheme } = useTheme();
   const { scenarios } = useCatalog();
   const location = useLocation();
@@ -878,6 +883,9 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   const planInfo = getPlanDisplayInfo(user?.planId);
+  // Mesmo motivo do DesktopFloatingSidebar: o cartão mostra o plano efetivo
+  // (o de teste), não o plano real, para não contradizer o selo de teste.
+  const displayPlanLabel = getPlanDisplayInfo(effectivePlanId).label;
   const credits = user?.credits ?? 0;
   const formattedCredits = formatCreditsPtBr(credits);
   const creditBarPercent = computeCreditBarPercent(credits, planInfo.monthlyQuotaCredits);
@@ -1108,7 +1116,7 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
         >
           <div className="flex items-center justify-between gap-2">
             <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
-              {planInfo.label}
+              {displayPlanLabel}
             </p>
             <span
               aria-hidden="true"
