@@ -25,6 +25,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { getThemeToggleLabel } from '../shared/theme';
 import { getPlanDisplayInfo } from '../shared/mySpaceAnalytics';
+import { getPlanOverrideLabel } from '../shared/planOverride';
 import { useCatalog } from '../shared/useCatalog';
 import { CREDIT_COSTS } from '../shared/rules';
 import { CREDIT_COIN_P_URL } from '../shared/catalog';
@@ -135,7 +136,7 @@ function DesktopFloatingSidebar({
   expanded: boolean;
   onToggleExpanded: () => void;
 }) {
-  const { user, logout } = useAuth();
+  const { user, logout, planOverride, isPlanOverrideActive } = useAuth();
   const { theme, isDark, toggleTheme } = useTheme();
   const { scenarios } = useCatalog();
   const location = useLocation();
@@ -613,8 +614,21 @@ function DesktopFloatingSidebar({
           ) : (
             <Link
               to="/planos"
-              aria-label={`${formattedCredits} créditos — Planos`}
-              onMouseEnter={(e) => showTooltip(e.currentTarget, `${formattedCredits} créditos · Planos`)}
+              aria-label={`${formattedCredits} créditos — Planos${
+                isPlanOverrideActive && planOverride
+                  ? ` — Testando como ${getPlanOverrideLabel(planOverride)}`
+                  : ''
+              }`}
+              onMouseEnter={(e) =>
+                showTooltip(
+                  e.currentTarget,
+                  `${formattedCredits} créditos · Planos${
+                    isPlanOverrideActive && planOverride
+                      ? ` · Testando como ${getPlanOverrideLabel(planOverride)}`
+                      : ''
+                  }`
+                )
+              }
               onMouseLeave={hideTooltip}
               onFocus={(e) => showTooltip(e.currentTarget, `${formattedCredits} créditos · Planos`)}
               onBlur={hideTooltip}
@@ -633,6 +647,20 @@ function DesktopFloatingSidebar({
               <span className="font-mono-num text-[10px] font-bold leading-none text-white">
                 {compactCredits}
               </span>
+            </Link>
+          )}
+          {/* Selo do override de plano (só para o admin): deixa claro que as
+              travas estão usando um plano de teste, não o plano real. */}
+          {expanded && isPlanOverrideActive && planOverride && (
+            <Link
+              to="/admin"
+              title="Você está testando outro plano — clique para alterar ou voltar ao seu plano real"
+              className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-[#7C3AED]/50 bg-[#7C3AED]/15 px-2.5 py-2 text-[11px] font-semibold text-[#C4B5FD] transition-colors hover:border-[#7C3AED] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+            >
+              <span className="truncate">
+                Testando como {getPlanOverrideLabel(planOverride)}
+              </span>
+              <span className="shrink-0 underline underline-offset-2">alterar</span>
             </Link>
           )}
         </div>
@@ -816,7 +844,7 @@ function DesktopFloatingSidebar({
 }
 
 function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
-  const { user, logout } = useAuth();
+  const { user, logout, planOverride, isPlanOverrideActive } = useAuth();
   const { theme, isDark, toggleTheme } = useTheme();
   const { scenarios } = useCatalog();
   const location = useLocation();
@@ -1123,6 +1151,21 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
             </span>
           </div>
         </Link>
+        {/* Selo do override de plano (só para o admin): deixa claro que as
+            travas estão usando um plano de teste, não o plano real. */}
+        {isPlanOverrideActive && planOverride && (
+          <Link
+            to="/admin"
+            onClick={onNavigate}
+            title="Você está testando outro plano — toque para alterar ou voltar ao seu plano real"
+            className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-violet-400/60 bg-violet-100/70 px-3 py-2 text-[11px] font-semibold text-violet-800 dark:border-[#7C3AED]/50 dark:bg-[#7C3AED]/15 dark:text-[#C4B5FD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+          >
+            <span className="truncate">
+              Testando como {getPlanOverrideLabel(planOverride)}
+            </span>
+            <span className="shrink-0 underline underline-offset-2">alterar</span>
+          </Link>
+        )}
       </div>
 
       {/* Usuário + tema + sair */}

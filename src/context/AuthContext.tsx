@@ -8,7 +8,7 @@
 // Login com Google continua desativado. Os 10 créditos grátis do cadastro
 // vêm de trigger no banco (migração 6), nunca de valor fixado no cliente.
 // ---------------------------------------------------------------------------
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { PreferredAiModelId } from '../shared/aiModels';
 import {
   DEFAULT_MAINTENANCE_CONFIG,
@@ -21,6 +21,11 @@ import {
 import { getSupabase, isSupabaseConfigured, SUPABASE_CONFIG_ERROR } from '../lib/supabase';
 import { clearProfileCache, fetchPublicSettings, getMyInviteCode, getMyProfile } from '../lib/db';
 import { CREDITS_CHANGED_EVENT } from '../shared/creditsEvents';
+import {
+  readPlanOverride,
+  resolveEffectivePlanId,
+  writePlanOverride,
+} from '../shared/planOverride';
 
 import type { BillingInterval, PlanId } from '../shared/catalog';
 
@@ -73,6 +78,22 @@ interface AuthContextValue {
   configError: string | null;
   /** Verdadeiro quando o usuário chegou pelo link de recuperação de senha. */
   recoveryMode: boolean;
+  /**
+   * Plano que as travas e benefícios devem usar. É o plano real do perfil,
+   * exceto quando o usuário é admin e escolheu um plano para testar no
+   * /admin — aí vale o override até ele limpar. Nunca muda o plan_id do
+   * banco nem a assinatura.
+   */
+  effectivePlanId: PlanId;
+  /**
+   * Plano escolhido pelo admin para testar (null = usar o plano real).
+   * Vive só no navegador (localStorage) e só tem efeito para admin.
+   */
+  planOverride: PlanId | null;
+  /** Verdadeiro quando há um override ativo para o usuário logado. */
+  isPlanOverrideActive: boolean;
+  /** Escolhe o plano de teste do admin; null limpa e volta ao plano real. */
+  setPlanOverride: (plan: PlanId | null) => void;
   signIn: (email: string, password: string) => Promise<{ error?: string }>;
   signUp: (
     name: string,
@@ -143,6 +164,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [configError, setConfigError] = useState<string | null>(null);
   const [recoveryMode, setRecoveryMode] = useState(false);
   const initializedRef = useRef(false);
+
+  // Override de plano do admin ("Testar como plano" no /admin): só existe
+  // no navegador e só tem efeito quando o usuário logado é admin. O plano
+  // real do perfil (user.planId) nunca muda — effectivePlanId é o que as
+  // travas leem.
+  const [planOverride, setPlanOverrideState] = useState<PlanId | null>(() =>
+    readPlanOverride()
+  );
+  const setPlanOverride = useCallback((plan: PlanId | null) => {
+    writePlanOverride(plan);
+    setPlanOverrideState(plan);
+  }, []);
+  const effectivePlanId = useMemo(
+    () => resolveEffectivePlanId(user, planOverride),
+    [user, planOverride]
+  );
+  const isPlanOverrideActive = user?.role === 'admin' && planOverride !== null;
 
   const refreshConfig = useCallback(async () => {
     if (!isSupabaseConfigured()) return;
@@ -417,6 +455,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         config,
         configError,
         recoveryMode,
+        effectivePlanId,
+        planOverride,
+        isPlanOverrideActive,
+        setPlanOverride,
         signIn,
         signUp,
         resetPassword,

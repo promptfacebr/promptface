@@ -63,7 +63,7 @@ const FLOATING_PROMPT_PREVIEWS = [
 
 export function HomePage() {
   const heroImages = useRotatingHeroImages(HERO_SHOWCASE_POOL);
-  const { user, config } = useAuth();
+  const { user, config, effectivePlanId } = useAuth();
   const { addToast } = useToast();
   const [searchParams] = useSearchParams();
 
@@ -120,7 +120,7 @@ export function HomePage() {
   }, [activeScenarios, promptOfTheDay]);
 
   const handleCopyPrompt = async (scenario: ScenarioItem) => {
-    const unlocked = canAccessScenarioPrompt(user?.planId, scenario);
+    const unlocked = canAccessScenarioPrompt(effectivePlanId, scenario);
     if (!unlocked) return;
     const text = buildScenarioFullPrompt(scenario);
     try {
@@ -329,7 +329,7 @@ export function HomePage() {
 
         <div className="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {showcasePrompts.map((scenario) => {
-            const unlocked = canAccessScenarioPrompt(user?.planId, scenario);
+            const unlocked = canAccessScenarioPrompt(effectivePlanId, scenario);
             const isCopied = copiedId === scenario.id;
             const summaryPrompt = buildScenarioSummaryPrompt(scenario);
             return (

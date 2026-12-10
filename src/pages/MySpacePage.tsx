@@ -211,7 +211,7 @@ interface PaymentItem {
 }
 
 export function MySpacePage() {
-  const { user, config, getMediaUrl, logout } = useAuth();
+  const { user, config, getMediaUrl, logout, effectivePlanId, isPlanOverrideActive } = useAuth();
   const { addToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get('tab') as TabId | null;
@@ -2551,7 +2551,14 @@ export function MySpacePage() {
           {activeTab === 'prompts' && (
             <MySpacePromptLibrarySection
               user={user}
-              planId={subscription?.planId ?? user?.planId}
+              // Travas da biblioteca (pastas, PDF, pedido personalizado,
+              // votos) usam o plano de teste quando o admin ativou o
+              // override no /admin; senão, o plano da assinatura/perfil.
+              planId={
+                isPlanOverrideActive
+                  ? effectivePlanId
+                  : subscription?.planId ?? user?.planId
+              }
               userScenarios={userScenarios}
               onDeleteUserScenario={handleDeleteUserScenario}
             />

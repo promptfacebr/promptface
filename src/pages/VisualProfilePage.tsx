@@ -60,7 +60,7 @@ const PROFILE_TEXT_FIELDS: (keyof VisualProfileData)[] = [
 ];
 
 export function VisualProfilePage() {
-  const { user, getMediaUrl, refreshUser } = useAuth();
+  const { user, getMediaUrl, refreshUser, effectivePlanId } = useAuth();
   const { addToast } = useToast();
   const [faces, setFaces] = useState<FaceItem[]>([]);
   const [profile, setProfile] = useState<VisualProfileData>(() => ({
@@ -82,7 +82,7 @@ export function VisualProfilePage() {
   // O Pro custa 20 créditos por foto: sem saldo para 1 foto Pro, ele nem
   // aparece como escolha — e quem já tinha ele salvo volta para 'auto'.
   const canUsePro = canUseProModel(user?.credits);
-  const planAllowedModelIds = getAllowedPreferredModels(user?.planId ?? 'free_trial');
+  const planAllowedModelIds = getAllowedPreferredModels(effectivePlanId);
   const allowedModelIds = planAllowedModelIds.filter(
     (id) => id !== 'gemini-nano-banana-pro' || canUsePro
   );

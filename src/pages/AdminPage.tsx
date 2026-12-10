@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Check, Crown, MessageCircle, Power, RotateCcw, Star, Wrench, X } from 'lucide-react';
+import { Check, Crown, FlaskConical, MessageCircle, Power, RotateCcw, Star, Wrench, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   adminAdjustCredits,
@@ -50,6 +50,7 @@ import {
   type ScenarioAdminOverride,
 } from '../shared/promptLibrary';
 import { ButtonSpinner } from '../components/ButtonSpinner';
+import { PLAN_OVERRIDE_OPTIONS } from '../shared/planOverride';
 import { AdminStatsSection } from '../components/AdminStatsSection';
 import { AdminHealthPanel } from '../components/AdminHealthPanel';
 import { UtmLinkBuilder } from '../components/UtmLinkBuilder';
@@ -92,7 +93,7 @@ function bulkScenarioStatusClass(status: BulkScenarioStatus): string {
 }
 
 export function AdminPage() {
-  const { refreshConfig, config } = useAuth();
+  const { refreshConfig, config, user, planOverride, setPlanOverride } = useAuth();
   const { addToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTabParam = searchParams.get('tab');
@@ -1275,6 +1276,80 @@ export function AdminPage() {
 
         return (
           <div className="space-y-8">
+            {/* Testar como plano — override de plano só para o admin. Não
+                muda a assinatura nem o plano real (users.plan_id): o plano
+                escolhido vale só neste navegador, até voltar ao plano real,
+                e serve para testar as travas e os benefícios de cada plano
+                (biblioteca, chatbot, PDF, pedido personalizado, votos e
+                Criar prompt por foto). */}
+            <div className="rounded-2xl border border-violet-300/60 bg-violet-50/60 dark:border-[#7C3AED]/40 dark:bg-[#7C3AED]/10 p-5 space-y-3 shadow-sm dark:shadow-none">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-violet-700 dark:text-[#C4B5FD]">
+                    <FlaskConical className="w-4 h-4" aria-hidden="true" />
+                    <span>Testar como plano</span>
+                  </span>
+                  <h2 className="mt-1 font-display text-lg font-bold text-slate-950 dark:text-white">
+                    Use qualquer plano para testar
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-[#A1A1AA]">
+                    Seu plano real é{' '}
+                    <strong className="text-slate-950 dark:text-white">
+                      {formatUserPlanLabel(user?.planId)}
+                    </strong>{' '}
+                    e não muda. O plano escolhido aqui vale só neste navegador
+                    e só para você, até você voltar ao seu plano real.
+                  </p>
+                </div>
+                {planOverride && (
+                  <span className="shrink-0 rounded-full bg-[#7C3AED] px-2.5 py-1 text-[11px] font-bold text-white">
+                    Testando como {formatUserPlanLabel(planOverride)}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {PLAN_OVERRIDE_OPTIONS.map((option) => {
+                  const selected = planOverride === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      onClick={() => setPlanOverride(option.id)}
+                      aria-pressed={selected}
+                      className={`inline-flex flex-col items-start gap-0.5 rounded-xl px-3.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] ${
+                        selected
+                          ? 'bg-[#7C3AED] text-white'
+                          : 'bg-white text-slate-700 border border-slate-300 hover:text-slate-950 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:border-white/10 dark:hover:text-white'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold">
+                        {selected && <Check className="w-3.5 h-3.5" aria-hidden="true" />}
+                        {option.label}
+                      </span>
+                      <span
+                        className={`text-[11px] ${
+                          selected ? 'text-violet-100' : 'text-slate-500 dark:text-[#71717A]'
+                        }`}
+                      >
+                        {option.hint}
+                      </span>
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => setPlanOverride(null)}
+                  disabled={!planOverride}
+                  title={planOverride ? 'Voltar a usar seu plano real' : 'Você já está usando seu plano real'}
+                  className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED] bg-white text-slate-700 border border-slate-300 hover:text-slate-950 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-[#17171F] dark:text-[#A1A1AA] dark:border-white/10 dark:hover:text-white"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  Usar meu plano real
+                </button>
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[
                 {

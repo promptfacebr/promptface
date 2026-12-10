@@ -46,7 +46,7 @@ export function ScenariosPage() {
   const initialCat = searchParams.get('categoria') || 'all';
   const initialTab = searchParams.get('aba') === 'meus' ? 'saved' : 'catalog';
 
-  const { user } = useAuth();
+  const { user, effectivePlanId } = useAuth();
   const { addToast } = useToast();
   const { categories, scenarios } = useCatalog();
   const [libraryState, setLibraryState] = useState(() => loadPromptLibraryState());
@@ -275,7 +275,7 @@ export function ScenariosPage() {
   };
 
   const handleExportAllFavoritesPdf = () => {
-    if (!canExportPromptsPdf(user?.planId)) {
+    if (!canExportPromptsPdf(effectivePlanId)) {
       addToast({
         variant: 'info',
         title: 'A exportação em PDF está disponível nos planos PRO e PREMIUM.',
@@ -308,7 +308,7 @@ export function ScenariosPage() {
     handleCategorySelect('all');
   };
 
-  const canPdf = canExportPromptsPdf(user?.planId);
+  const canPdf = canExportPromptsPdf(effectivePlanId);
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-5">
@@ -736,7 +736,7 @@ export function ScenariosPage() {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
               {filtered.map((scenario, idx) => {
-                const unlocked = canAccessScenarioPrompt(user?.planId, scenario);
+                const unlocked = canAccessScenarioPrompt(effectivePlanId, scenario);
                 const isFav = libraryState.favoriteIds.includes(scenario.id);
                 const copies =
                   (scenario.copyCount ?? 0) +

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { ScenarioItem } from '../shared/catalog';
 import type { AuthUser } from '../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
 import {
   applyPromptChatbotEdit,
   buildScenarioFullPrompt,
@@ -64,11 +65,14 @@ export function PromptDetailModal({
   onClose,
 }: PromptDetailModalProps) {
   const { addToast } = useToast();
-  const unlocked = canAccessScenarioPrompt(user?.planId, scenario);
-  const canUseFolders = canUseFoldersAndCollections(user?.planId);
-  const canPdf = canExportPromptsPdf(user?.planId);
-  const canProVars = canUseProVariations(user?.planId);
-  const chatQuota = getChatbotMonthlyQuota(user?.planId);
+  // Travas da biblioteca usam o plano efetivo: quando o admin está testando
+  // um plano no /admin, vale o plano de teste; senão, o plano real do perfil.
+  const { effectivePlanId } = useAuth();
+  const unlocked = canAccessScenarioPrompt(effectivePlanId, scenario);
+  const canUseFolders = canUseFoldersAndCollections(effectivePlanId);
+  const canPdf = canExportPromptsPdf(effectivePlanId);
+  const canProVars = canUseProVariations(effectivePlanId);
+  const chatQuota = getChatbotMonthlyQuota(effectivePlanId);
   const monthKey = getCurrentMonthKey();
   const chatUsed = libraryState.chatbotUsageByMonth[monthKey] ?? 0;
   const chatRemaining =

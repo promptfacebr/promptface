@@ -50,7 +50,7 @@ import { PromptDetailModal } from '../components/PromptDetailModal';
 import { CreateTour } from '../components/CreateTour';
 
 export function CreatePage() {
-  const { user, config } = useAuth();
+  const { user, config, effectivePlanId, isPlanOverrideActive } = useAuth();
   const { addToast } = useToast();
   const { scenarios } = useCatalog();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -99,8 +99,15 @@ export function CreatePage() {
 
   const monthKey = getCurrentMonthKey();
   const isAdmin = user?.role === 'admin';
-  const rawPhotoQuota = getPhotoToPromptMonthlyQuota(user?.planId);
-  const effectivePhotoQuota = isAdmin ? 'unlimited' : rawPhotoQuota;
+  const rawPhotoQuota = getPhotoToPromptMonthlyQuota(effectivePlanId);
+  // Admin sem override continua ilimitado (comportamento atual). Com o
+  // override ativo ("Testar como plano" no /admin), vale a cota do plano
+  // de teste — inclusive 0 quando o teste é como Gratuito/Essencial.
+  const effectivePhotoQuota = isPlanOverrideActive
+    ? rawPhotoQuota
+    : isAdmin
+      ? 'unlimited'
+      : rawPhotoQuota;
   const photoUsedThisMonth = libraryState.photoPromptUsageByMonth[monthKey] ?? 0;
 
   const canUsePhotoToPrompt =
