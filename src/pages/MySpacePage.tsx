@@ -1122,7 +1122,12 @@ export function MySpacePage() {
   ];
 
   const promptLibrarySummary = useMemo(() => loadPromptLibraryState(), [activeTab]);
-  const activeTier = normalizePromptPlanTier(subscription?.planId ?? user?.planId);
+  // Exibição do plano no Meu Espaço: usa o plano de teste quando o admin
+  // ativou o override no /admin, senão o plano da assinatura/perfil — para
+  // não mostrar "PREMIUM" enquanto testa como Essencial/Gratuito.
+  const activeTier = normalizePromptPlanTier(
+    isPlanOverrideActive ? effectivePlanId : subscription?.planId ?? user?.planId
+  );
   const activePlanDisplayLabel =
     activeTier === 'premium'
       ? 'PREMIUM'

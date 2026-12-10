@@ -280,9 +280,11 @@ export function CopyScenePanel(props: CopyScenePanelProps) {
   };
 
   // Suporte global a Ctrl+V / Cmd+V dentro da aba Criar prompt para colar
-  // prints ou fotos direto da área de transferência.
+  // prints ou fotos direto da área de transferência. Travado quando o plano
+  // (de teste) não inclui o recurso — senão o Ctrl+V furava a trava.
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
+      if (!canUsePhotoToPrompt) return;
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea') return;
@@ -305,9 +307,10 @@ export function CopyScenePanel(props: CopyScenePanelProps) {
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onPhotoSelect]);
+  }, [onPhotoSelect, canUsePhotoToPrompt]);
 
   const handlePasteFromClipboardClick = async () => {
+    if (!canUsePhotoToPrompt) return;
     setLocalUploadError(null);
     try {
       if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
@@ -593,7 +596,8 @@ export function CopyScenePanel(props: CopyScenePanelProps) {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-[#7C3AED]/20 transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] whitespace-nowrap"
+                disabled={!canUsePhotoToPrompt}
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-[#7C3AED]/20 transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:brightness-100"
               >
                 <ImagePlus className="h-4 w-4" aria-hidden="true" />
                 Escolher foto do aparelho
@@ -601,7 +605,8 @@ export function CopyScenePanel(props: CopyScenePanelProps) {
               <button
                 type="button"
                 onClick={() => void handlePasteFromClipboardClick()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 hover:border-violet-500 hover:bg-violet-50 hover:text-violet-950 dark:border-white/15 dark:bg-[#191824] dark:text-white dark:hover:border-[#8B5CF6] dark:hover:bg-[#242234] dark:hover:text-white whitespace-nowrap"
+                disabled={!canUsePhotoToPrompt}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-800 hover:border-violet-500 hover:bg-violet-50 hover:text-violet-950 dark:border-white/15 dark:bg-[#191824] dark:text-white dark:hover:border-[#8B5CF6] dark:hover:bg-[#242234] dark:hover:text-white whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <ClipboardPaste className="h-4 w-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
                 Colar imagem (Ctrl+V)
@@ -751,7 +756,7 @@ export function CopyScenePanel(props: CopyScenePanelProps) {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={describing}
+                  disabled={describing || !canUsePhotoToPrompt}
                   className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-violet-500 hover:text-violet-950 disabled:opacity-50 dark:border-white/15 dark:bg-[#191824] dark:text-[#D4D4D8] dark:hover:border-white/30 dark:hover:text-white whitespace-nowrap"
                 >
                   <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -762,7 +767,7 @@ export function CopyScenePanel(props: CopyScenePanelProps) {
                   <button
                     type="button"
                     onClick={() => void handlePasteFromClipboardClick()}
-                    disabled={describing}
+                    disabled={describing || !canUsePhotoToPrompt}
                     className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-violet-500 hover:text-violet-950 disabled:opacity-50 dark:border-white/15 dark:bg-[#191824] dark:text-[#D4D4D8] dark:hover:border-white/30 dark:hover:text-white whitespace-nowrap"
                   >
                     <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" />
