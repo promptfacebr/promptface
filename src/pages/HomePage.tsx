@@ -18,6 +18,7 @@ import { motion } from 'motion/react';
 import {
   FAQ_ITEMS,
   FREE_PLAN_DEFINITION,
+  HERO_SHOWCASE_POOL,
   INITIAL_PLANS,
   type BillingInterval,
   type PlanDefinition,
@@ -61,6 +62,7 @@ const FLOATING_PROMPT_PREVIEWS = [
 ];
 
 export function HomePage() {
+  const heroImages = useRotatingHeroImages(HERO_SHOWCASE_POOL);
   const { user, config, effectivePlanId } = useAuth();
   const navigate = useNavigate();
   const { addToast } = useToast();
@@ -87,23 +89,6 @@ export function HomePage() {
     () => mergedScenarios.filter((s) => s.active !== false && s.status !== 'rascunho'),
     [mergedScenarios]
   );
-
-  // Vitrine do hero: as 4 fotos usam TODAS as fotos dos cenários da
-  // biblioteca (não só as 4 fixas do pool de heróis) e giram em modo
-  // aleatório, sem repetir uma foto entre as 4 visíveis.
-  const heroPool = useMemo(
-    () =>
-      activeScenarios
-        .filter((s) => Boolean(s.image))
-        .map((s) => ({
-          id: s.id,
-          label: s.title,
-          caption: s.title,
-          image: s.image,
-        })),
-    [activeScenarios]
-  );
-  const heroImages = useRotatingHeroImages(heroPool);
 
   const promptOfTheDay = useMemo(
     () => getPromptOfTheDay(activeScenarios),
@@ -250,9 +235,6 @@ export function HomePage() {
                   />
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08080C]/90 via-[#08080C]/20 to-transparent" />
                   <figcaption className="absolute inset-x-0 bottom-0 p-3 sm:p-3.5">
-                    <p className="text-[11px] text-[#C4B5FD]">
-                      Prompt #{index + 1} · Pronto para copiar
-                    </p>
                     <p className="text-xs sm:text-sm font-medium text-white truncate">
                       {item.label}
                     </p>
