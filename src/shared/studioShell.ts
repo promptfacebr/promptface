@@ -24,7 +24,7 @@ export function computeCreditBarPercent(
   return Math.min(100, Math.max(8, ratio));
 }
 
-export type StudioFolderId = 'criacao' | 'espaco';
+export type StudioFolderId = 'criacao' | 'espaco' | 'comunidade';
 
 const STANDALONE_AUTH_PATHS = new Set(['/lista-de-espera', '/login', '/256987456']);
 
@@ -47,11 +47,13 @@ export function getActiveFolderForPath(pathname: string): StudioFolderId | null 
   if (
     pathname === '/meu-espaco' ||
     pathname === '/perfil-visual' ||
-    pathname === '/galeria' ||
     pathname === '/convites' ||
     pathname === '/planos'
   ) {
     return 'espaco';
+  }
+  if (pathname === '/galeria') {
+    return 'comunidade';
   }
   return null;
 }
@@ -60,9 +62,12 @@ export function getInitialOpenFolders(
   activeFolder: StudioFolderId | null
 ): Record<StudioFolderId, boolean> {
   if (activeFolder === 'espaco') {
-    return { criacao: false, espaco: true };
+    return { criacao: false, espaco: true, comunidade: false };
   }
-  return { criacao: true, espaco: false };
+  if (activeFolder === 'comunidade') {
+    return { criacao: false, espaco: false, comunidade: true };
+  }
+  return { criacao: true, espaco: false, comunidade: false };
 }
 
 export interface SidebarNavStyleOptions {

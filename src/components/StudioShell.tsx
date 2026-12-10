@@ -101,13 +101,6 @@ const SPACE_NAV_ITEMS = [
     tour: undefined,
   },
   {
-    to: '/galeria',
-    label: 'Galeria',
-    end: false,
-    icon: Images,
-    tour: undefined,
-  },
-  {
     to: '/convites',
     label: 'Convites',
     end: false,
@@ -119,6 +112,17 @@ const SPACE_NAV_ITEMS = [
     label: 'Planos',
     end: false,
     icon: Crown,
+    tour: undefined,
+  },
+] as const;
+
+// Galeria da Comunidade: aba separada, fora de "Meu Espaço".
+const COMMUNITY_NAV_ITEMS = [
+  {
+    to: '/galeria',
+    label: 'Galeria',
+    end: false,
+    icon: Images,
     tour: undefined,
   },
 ] as const;
@@ -477,6 +481,92 @@ function DesktopFloatingSidebar({
                   </div>
                 </div>
               </div>
+
+              {/* Subpasta: Comunidade */}
+              <div>
+                <button
+                  type="button"
+                  data-testid="sidebar-folder-comunidade"
+                  aria-expanded={openFolders.comunidade}
+                  onClick={() => toggleFolder('comunidade')}
+                  className="group flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#A1A1AA] transition-colors hover:bg-white/[0.04] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
+                >
+                  {openFolders.comunidade ? (
+                    <FolderOpen
+                      className={`h-3.5 w-3.5 shrink-0 transition-colors ${
+                        activeFolder === 'comunidade'
+                          ? 'text-[#7C3AED]'
+                          : 'text-[#8B5CF6]/80 group-hover:text-[#A855F7]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Folder
+                      className={`h-3.5 w-3.5 shrink-0 transition-colors ${
+                        activeFolder === 'comunidade'
+                          ? 'text-[#7C3AED]'
+                          : 'text-[#71717A] group-hover:text-[#A855F7]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="min-w-0 flex-1 truncate">Comunidade</span>
+                  {!openFolders.comunidade && activeFolder === 'comunidade' && (
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 rounded-full bg-[#7C3AED] shrink-0"
+                    />
+                  )}
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 text-[#71717A] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                      openFolders.comunidade ? 'rotate-0' : '-rotate-90'
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                <div
+                  className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                    openFolders.comunidade
+                      ? 'grid-rows-[1fr] opacity-100'
+                      : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <div
+                      className={`ml-3.5 mt-0.5 space-y-0.5 border-l border-white/10 pl-2.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                        openFolders.comunidade ? 'translate-y-0' : '-translate-y-1.5'
+                      }`}
+                    >
+                      {COMMUNITY_NAV_ITEMS.map((item) => (
+                        <NavLink
+                          key={item.to}
+                          to={item.to}
+                          end={item.end}
+                          aria-label={item.label}
+                          tabIndex={openFolders.comunidade ? 0 : -1}
+                          {...(item.tour ? { 'data-welcome-tour': item.tour } : {})}
+                          className={({ isActive }) =>
+                            getDesktopNavItemClasses({ isActive, expanded: true, nested: true })
+                          }
+                        >
+                          {({ isActive }) => (
+                            <>
+                              <item.icon
+                                className={getDesktopNavIconClasses(isActive, true)}
+                                aria-hidden="true"
+                              />
+                              <span className="min-w-0 flex-1 truncate whitespace-nowrap">
+                                {item.label}
+                              </span>
+                            </>
+                          )}
+                        </NavLink>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
             </>
           ) : (
             <>
@@ -529,6 +619,27 @@ function DesktopFloatingSidebar({
               <div aria-hidden="true" className="mx-auto my-1 h-px w-7 bg-white/10" />
 
               {SPACE_NAV_ITEMS.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  aria-label={item.label}
+                  {...(item.tour ? { 'data-welcome-tour': item.tour } : {})}
+                  onMouseEnter={(e) => showTooltip(e.currentTarget, item.label)}
+                  onMouseLeave={hideTooltip}
+                  onFocus={(e) => showTooltip(e.currentTarget, item.label)}
+                  onBlur={hideTooltip}
+                  className={({ isActive }) => getDesktopNavItemClasses({ isActive, expanded: false })}
+                >
+                  {({ isActive }) => (
+                    <item.icon className={getDesktopNavIconClasses(isActive)} aria-hidden="true" />
+                  )}
+                </NavLink>
+              ))}
+
+              <div aria-hidden="true" className="mx-auto my-1 h-px w-7 bg-white/10" />
+
+              {COMMUNITY_NAV_ITEMS.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
@@ -1061,6 +1172,65 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
             <div className="overflow-hidden">
               <div className="ml-3 mt-0.5 space-y-0.5 border-l border-slate-200 pl-2.5 dark:border-white/10">
                 {SPACE_NAV_ITEMS.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    onClick={onNavigate}
+                    className={navItemClass}
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <item.icon
+                          className={`h-4 w-4 shrink-0 transition-colors ${
+                            isActive
+                              ? 'text-violet-700 dark:text-[#7C3AED]'
+                              : 'text-slate-500 group-hover:text-slate-800 dark:text-[#71717A] dark:group-hover:text-[#7C3AED]'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                      </>
+                    )}
+                  </NavLink>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Subpasta: Comunidade */}
+        <div>
+          <button
+            type="button"
+            aria-expanded={openFolders.comunidade}
+            onClick={() => toggleFolder('comunidade')}
+            className="group flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-[#A1A1AA] dark:hover:bg-white/[0.04] dark:hover:text-white"
+          >
+            {openFolders.comunidade ? (
+              <FolderOpen className="h-3.5 w-3.5 shrink-0 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+            ) : (
+              <Folder className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            )}
+            <span className="min-w-0 flex-1 truncate">Comunidade</span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 shrink-0 transition-transform duration-300 ${
+                openFolders.comunidade ? 'rotate-0' : '-rotate-90'
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+
+          <div
+            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+              openFolders.comunidade
+                ? 'grid-rows-[1fr] opacity-100'
+                : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+            }`}
+          >
+            <div className="overflow-hidden">
+              <div className="ml-3 mt-0.5 space-y-0.5 border-l border-slate-200 pl-2.5 dark:border-white/10">
+                {COMMUNITY_NAV_ITEMS.map((item) => (
                   <NavLink
                     key={item.to}
                     to={item.to}
