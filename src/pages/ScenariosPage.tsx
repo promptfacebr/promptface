@@ -725,19 +725,21 @@ export function ScenariosPage() {
                 Só gratuitos
               </button>
 
-              <button
-                type="button"
-                aria-pressed={favoritesOnly}
-                onClick={() => setFavoritesOnly((v) => !v)}
-                className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors ${
-                  favoritesOnly
-                    ? 'border-rose-600 bg-rose-600 text-white'
-                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-white/15 dark:bg-[#17171F] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white'
-                }`}
-              >
-                <Heart className={`w-3.5 h-3.5 ${favoritesOnly ? 'fill-current' : ''}`} aria-hidden="true" />
-                <span>Meus favoritos ({libraryState.favoriteIds.length})</span>
-              </button>
+              {user && (
+                <button
+                  type="button"
+                  aria-pressed={favoritesOnly}
+                  onClick={() => setFavoritesOnly((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors ${
+                    favoritesOnly
+                      ? 'border-rose-600 bg-rose-600 text-white'
+                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-white/15 dark:bg-[#17171F] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white'
+                  }`}
+                >
+                  <Heart className={`w-3.5 h-3.5 ${favoritesOnly ? 'fill-current' : ''}`} aria-hidden="true" />
+                  <span>Meus favoritos ({libraryState.favoriteIds.length})</span>
+                </button>
+              )}
             </div>
           </div>
 
