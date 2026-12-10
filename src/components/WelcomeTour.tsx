@@ -37,7 +37,7 @@ interface WelcomeStep {
 const WELCOME_STEPS: WelcomeStep[] = [
   {
     id: 'prompts',
-    route: '/cenarios',
+    route: '/prompts',
     routeLabel: 'Abrir Biblioteca',
     selector: '[data-welcome-tour="prompts"]',
     icon: BookOpen,
@@ -115,7 +115,7 @@ export function WelcomeTour() {
 
   useEffect(() => {
     if (!open) return;
-    if (location.pathname === '/cenarios') {
+    if (location.pathname === '/prompts') {
       setStep(0);
     } else if (location.pathname === '/meu-espaco') {
       setStep(2);

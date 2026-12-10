@@ -39,7 +39,7 @@ export function shouldUseStudioShell(pathname: string, isAuthenticated: boolean)
 export function getActiveFolderForPath(pathname: string): StudioFolderId | null {
   if (
     pathname === '/criar' ||
-    pathname === '/cenarios' ||
+    pathname === '/prompts' ||
     pathname === '/studio'
   ) {
     return 'criacao';

@@ -122,7 +122,8 @@ function AppShell() {
       <Route path="/minha-fila/:token" element={<Navigate to="/" replace />} />
       <Route path="/minha-fila" element={<Navigate to="/" replace />} />
       <Route path={ADMIN_ACCESS_PATH} element={<LoginPage />} />
-      <Route path="/cenarios" element={<ScenariosPage />} />
+      <Route path="/prompts" element={<ScenariosPage />} />
+      <Route path="/cenarios" element={<Navigate to="/prompts" replace />} />
       <Route path="/planos" element={<PlansPage />} />
       <Route path="/convites" element={<InvitePage />} />
       <Route path="/galeria" element={<GalleryPage />} />

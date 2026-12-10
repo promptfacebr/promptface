@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowUpDown,
   BookOpen,
@@ -47,6 +47,7 @@ export function ScenariosPage() {
   const initialTab = searchParams.get('aba') === 'meus' ? 'saved' : 'catalog';
 
   const { user, effectivePlanId } = useAuth();
+  const navigate = useNavigate();
   const { addToast } = useToast();
   const { categories, scenarios } = useCatalog();
   const [libraryState, setLibraryState] = useState(() => loadPromptLibraryState());
@@ -233,6 +234,10 @@ export function ScenariosPage() {
 
   const handleCopyPromptOfTheDay = async () => {
     if (!promptOfTheDay) return;
+    if (!user) {
+      navigate('/login?modo=cadastro', { state: { from: '/prompts' } });
+      return;
+    }
     const text = buildScenarioFullPrompt(promptOfTheDay);
     try {
       await navigator.clipboard.writeText(text);
@@ -345,7 +350,7 @@ export function ScenariosPage() {
         </div>
       </div>
 
-      {/* PROMPT DO DIA SPOTLIGHT (unlocked for all users) */}
+      {/* PROMPT DO DIA SPOTLIGHT (copiar exige conta — deslogado vai para o cadastro) */}
       {activeTab === 'catalog' && promptOfTheDay && (
         <section
           aria-label="Prompt do dia liberado"
@@ -388,10 +393,15 @@ export function ScenariosPage() {
                     <Check className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Copiado!</span>
                   </>
-                ) : (
+                ) : user ? (
                   <>
                     <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Copiar Prompt do dia</span>
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Entrar para copiar</span>
                   </>
                 )}
               </button>

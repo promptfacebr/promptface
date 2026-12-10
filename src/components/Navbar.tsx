@@ -60,45 +60,51 @@ export function Navbar() {
               Início
             </NavLink>
             <NavLink
-              to="/cenarios"
+              to="/prompts"
               data-welcome-tour="prompts"
               className={({ isActive }) => navLinkClass(isActive)}
             >
               Prompts
             </NavLink>
-            <Link
-              to="/criar?modo=copiar"
-              data-welcome-tour="criar-prompt"
-              className={navLinkClass(isCopyMode)}
-            >
-              <span>Criar prompt</span>
-            </Link>
-            <Link
-              to="/criar"
-              data-welcome-tour="geracao"
-              className={navLinkClass(location.pathname === '/criar' && !isCopyMode)}
-            >
-              <span>Criar</span>
-              <span className="rounded border border-violet-500/35 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-violet-700 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
-                Em breve
-              </span>
-            </Link>
-            <NavLink
-              to="/studio"
-              data-welcome-tour="estudio"
-              className={({ isActive }) => navLinkClass(isActive)}
-            >
-              <span>Studio</span>
-              <span className="rounded border border-violet-500/35 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-violet-700 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
-                Em breve
-              </span>
-            </NavLink>
+            {user && (
+              <>
+                <Link
+                  to="/criar?modo=copiar"
+                  data-welcome-tour="criar-prompt"
+                  className={navLinkClass(isCopyMode)}
+                >
+                  <span>Criar prompt</span>
+                </Link>
+                <Link
+                  to="/criar"
+                  data-welcome-tour="geracao"
+                  className={navLinkClass(location.pathname === '/criar' && !isCopyMode)}
+                >
+                  <span>Criar</span>
+                  <span className="rounded border border-violet-500/35 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-violet-700 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
+                    Em breve
+                  </span>
+                </Link>
+                <NavLink
+                  to="/studio"
+                  data-welcome-tour="estudio"
+                  className={({ isActive }) => navLinkClass(isActive)}
+                >
+                  <span>Studio</span>
+                  <span className="rounded border border-violet-500/35 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-violet-700 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
+                    Em breve
+                  </span>
+                </NavLink>
+              </>
+            )}
             <NavLink to="/planos" className={({ isActive }) => navLinkClass(isActive)}>
               Planos
             </NavLink>
-            <NavLink to="/galeria" className={({ isActive }) => navLinkClass(isActive)}>
-              Galeria
-            </NavLink>
+            {user && (
+              <NavLink to="/galeria" className={({ isActive }) => navLinkClass(isActive)}>
+                Galeria
+              </NavLink>
+            )}
           </nav>
 
           {/* Zone 3: Theme toggle + primary action */}
@@ -182,39 +188,43 @@ export function Navbar() {
                 Início
               </Link>
               <Link
-                to="/cenarios"
+                to="/prompts"
                 onClick={() => setMobileOpen(false)}
                 className="px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
               >
                 Prompts
               </Link>
-              <Link
-                to="/criar?modo=copiar"
-                onClick={() => setMobileOpen(false)}
-                className="px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
-              >
-                Criar prompt
-              </Link>
-              <Link
-                to="/criar"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center justify-between px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
-              >
-                <span>Criar foto</span>
-                <span className="rounded border border-violet-500/35 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
-                  Em breve
-                </span>
-              </Link>
-              <Link
-                to="/studio"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center justify-between px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
-              >
-                <span>PromptFace Studio</span>
-                <span className="rounded border border-violet-500/35 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
-                  Em breve
-                </span>
-              </Link>
+              {user && (
+                <>
+                  <Link
+                    to="/criar?modo=copiar"
+                    onClick={() => setMobileOpen(false)}
+                    className="px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
+                  >
+                    Criar prompt
+                  </Link>
+                  <Link
+                    to="/criar"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center justify-between px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
+                  >
+                    <span>Criar foto</span>
+                    <span className="rounded border border-violet-500/35 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
+                      Em breve
+                    </span>
+                  </Link>
+                  <Link
+                    to="/studio"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center justify-between px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
+                  >
+                    <span>PromptFace Studio</span>
+                    <span className="rounded border border-violet-500/35 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
+                      Em breve
+                    </span>
+                  </Link>
+                </>
+              )}
               <Link
                 to="/planos"
                 onClick={() => setMobileOpen(false)}
@@ -222,13 +232,15 @@ export function Navbar() {
               >
                 Planos e Créditos
               </Link>
-              <Link
-                to="/galeria"
-                onClick={() => setMobileOpen(false)}
-                className="px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
-              >
-                Galeria da Comunidade
-              </Link>
+              {user && (
+                <Link
+                  to="/galeria"
+                  onClick={() => setMobileOpen(false)}
+                  className="px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
+                >
+                  Galeria da Comunidade
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={toggleTheme}

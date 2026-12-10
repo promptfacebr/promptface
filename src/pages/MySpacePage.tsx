@@ -1208,7 +1208,7 @@ export function MySpacePage() {
             <span>Criar prompt</span>
           </Link>
           <Link
-            to="/cenarios"
+            to="/prompts"
             className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 transition whitespace-nowrap"
           >
             <Compass className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1379,7 +1379,7 @@ export function MySpacePage() {
                 </div>
                 <div className="flex flex-wrap gap-2 shrink-0">
                   <Link
-                    to="/cenarios"
+                    to="/prompts"
                     className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold text-white whitespace-nowrap"
                   >
                     Ver prompts

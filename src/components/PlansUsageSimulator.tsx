@@ -156,7 +156,7 @@ export function PlansUsageSimulator({
               </button>
             ) : (
               <Link
-                to={isLoggedIn ? '/cenarios' : '/login?modo=cadastro'}
+                to={isLoggedIn ? '/prompts' : '/login?modo=cadastro'}
                 className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-5 py-3 rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-[#09090F] dark:hover:bg-white/90 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
               >
                 <span>{isLoggedIn ? 'Explorar biblioteca grátis' : 'Criar conta grátis'}</span>

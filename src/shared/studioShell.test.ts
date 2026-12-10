@@ -71,7 +71,7 @@ test('shouldUseStudioShell routes all authenticated app pages including /perfil-
 test('getActiveFolderForPath maps routes to their sidebar sub-folders', () => {
   assert.equal(getActiveFolderForPath('/'), null);
   assert.equal(getActiveFolderForPath('/criar'), 'criacao');
-  assert.equal(getActiveFolderForPath('/cenarios'), 'criacao');
+  assert.equal(getActiveFolderForPath('/prompts'), 'criacao');
   assert.equal(getActiveFolderForPath('/studio'), 'criacao');
   assert.equal(getActiveFolderForPath('/meu-espaco'), 'espaco');
   assert.equal(getActiveFolderForPath('/perfil-visual'), 'espaco');

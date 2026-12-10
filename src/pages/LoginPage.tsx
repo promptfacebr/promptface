@@ -49,7 +49,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo =
-    (location.state as { from?: string } | null)?.from || '/cenarios';
+    (location.state as { from?: string } | null)?.from || '/prompts';
 
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [name, setName] = useState('');

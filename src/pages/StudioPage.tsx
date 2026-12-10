@@ -81,7 +81,7 @@ export function StudioPage() {
 
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <Link
-            to="/cenarios"
+            to="/prompts"
             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 transition-all"
           >
             <BookOpen className="h-4 w-4" aria-hidden="true" />

@@ -32,7 +32,7 @@ export function Footer() {
             <h2 className="font-display text-sm font-semibold text-slate-950 dark:text-white">Plataforma</h2>
             <ul className="space-y-2 text-sm text-slate-700 dark:text-[#A1A1AA]">
               <li>
-                <Link to="/cenarios" className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                <Link to="/prompts" className="hover:text-slate-950 dark:hover:text-white transition-colors">
                   {formatPromptCounterText(activeScenarioCount)}
                 </Link>
               </li>

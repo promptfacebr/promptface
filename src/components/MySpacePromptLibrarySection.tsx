@@ -572,7 +572,7 @@ export function MySpacePromptLibrarySection({
             Prompts salvos e editados ({savedCatalogPrompts.length})
           </h2>
           <Link
-            to="/cenarios"
+            to="/prompts"
             className="text-xs font-semibold text-violet-700 dark:text-[#C4B5FD] hover:underline"
           >
             Explorar biblioteca →
@@ -585,7 +585,7 @@ export function MySpacePromptLibrarySection({
               Nenhum prompt salvo com esses filtros ainda. Favorite qualquer prompt na biblioteca ou personalize pelo chatbot.
             </p>
             <Link
-              to="/cenarios"
+              to="/prompts"
               className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white"
             >
               Ver prompts prontos

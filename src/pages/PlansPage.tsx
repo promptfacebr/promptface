@@ -313,14 +313,14 @@ export function PlansPage() {
             <div className="relative mt-7">
               {user && userTier === 'free' ? (
                 <Link
-                  to="/cenarios"
+                  to="/prompts"
                   className="flex items-center justify-center w-full min-h-[46px] px-4 py-3 rounded-xl text-xs font-semibold uppercase tracking-wider border border-emerald-600/45 bg-emerald-50 text-emerald-950 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-950/35 dark:text-emerald-200 dark:hover:bg-emerald-900/45 transition-colors whitespace-nowrap"
                 >
                   Seu plano atual · Ver prompts
                 </Link>
               ) : (
                 <Link
-                  to={user ? '/cenarios' : '/login?modo=cadastro'}
+                  to={user ? '/prompts' : '/login?modo=cadastro'}
                   className="flex items-center justify-center w-full min-h-[46px] px-4 py-3 rounded-xl text-xs font-semibold uppercase tracking-wider border border-slate-300 bg-slate-50 text-slate-950 hover:border-violet-600 hover:bg-violet-50/80 dark:border-white/[0.15] dark:bg-white/[0.06] dark:text-white dark:hover:bg-white/[0.12] dark:hover:border-white/[0.28] transition-colors whitespace-nowrap"
                 >
                   {user ? 'Ver prompts gratuitos' : 'Começar grátis'}

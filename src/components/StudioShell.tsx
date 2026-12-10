@@ -52,7 +52,7 @@ const HOME_NAV_ITEM = {
 
 const CREATION_NAV_ITEMS = [
   {
-    to: '/cenarios',
+    to: '/prompts',
     label: 'Prompts',
     end: false,
     icon: LayoutGrid,

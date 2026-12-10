@@ -250,7 +250,7 @@ export function MySpaceDashboard({
                   A geração de fotos dentro do site está em breve — seus créditos ficam salvos.
                 </p>
                 <Link
-                  to="/cenarios"
+                  to="/prompts"
                   className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110"
                 >
                   Explorar biblioteca de prompts
@@ -408,7 +408,7 @@ export function MySpaceDashboard({
                 Nenhum consumo recente de créditos nos últimos 6 meses.
               </p>
               <Link
-                to="/cenarios"
+                to="/prompts"
                 className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110"
               >
                 Abrir prompts prontos
@@ -496,7 +496,7 @@ export function MySpaceDashboard({
         <div className="flex items-center gap-3 shrink-0">
           {isPremium ? (
             <Link
-              to="/cenarios"
+              to="/prompts"
               className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider text-white bg-gradient-to-r from-[#A855F7] to-[#EC4899] shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 whitespace-nowrap"
             >
               Ver biblioteca

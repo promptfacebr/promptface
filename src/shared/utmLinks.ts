@@ -24,7 +24,7 @@ export interface UtmDestination {
 export const UTM_DESTINATIONS: UtmDestination[] = [
   { path: '/', label: 'Home — biblioteca de prompts' },
   { path: '/planos', label: 'Planos' },
-  { path: '/cenarios', label: 'Cenários' },
+  { path: '/prompts', label: 'Prompts' },
 ];
 
 /** Origens mais usadas por ela (campo aceita qualquer outra). */

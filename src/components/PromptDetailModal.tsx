@@ -131,7 +131,7 @@ export function PromptDetailModal({
 
   const shareUrl = useMemo(() => {
     if (typeof window === 'undefined') return '';
-    const url = new URL('/cenarios', window.location.origin);
+    const url = new URL('/prompts', window.location.origin);
     url.searchParams.set('prompt', scenario.id);
     // Código de convite do perfil (users.invite_code): quem abre o link
     // chega com ?ref= e o cadastro vincula a indicação.

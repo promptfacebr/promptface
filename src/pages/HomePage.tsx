@@ -187,7 +187,7 @@ export function HomePage() {
 
             <div className="flex flex-wrap items-center gap-3.5 pt-1">
               <Link
-                to="/cenarios"
+                to="/prompts"
                 className="inline-flex items-center justify-center gap-2.5 px-7 py-4 rounded-xl text-xs sm:text-sm font-semibold uppercase tracking-wider text-white bg-gradient-to-r from-[#A855F7] to-[#EC4899] shadow-lg shadow-[#7C3AED]/30 hover:brightness-110 hover:-translate-y-0.5 transition-all min-h-[48px]"
               >
                 Ver prompts
@@ -319,7 +319,7 @@ export function HomePage() {
             </h2>
           </div>
           <Link
-            to="/cenarios"
+            to="/prompts"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-violet-700 hover:text-slate-950 dark:text-[#C4B5FD] dark:hover:text-white transition-colors whitespace-nowrap"
           >
             <span>Explorar todos os {activeScenarios.length} prompts</span>
@@ -417,7 +417,7 @@ export function HomePage() {
                     )}
 
                     <Link
-                      to={`/cenarios?prompt=${scenario.id}`}
+                      to={`/prompts?prompt=${scenario.id}`}
                       className="inline-flex items-center justify-center px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/10 transition-colors"
                     >
                       Abrir
@@ -494,7 +494,7 @@ export function HomePage() {
             </h2>
           </div>
           <Link
-            to="/cenarios"
+            to="/prompts"
             className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-950 hover:text-violet-700 dark:text-white dark:hover:text-[#8B5CF6] transition-colors whitespace-nowrap"
           >
             Ver biblioteca completa
@@ -508,7 +508,7 @@ export function HomePage() {
             return (
               <Link
                 key={cat.id}
-                to={`/cenarios?categoria=${cat.id}`}
+                to={`/prompts?categoria=${cat.id}`}
                 className="group relative aspect-[4/3] rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-900 dark:bg-[#17171F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] transition-shadow hover:shadow-lg hover:shadow-[#7C3AED]/10"
               >
                 <ImageWithFallback
@@ -633,7 +633,7 @@ export function HomePage() {
             </div>
             <div className="mt-6">
               <Link
-                to={user ? '/cenarios' : '/login?modo=cadastro'}
+                to={user ? '/prompts' : '/login?modo=cadastro'}
                 className="block w-full text-center px-4 py-3 rounded-xl text-xs font-semibold uppercase tracking-wider border border-slate-300 text-slate-950 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/10 transition-colors"
               >
                 {user ? 'Explorar grátis' : 'Começar grátis'}
@@ -784,7 +784,7 @@ export function HomePage() {
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <Link
-              to={user ? '/cenarios' : '/login?modo=cadastro'}
+              to={user ? '/prompts' : '/login?modo=cadastro'}
               className="inline-flex items-center justify-center gap-2 px-7 py-4 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs sm:text-sm font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 transition-all"
             >
               <span>Comece grátis com 5 prompts</span>
