@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BarChart3, ChevronDown, Coins } from 'lucide-react';
 import { InviteCard } from './InviteCard';
-import { WaitlistAchievementsCard } from './WaitlistAchievementsCard';
 import {
   Bar,
   BarChart,
@@ -248,13 +247,13 @@ export function MySpaceDashboard({
             {summary.totalGenerations === 0 ? (
               <div className="h-full rounded-xl border border-dashed border-slate-300 bg-slate-100/80 dark:border-white/10 dark:bg-[#08080C]/60 flex flex-col items-center justify-center text-center px-4 gap-3">
                 <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">
-                  Ainda não há gerações registradas nos últimos 6 meses.
+                  A geração de fotos dentro do site está em breve — seus créditos ficam salvos.
                 </p>
                 <Link
-                  to="/criar"
+                  to="/cenarios"
                   className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110"
                 >
-                  Gerar primeira foto
+                  Explorar biblioteca de prompts
                 </Link>
               </div>
             ) : (
@@ -406,13 +405,13 @@ export function MySpaceDashboard({
           {summary.totalGenerations === 0 ? (
             <div className="h-full rounded-xl border border-dashed border-slate-300 bg-slate-100/80 dark:border-white/10 dark:bg-[#08080C]/60 flex flex-col items-center justify-center text-center px-4 gap-3">
               <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">
-                Ainda não há consumo registrado nos últimos 6 meses.
+                Nenhum consumo recente de créditos nos últimos 6 meses.
               </p>
               <Link
-                to="/criar"
+                to="/cenarios"
                 className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110"
               >
-                Gerar primeira foto
+                Abrir prompts prontos
               </Link>
             </div>
           ) : (
@@ -480,27 +479,27 @@ export function MySpaceDashboard({
           <div className="min-w-0">
             <h2 className="font-display text-base font-semibold text-slate-950 dark:text-white">
               {isFreeTrial
-                ? 'Precisa de mais fotos?'
+                ? 'Libere toda a biblioteca de prompts'
                 : isPremium
-                  ? 'Você está no maior plano'
-                  : `${creditsOverview.planLabel} — quer mais volume?`}
+                  ? 'Você está no plano PREMIUM'
+                  : `${creditsOverview.planLabel} — quer mais recursos?`}
             </h2>
             <p className="mt-0.5 text-xs text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
               {isFreeTrial
-                ? 'Você está no teste grátis. Assine um plano e gere fotos todos os meses, sem ficar sem créditos.'
+                ? 'Assine o Essencial, PRO ou PREMIUM para copiar todos os prompts, editar com chatbot e criar prompts por foto.'
                 : isPremium
-                  ? `O modo PromptFace Ultra HD já está liberado para você nas opções de qualidade — custa 20 créditos por foto. Você tem ${creditsOverview.remainingCredits} créditos neste mês.`
-                  : 'Faça upgrade para gerar mais fotos por mês. O modo PromptFace Ultra HD já está liberado para você — custa 20 créditos por foto.'}
+                  ? `Você tem criação de prompts por foto ilimitada, 1 pedido sob medida por mês e 10% de desconto em pacotes avulsos de créditos (saldo salvo: ${creditsOverview.remainingCredits}).`
+                  : 'Faça upgrade para PRO ou PREMIUM para ter chatbot ilimitado, variações em 1 clique, PDF e criação de prompts por foto.'}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-3 shrink-0">
           {isPremium ? (
             <Link
-              to="/criar"
+              to="/cenarios"
               className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider text-white bg-gradient-to-r from-[#A855F7] to-[#EC4899] shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 whitespace-nowrap"
             >
-              Gerar foto
+              Ver biblioteca
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
           ) : (
@@ -525,8 +524,6 @@ export function MySpaceDashboard({
 
       {/* Indique e ganhe */}
       <InviteCard />
-      {/* Conquistas da fila — só aparece para quem veio da fila e ativou. */}
-      <WaitlistAchievementsCard />
         </div>
       )}
     </section>

@@ -1,8 +1,12 @@
 import { Link } from 'react-router-dom';
+import { MessageCircle } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
+import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../shared/useCatalog';
+import { formatPromptCounterText } from '../shared/promptCounter';
 
 export function Footer() {
+  const { config } = useAuth();
   const { scenarios } = useCatalog();
   const activeScenarioCount = scenarios.filter((s) => s.active !== false).length;
 
@@ -19,7 +23,7 @@ export function Footer() {
               <BrandLogo size="lg" />
             </Link>
             <p className="mt-2 text-sm text-slate-700 dark:text-[#A1A1AA] max-w-xs leading-relaxed">
-              Solte sua imaginação. Onde você quer estar? Fotografias realistas com preservação da sua identidade facial.
+              Sua imaginação. Seu rosto. Infinitas possibilidades. Biblioteca de prompts prontos e personalizáveis com chatbot de IA.
             </p>
             <p className="mt-3 text-xs text-slate-600 dark:text-[#A1A1AA]">promptface.com.br</p>
           </div>
@@ -29,29 +33,29 @@ export function Footer() {
             <ul className="space-y-2 text-sm text-slate-700 dark:text-[#A1A1AA]">
               <li>
                 <Link to="/cenarios" className="hover:text-slate-950 dark:hover:text-white transition-colors">
-                  Biblioteca de {activeScenarioCount} cenários
+                  {formatPromptCounterText(activeScenarioCount)}
                 </Link>
               </li>
               <li>
-                <Link to="/criar" className="hover:text-slate-950 dark:hover:text-white transition-colors">
-                  Criar fotografia
-                </Link>
-              </li>
-              <li>
-                <Link to="/studio" className="hover:text-slate-950 dark:hover:text-white transition-colors">
-                  PromptFace Studio
+                <Link to="/criar?modo=copiar" className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                  Criar prompt por foto
                 </Link>
               </li>
               <li>
                 <Link to="/planos" className="hover:text-slate-950 dark:hover:text-white transition-colors">
-                  Planos e créditos
+                  Planos e pacotes de créditos
+                </Link>
+              </li>
+              <li>
+                <Link to="/galeria" className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                  Galeria da Comunidade
                 </Link>
               </li>
             </ul>
           </div>
 
           <div className="space-y-2.5">
-            <h2 className="font-display text-sm font-semibold text-slate-950 dark:text-white">Privacidade e Suporte</h2>
+            <h2 className="font-display text-sm font-semibold text-slate-950 dark:text-white">Privacidade e Comunidade</h2>
             <ul className="space-y-2 text-sm text-slate-700 dark:text-[#A1A1AA]">
               <li>
                 <Link to="/termos" className="hover:text-slate-950 dark:hover:text-white transition-colors">
@@ -68,6 +72,19 @@ export function Footer() {
                   LGPD e Proteção de Dados
                 </Link>
               </li>
+              {config.whatsappGroupUrl && (
+                <li>
+                  <a
+                    href={config.whatsappGroupUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 font-medium text-emerald-700 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                    Grupo VIP no WhatsApp
+                  </a>
+                </li>
+              )}
               <li>
                 <a
                   href="mailto:contato@promptface.com.br"

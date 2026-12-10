@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CATEGORIES, INITIAL_PLANS, INITIAL_SCENARIOS } from './catalog';
+import { CATEGORIES, CREDIT_PACKS, FREE_PLAN_DEFINITION, INITIAL_PLANS, INITIAL_SCENARIOS } from './catalog';
 import {
   CREDIT_COSTS,
   INITIAL_SIGNUP_CREDITS,
@@ -12,30 +12,42 @@ import {
   reserveCredits,
 } from './rules';
 
-test('catalog has exactly 14 categories and 84 active scenarios (6 per category)', () => {
+test('catalog has 14 categories, 84 active scenarios (6 per category), 5 free scenarios, and 1 prompt of the day', () => {
   assert.equal(CATEGORIES.length, 14);
   assert.equal(INITIAL_SCENARIOS.length, 84);
   for (const cat of CATEGORIES) {
     const count = INITIAL_SCENARIOS.filter((s) => s.categoryId === cat.id).length;
     assert.equal(count, 6, `Category ${cat.id} should have 6 scenarios, got ${count}`);
   }
+  assert.equal(INITIAL_SCENARIOS.filter((s) => s.isFree).length, 5);
+  assert.equal(INITIAL_SCENARIOS.filter((s) => s.isPromptOfTheDay).length, 1);
 });
 
-test('plans math is consistent and never advertises unlimited', () => {
+test('Prompt Library plans and standalone credit packs match specified values without bundling credits in plans', () => {
+  assert.equal(FREE_PLAN_DEFINITION.priceBrl, 0);
   const essencial = INITIAL_PLANS.find((p) => p.id === 'essencial');
   const pro = INITIAL_PLANS.find((p) => p.id === 'pro');
   const premium = INITIAL_PLANS.find((p) => p.id === 'premium');
   assert.ok(essencial && pro && premium);
-  assert.equal(essencial.priceBrl, 24.9);
-  assert.equal(essencial.creditsMonthly / CREDIT_COSTS.generate, essencial.maxPhotosMonthly);
-  assert.equal(pro.priceBrl, 49.9);
-  assert.equal(pro.creditsMonthly / CREDIT_COSTS.generate, pro.maxPhotosMonthly);
-  assert.equal(premium.priceBrl, 99.9);
-  assert.equal(premium.creditsMonthly / CREDIT_COSTS.generate, premium.maxPhotosMonthly);
+
+  assert.equal(essencial.priceBrl, 19.9);
+  assert.equal(pro.priceBrl, 39.9);
+  assert.equal(pro.highlighted, true);
+  assert.equal(premium.priceBrl, 79.9);
+
+  assert.equal(essencial.creditsMonthly, 0);
+  assert.equal(pro.creditsMonthly, 0);
+  assert.equal(premium.creditsMonthly, 0);
   assert.equal(INITIAL_SIGNUP_CREDITS, 10);
 
-  const allText = JSON.stringify(INITIAL_PLANS).toLowerCase();
-  assert.equal(allText.includes('ilimitad'), false);
+  assert.deepEqual(
+    CREDIT_PACKS.map((p) => [p.credits, p.priceBrl]),
+    [
+      [10, 4.9],
+      [30, 12.9],
+      [100, 39.9],
+    ]
+  );
 });
 
 test('credit reservation, sufficiency, and refund logic work atomically', () => {

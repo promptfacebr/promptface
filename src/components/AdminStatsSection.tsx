@@ -122,7 +122,7 @@ export function AdminStatsSection({
             Estatísticas da plataforma
           </h2>
           <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-            Volume diário de imagens geradas e crescimento de usuários cadastrados
+            Crescimento diário de usuários cadastrados e histórico de uso registrado
           </p>
         </div>
 

@@ -108,8 +108,19 @@ export function getPlanCyclePricing(
       ? plan.yearlyPriceBrl
       : plan.priceBrl;
 
-  const monthlyEquivalentBrl = Math.floor((totalPriceBrl / months) * 100 + 1e-6) / 100;
-  const fullCyclePriceBrl = plan.priceBrl * months;
+  const explicitMonthly =
+    interval === 'quarterly'
+      ? plan.quarterlyMonthlyPriceBrl
+      : interval === 'yearly'
+      ? plan.yearlyMonthlyPriceBrl
+      : plan.priceBrl;
+
+  const monthlyEquivalentBrl =
+    typeof explicitMonthly === 'number' && Number.isFinite(explicitMonthly)
+      ? explicitMonthly
+      : Math.floor((totalPriceBrl / months) * 100 + 1e-6) / 100;
+
+  const fullCyclePriceBrl = Number((plan.priceBrl * months).toFixed(2));
   const savingsBrl = Math.max(0, Number((fullCyclePriceBrl - totalPriceBrl).toFixed(2)));
   const discountPercent =
     interval === 'monthly' || fullCyclePriceBrl <= 0
@@ -123,8 +134,8 @@ export function getPlanCyclePricing(
       ? plan.yearlyBonusCredits
       : 0;
 
-  const safeMaxPhotos = Math.max(1, plan.maxPhotosMonthly);
-  const pricePerPhotoBrl = monthlyEquivalentBrl / safeMaxPhotos;
+  const safeDivisor = Math.max(1, plan.maxPhotosMonthly);
+  const pricePerPhotoBrl = monthlyEquivalentBrl / safeDivisor;
 
   const intervalLabel =
     interval === 'quarterly' ? 'Trimestral' : interval === 'yearly' ? 'Anual' : 'Mensal';
@@ -214,5 +225,3 @@ export function formatPlanFeature(
   }
   return feature.replace(/\b\d+\s+cenários\b/g, `${Math.round(activeScenarioCount)} cenários`);
 }
-
-

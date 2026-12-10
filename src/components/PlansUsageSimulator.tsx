@@ -1,111 +1,119 @@
-import { ArrowRight, Minus, Plus, SlidersHorizontal } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowRight, Check, SlidersHorizontal } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import type { BillingInterval, PlanDefinition } from '../shared/catalog';
-import { calculateMonthlyCreditNeeds, getPlanCyclePricing } from '../shared/plansCalculator';
-import { CREDIT_COSTS } from '../shared/rules';
-import { ButtonSpinner } from './ButtonSpinner';
+import type { BillingInterval, PaidPlanId, PlanDefinition } from '../shared/catalog';
+import { getPlanCyclePricing } from '../shared/plansCalculator';
 
 interface PlansUsageSimulatorProps {
-  photosPerMonth: number;
-  studioActionsPerMonth: number;
-  promptEnhancementsPerMonth: number;
-  onPhotosChange: (val: number) => void;
-  onStudioActionsChange: (val: number) => void;
-  onPromptEnhancementsChange: (val: number) => void;
   plans: PlanDefinition[];
-  proPlan: PlanDefinition;
   billingInterval: BillingInterval;
   isLoggedIn: boolean;
-  stripeConfigured: boolean;
-  loadingPlan: string | null;
-  onSubscribe: (plan: PlanDefinition) => void;
-  onScrollToWaitlist: (planName?: string) => void;
+  onSelectPlan: (plan: PlanDefinition) => void;
 }
 
+type LibraryGoalId = 'explore' | 'chatbot_folder' | 'photo_to_prompt' | 'unlimited_custom';
+
+const GOAL_OPTIONS: Array<{
+  id: LibraryGoalId;
+  title: string;
+  subtitle: string;
+  recommendedTier: 'free' | PaidPlanId;
+}> = [
+  {
+    id: 'explore',
+    title: 'Só conhecer a biblioteca',
+    subtitle: 'Copiar os 5 prompts gratuitos e o Prompt do dia.',
+    recommendedTier: 'free',
+  },
+  {
+    id: 'chatbot_folder',
+    title: 'Acessar todos os prompts e pastas',
+    subtitle: 'Organizar coleções e fazer até 5 ajustes/mês no chatbot.',
+    recommendedTier: 'essencial',
+  },
+  {
+    id: 'photo_to_prompt',
+    title: 'Personalizar sem limites + criar por foto',
+    subtitle: 'Chatbot ilimitado, 3 variações em 1 clique, PDF e 10 fotos/mês.',
+    recommendedTier: 'pro',
+  },
+  {
+    id: 'unlimited_custom',
+    title: 'Uso intenso + prompt sob medida',
+    subtitle: 'Criar prompt por foto ilimitado, 1 pedido mensal e 10% em créditos.',
+    recommendedTier: 'premium',
+  },
+];
+
 export function PlansUsageSimulator({
-  photosPerMonth,
-  studioActionsPerMonth,
-  promptEnhancementsPerMonth,
-  onPhotosChange,
-  onStudioActionsChange,
-  onPromptEnhancementsChange,
   plans,
-  proPlan,
   billingInterval,
   isLoggedIn,
-  stripeConfigured,
-  loadingPlan,
-  onSubscribe,
-  onScrollToWaitlist,
+  onSelectPlan,
 }: PlansUsageSimulatorProps) {
-  const usageSummary = calculateMonthlyCreditNeeds({
-    photosPerMonth,
-    studioActionsPerMonth,
-    promptEnhancementsPerMonth,
-  });
+  const [selectedGoal, setSelectedGoal] = useState<LibraryGoalId>('photo_to_prompt');
 
-  const recommendedLabel =
-    usageSummary.recommendedPlanId === 'free_trial'
-      ? 'Teste Inicial Grátis'
-      : usageSummary.recommendedPlanId === 'essencial'
-      ? 'Plano Essencial'
-      : usageSummary.recommendedPlanId === 'pro'
-      ? 'Plano PRO'
-      : 'Plano PREMIUM';
-
-  const recommendedPlanObj = plans.find((p) => p.id === usageSummary.recommendedPlanId);
-  const recommendedCyclePricing = recommendedPlanObj
-    ? getPlanCyclePricing(recommendedPlanObj, billingInterval)
-    : null;
+  const goal = GOAL_OPTIONS.find((g) => g.id === selectedGoal) ?? GOAL_OPTIONS[2];
+  const targetPlan =
+    goal.recommendedTier === 'free'
+      ? null
+      : plans.find((p) => p.id === goal.recommendedTier) ?? plans[1];
+  const cyclePricing = targetPlan ? getPlanCyclePricing(targetPlan, billingInterval) : null;
 
   return (
     <section
-      aria-labelledby="simulador-creditos-titulo"
+      aria-labelledby="recomendador-planos-titulo"
       className="rounded-2xl border border-slate-200 bg-white dark:border-white/[0.09] dark:bg-[#0B0B11] p-6 sm:p-8"
     >
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        <div className="lg:col-span-7 space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
+        <div className="lg:col-span-7 space-y-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-xs font-medium text-violet-700 dark:text-[#C084FC]">
               <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Simulador de consumo mensal</span>
+              <span>Descubra o plano certo</span>
             </div>
             <h2
-              id="simulador-creditos-titulo"
+              id="recomendador-planos-titulo"
               className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-950 dark:text-white"
             >
-              Calcule de quantos créditos você precisa por mês
+              Qual o seu objetivo com a biblioteca?
             </h2>
             <p className="text-sm text-slate-600 dark:text-[#A1A1AA]">
-              Ajuste o ritmo mensal estimado de fotos e edições para encontrar o plano mais econômico.
+              Escolha como você pretende usar os prompts para ver a recomendação ideal.
             </p>
           </div>
 
-          <div className="divide-y divide-slate-200 dark:divide-white/[0.08] rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-50/60 dark:bg-[#08080D]/80 px-4 sm:px-5">
-            <UsageCounterRow
-              label="Novas fotografias por mês"
-              costHint={`${CREDIT_COSTS.generate} créditos por foto`}
-              value={photosPerMonth}
-              max={160}
-              step={1}
-              onChange={onPhotosChange}
-            />
-            <UsageCounterRow
-              label="Variações e edições no Studio"
-              costHint={`${CREDIT_COSTS.studio_edit} créditos por operação`}
-              value={studioActionsPerMonth}
-              max={60}
-              step={1}
-              onChange={onStudioActionsChange}
-            />
-            <UsageCounterRow
-              label="Melhorias de descrição com IA"
-              costHint={`${CREDIT_COSTS.enhance_prompt} crédito por melhoria`}
-              value={promptEnhancementsPerMonth}
-              max={100}
-              step={5}
-              onChange={onPromptEnhancementsChange}
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {GOAL_OPTIONS.map((opt) => {
+              const active = selectedGoal === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSelectedGoal(opt.id)}
+                  className={`text-left rounded-xl border p-3.5 transition-colors space-y-1 ${
+                    active
+                      ? 'border-violet-600 bg-violet-50/70 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/15'
+                      : 'border-slate-200 bg-slate-50/60 hover:border-slate-300 dark:border-white/10 dark:bg-[#08080D]/80 dark:hover:border-white/25'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-slate-950 dark:text-white">
+                      {opt.title}
+                    </span>
+                    {active && (
+                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-violet-700 text-white">
+                        <Check className="w-3 h-3" aria-hidden="true" />
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-[#A1A1AA] leading-relaxed">
+                    {opt.subtitle}
+                  </p>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -115,134 +123,49 @@ export function PlansUsageSimulator({
             className="pointer-events-none absolute inset-0 hidden dark:block bg-[radial-gradient(130%_90%_at_50%_100%,rgba(124,58,237,0.34)_0%,rgba(99,102,241,0.12)_48%,transparent_78%)]"
           />
 
-          <div className="relative space-y-5">
+          <div className="relative space-y-4">
             <div>
-              <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">Consumo mensal estimado</p>
-              <p
-                data-testid="calculator-total-credits"
-                className="mt-1 font-display text-3xl sm:text-4xl font-bold text-slate-950 dark:text-white font-mono-num"
-              >
-                {usageSummary.totalCredits} créditos
-              </p>
-              <p className="mt-1.5 text-xs text-slate-600 dark:text-[#A1A1AA] font-mono-num">
-                {usageSummary.generationCredits} fotos · {usageSummary.studioCredits} Studio/variações ·{' '}
-                {usageSummary.enhanceCredits} descrições
-              </p>
-            </div>
-
-            <div className="pt-4 border-t border-slate-200 dark:border-white/[0.1] space-y-2">
-              <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">Plano recomendado para este ritmo</p>
+              <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">Plano recomendado</p>
               <p
                 data-testid="calculator-recommended-plan"
-                className="font-display text-xl font-bold text-violet-800 dark:text-[#C4B5FD]"
+                className="mt-1 font-display text-2xl sm:text-3xl font-bold text-violet-800 dark:text-[#C4B5FD]"
               >
-                {recommendedLabel}
+                {targetPlan ? `Plano ${targetPlan.name}` : 'Plano Gratuito'}
               </p>
-              <p className="text-xs text-slate-600 dark:text-[#A1A1AA] leading-relaxed">
-                {usageSummary.exceedsPremiumLimit
-                  ? 'Seu volume supera os 1.600 créditos do ciclo Premium mensal. Para uso contínuo acima disso, recomenda-se iniciar pelo Premium e acompanhar o saldo em Meu Espaço.'
-                  : usageSummary.recommendedPlanId === 'free_trial'
-                  ? 'Os 10 créditos gratuitos do cadastro já cobrem esse teste inicial sem custo.'
-                  : recommendedPlanObj && recommendedCyclePricing
-                  ? `O plano ${recommendedPlanObj.name} entrega ${recommendedPlanObj.creditsMonthly} créditos mensais por ${recommendedCyclePricing.monthlyEquivalentFormatted}/mês no ciclo ${recommendedCyclePricing.intervalLabel}.`
-                  : ''}
+              <p className="mt-1 text-sm font-mono-num font-semibold text-slate-950 dark:text-white">
+                {cyclePricing
+                  ? `${cyclePricing.monthlyEquivalentFormatted}/mês (${cyclePricing.intervalLabel})`
+                  : 'R$ 0 · Sem cartão'}
               </p>
             </div>
 
-            <div>
-              {usageSummary.recommendedPlanId === 'free_trial' ? (
-                <Link
-                  to={isLoggedIn ? '/criar' : '/login?modo=cadastro'}
-                  className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-5 py-3 rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-[#09090F] dark:hover:bg-white/90 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
-                >
-                  <span>{isLoggedIn ? 'Ir para criação' : 'Começar teste grátis'}</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  disabled={loadingPlan === usageSummary.recommendedPlanId}
-                  onClick={() => {
-                    const targetPlan =
-                      plans.find((p) => p.id === usageSummary.recommendedPlanId) ?? proPlan;
-                    if (isLoggedIn && targetPlan) {
-                      onSubscribe(targetPlan);
-                    } else if (!isLoggedIn) {
-                      onScrollToWaitlist(targetPlan?.name);
-                    }
-                  }}
-                  className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-5 py-3 rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-[#09090F] dark:hover:bg-white/90 text-xs sm:text-sm font-semibold disabled:opacity-60 transition-colors whitespace-nowrap"
-                >
-                  {loadingPlan === usageSummary.recommendedPlanId ? (
-                    <>
-                      <ButtonSpinner size="sm" />
-                      <span>Abrindo checkout...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>
-                        {isLoggedIn && stripeConfigured
-                          ? `Assinar ${recommendedLabel}`
-                          : `Quero o ${recommendedLabel}`}
-                      </span>
-                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                    </>
-                  )}
-                </button>
-              )}
-            </div>
+            <p className="text-xs text-slate-600 dark:text-[#A1A1AA] leading-relaxed">
+              {targetPlan
+                ? targetPlan.description
+                : 'Ideal para testar os 5 prompts liberados e o Prompt do dia gratuitamente antes de assinar.'}
+            </p>
+
+            {targetPlan ? (
+              <button
+                type="button"
+                onClick={() => onSelectPlan(targetPlan)}
+                className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-5 py-3 rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-[#09090F] dark:hover:bg-white/90 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
+              >
+                <span>Assinar {targetPlan.name}</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            ) : (
+              <Link
+                to={isLoggedIn ? '/cenarios' : '/login?modo=cadastro'}
+                className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-5 py-3 rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-[#09090F] dark:hover:bg-white/90 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
+              >
+                <span>{isLoggedIn ? 'Explorar biblioteca grátis' : 'Criar conta grátis'}</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
+            )}
           </div>
         </div>
       </div>
     </section>
-  );
-}
-
-function UsageCounterRow({
-  label,
-  costHint,
-  value,
-  max,
-  step,
-  onChange,
-}: {
-  label: string;
-  costHint: string;
-  value: number;
-  max: number;
-  step: number;
-  onChange: (nextValue: number) => void;
-}) {
-  return (
-    <div className="py-3.5 flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <p className="text-sm font-medium text-slate-900 dark:text-white">{label}</p>
-        <p className="text-xs text-slate-600 dark:text-[#A1A1AA] font-mono-num">{costHint}</p>
-      </div>
-
-      <div className="flex items-center gap-2.5">
-        <button
-          type="button"
-          aria-label={`Diminuir ${label}`}
-          onClick={() => onChange(Math.max(0, value - step))}
-          className="w-11 h-11 rounded-xl border border-slate-200 bg-white flex items-center justify-center text-slate-900 hover:border-violet-600 dark:border-white/[0.12] dark:bg-[#13131C] dark:text-white dark:hover:border-[#8B5CF6] transition-colors"
-        >
-          <Minus className="w-4 h-4" aria-hidden="true" />
-        </button>
-
-        <span className="w-12 text-center font-display text-base font-bold text-slate-950 dark:text-white font-mono-num">
-          {value}
-        </span>
-
-        <button
-          type="button"
-          aria-label={`Aumentar ${label}`}
-          onClick={() => onChange(Math.min(max, value + step))}
-          className="w-11 h-11 rounded-xl border border-slate-200 bg-white flex items-center justify-center text-slate-900 hover:border-violet-600 dark:border-white/[0.12] dark:bg-[#13131C] dark:text-white dark:hover:border-[#8B5CF6] transition-colors"
-        >
-          <Plus className="w-4 h-4" aria-hidden="true" />
-        </button>
-      </div>
-    </div>
   );
 }

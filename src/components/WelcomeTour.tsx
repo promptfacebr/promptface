@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Aperture, ArrowLeft, ArrowRight, Camera, Check, HelpCircle, SlidersHorizontal, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  FolderOpen,
+  HelpCircle,
+  Wand2,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   clearActiveTourIf,
@@ -16,45 +25,45 @@ import { SpotlightTourOverlay } from './SpotlightTourOverlay';
 export const WELCOME_TOUR_SEEN_KEY = 'promptface_welcome_tour_seen';
 
 interface WelcomeStep {
-  id: 'perfil' | 'geracao' | 'estudio';
+  id: 'prompts' | 'criar-prompt' | 'perfil';
   route: string;
   routeLabel: string;
   selector: string;
-  icon: typeof Camera;
+  icon: typeof BookOpen;
   title: string;
   description: string;
 }
 
 const WELCOME_STEPS: WelcomeStep[] = [
   {
+    id: 'prompts',
+    route: '/cenarios',
+    routeLabel: 'Abrir Biblioteca',
+    selector: '[data-welcome-tour="prompts"]',
+    icon: BookOpen,
+    title: '1. Explore a Biblioteca de Prompts',
+    description:
+      'Escolha um cenário pronto, copie o prompt completo com 1 clique ou personalize roupa, fundo e luz pelo chatbot.',
+  },
+  {
+    id: 'criar-prompt',
+    route: '/criar?modo=copiar',
+    routeLabel: 'Ir para Criar prompt',
+    selector: '[data-welcome-tour="criar-prompt"]',
+    icon: Wand2,
+    title: '2. Crie prompts a partir de fotos',
+    description:
+      'Envie ou cole (Ctrl+V) uma referência no modo Criar prompt — a IA extrai cenário, iluminação e estilo sem copiar o rosto.',
+  },
+  {
     id: 'perfil',
-    route: '/perfil-visual',
-    routeLabel: 'Abrir Perfil Visual',
+    route: '/meu-espaco',
+    routeLabel: 'Abrir Meu Espaço',
     selector: '[data-welcome-tour="perfil"]',
-    icon: Camera,
-    title: '1. Configure seu Perfil Visual',
+    icon: FolderOpen,
+    title: '3. Salve favoritos e coleções',
     description:
-      'Envie 1 foto nítida do seu rosto e informe suas características para que a IA preserve sua identidade em qualquer foto.',
-  },
-  {
-    id: 'geracao',
-    route: '/criar',
-    routeLabel: 'Ir para Geração',
-    selector: '[data-welcome-tour="geracao"]',
-    icon: Aperture,
-    title: '2. Gere suas fotografias',
-    description:
-      'Acesse Criar para escolher entre 84 cenários prontos ou descrever sua cena livre em segundos.',
-  },
-  {
-    id: 'estudio',
-    route: '/studio',
-    routeLabel: 'Conhecer o Studio',
-    selector: '[data-welcome-tour="estudio"]',
-    icon: SlidersHorizontal,
-    title: '3. Refine no PromptFace Studio',
-    description:
-      'Troque roupa, fundo, luz ou aplique ajustes finos nas suas fotos geradas sem perder o seu rosto.',
+      'Organize seus prompts favoritos em pastas, consulte edições anteriores do chatbot e exporte coleções no plano PRO.',
   },
 ];
 
@@ -98,19 +107,17 @@ export function WelcomeTour() {
     }
   }, [user, location.pathname]);
 
-  // Fecha imediatamente se outro guia da página assumir o foco
   useEffect(() => {
     if (activeTour && activeTour !== 'welcome' && open) {
       setOpen(false);
     }
   }, [activeTour, open]);
 
-  // Sincroniza automaticamente o passo quando o usuário navega pelo fluxo principal
   useEffect(() => {
     if (!open) return;
-    if (location.pathname === '/perfil-visual') {
+    if (location.pathname === '/cenarios') {
       setStep(0);
-    } else if (location.pathname === '/studio') {
+    } else if (location.pathname === '/meu-espaco') {
       setStep(2);
     }
   }, [open, location.pathname]);
@@ -178,12 +185,15 @@ export function WelcomeTour() {
         {current.description}
       </p>
 
-      {/* Indicador interativo do fluxo principal */}
       <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Etapas do fluxo principal">
         {WELCOME_STEPS.map((item, index) => {
           const active = index === step;
           const label =
-            item.id === 'perfil' ? 'Perfil' : item.id === 'geracao' ? 'Geração' : 'Estúdio';
+            item.id === 'prompts'
+              ? 'Biblioteca'
+              : item.id === 'criar-prompt'
+                ? 'Criar prompt'
+                : 'Meu Espaço';
           return (
             <button
               key={item.id}

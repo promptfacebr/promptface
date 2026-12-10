@@ -51,36 +51,36 @@ const HOME_NAV_ITEM = {
 
 const CREATION_NAV_ITEMS = [
   {
+    to: '/cenarios',
+    label: 'Prompts',
+    end: false,
+    icon: LayoutGrid,
+    tour: 'prompts' as string | undefined,
+    badge: 'count' as const,
+  },
+  {
+    to: '/criar?modo=copiar',
+    label: 'Criar prompt',
+    end: false,
+    icon: Copy,
+    tour: 'criar-prompt' as string | undefined,
+    badge: undefined as string | undefined,
+  },
+  {
     to: '/criar',
     label: 'Criar foto',
     end: false,
     icon: Camera,
     tour: 'geracao' as string | undefined,
-    badge: undefined as string | undefined,
-  },
-  {
-    to: '/criar?modo=copiar',
-    label: 'Copiar foto',
-    end: false,
-    icon: Copy,
-    tour: undefined,
-    badge: undefined as string | undefined,
-  },
-  {
-    to: '/cenarios',
-    label: 'Cenários',
-    end: false,
-    icon: LayoutGrid,
-    tour: undefined,
-    badge: 'count' as const,
+    badge: 'EM_BREVE' as const,
   },
   {
     to: '/studio',
     label: 'Studio',
     end: false,
     icon: SlidersHorizontal,
-    tour: 'estudio',
-    badge: 'BETA',
+    tour: 'estudio' as string | undefined,
+    badge: 'EM_BREVE' as const,
   },
 ] as const;
 
@@ -357,9 +357,9 @@ function DesktopFloatingSidebar({
                                   {activeScenarioCount}
                                 </span>
                               )}
-                              {item.badge === 'BETA' && (
-                                <span className="shrink-0 rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-amber-300">
-                                  Beta
+                              {item.badge === 'EM_BREVE' && (
+                                <span className="shrink-0 rounded-md border border-[#8B5CF6]/35 bg-[#8B5CF6]/15 px-1.5 py-0.5 text-[9px] font-semibold text-[#C4B5FD]">
+                                  Em breve
                                 </span>
                               )}
                             </>
@@ -592,7 +592,7 @@ function DesktopFloatingSidebar({
                 <span className="font-display text-lg font-bold tabular-nums text-white">
                   {formattedCredits}
                 </span>
-                <span className="text-xs font-medium text-[#A1A1AA]">créditos</span>
+                <span className="text-[11px] font-medium text-[#A1A1AA]">créd. (em breve)</span>
               </p>
 
               <div
@@ -605,7 +605,8 @@ function DesktopFloatingSidebar({
                 />
               </div>
 
-              <div className="mt-1.5 flex items-center justify-end gap-2 text-[11px]">
+              <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
+                <span className="truncate text-[10px] text-[#A1A1AA]">Para gerar no site</span>
                 <span className="shrink-0 font-semibold text-[#C4B5FD]">Planos →</span>
               </div>
             </Link>
@@ -965,9 +966,9 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
                             {activeScenarioCount}
                           </span>
                         )}
-                        {item.badge === 'BETA' && (
-                          <span className="shrink-0 rounded-md border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                            Beta
+                        {item.badge === 'EM_BREVE' && (
+                          <span className="shrink-0 rounded-md border border-violet-500/35 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:border-[#8B5CF6]/35 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
+                            Em breve
                           </span>
                         )}
                       </>
@@ -1100,8 +1101,8 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
             <span className="font-display text-xl font-bold tabular-nums text-slate-950 dark:text-white">
               {formattedCredits}
             </span>
-            <span className="text-xs font-medium text-slate-600 dark:text-[#A1A1AA]">
-              créditos
+            <span className="text-[11px] font-medium text-slate-600 dark:text-[#A1A1AA]">
+              créd. (em breve)
             </span>
           </p>
 
@@ -1115,7 +1116,8 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
             />
           </div>
 
-          <div className="mt-2 flex items-center justify-end gap-2 text-[11px]">
+          <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
+            <span className="truncate text-[10px] text-slate-600 dark:text-[#A1A1AA]">Para gerar no site</span>
             <span className="shrink-0 font-semibold text-violet-700 dark:text-[#C4B5FD]">
               Planos →
             </span>

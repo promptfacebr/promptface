@@ -22,7 +22,7 @@ export interface UtmDestination {
 
 /** Destinos que fazem sentido divulgar no pré-lançamento. */
 export const UTM_DESTINATIONS: UtmDestination[] = [
-  { path: '/', label: 'Home — lista de espera' },
+  { path: '/', label: 'Home — biblioteca de prompts' },
   { path: '/planos', label: 'Planos' },
   { path: '/cenarios', label: 'Cenários' },
 ];

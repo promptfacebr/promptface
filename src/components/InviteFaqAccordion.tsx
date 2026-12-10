@@ -17,11 +17,11 @@ const INVITE_FAQ_ITEMS = [
   },
   {
     q: 'O que o meu amigo convidado ganha ao entrar pelo link?',
-    a: `Seu amigo recebe os ${CREDITS_PER_PHOTO} créditos iniciais de boas-vindas (1 foto grátis), ganha mais ${INVITE_MILESTONE_REWARD_CREDITS} créditos ao enviar a 1ª foto de referência e recebe +${INVITE_SUBSCRIPTION_FRIEND_BONUS} créditos extras no 1º mês caso assine um plano.`,
+    a: `Seu amigo entra grátis com acesso imediato aos 5 prompts liberados e ao Prompt do dia, ganha mais ${INVITE_MILESTONE_REWARD_CREDITS} créditos bônus ao configurar o Perfil Visual e recebe +${INVITE_SUBSCRIPTION_FRIEND_BONUS} créditos extras caso assine um plano.`,
   },
   {
-    q: 'Quantas fotos eu consigo gerar com os créditos de convite?',
-    a: `Cada foto gerada no modo padrão ou edição no Studio custa ${CREDITS_PER_PHOTO} créditos (ou 20 créditos no modo PromptFace Ultra HD). Ou seja, a cada amigo que entra pelo seu link você já garante créditos suficientes para 1 nova fotografia.`,
+    q: 'Como os créditos acumulados nos convites são usados?',
+    a: `Seus créditos ficam salvos na sua conta para serem usados diretamente na geração de fotos e edições do Studio assim que a criação de fotos no site abrir (${CREDITS_PER_PHOTO} créditos por geração padrão).`,
   },
   {
     q: 'Existe limite mensal de convites ou regras de segurança?',

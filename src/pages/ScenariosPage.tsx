@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  ArrowUpDown,
+  BookOpen,
   Bookmark,
   Check,
   ChevronDown,
   Copy,
+  FileDown,
+  Heart,
+  Lock,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
-import { filterScenarios } from '../shared/rules';
 import { useCatalog } from '../shared/useCatalog';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -20,7 +23,23 @@ import {
   listUserScenarios,
   type UserScenarioItem,
 } from '../lib/db';
+import type { ScenarioItem } from '../shared/catalog';
+import { formatPromptCounterText } from '../shared/promptCounter';
+import {
+  applyScenarioOverrides,
+  buildScenarioFullPrompt,
+  buildScenarioSummaryPrompt,
+  canAccessScenarioPrompt,
+  canExportPromptsPdf,
+  filterAndSortPromptCatalog,
+  getPromptOfTheDay,
+  loadPromptLibraryState,
+  savePromptLibraryState,
+  type PromptSortBy,
+} from '../shared/promptLibrary';
+import { collectExportablePrompts, exportPromptsToPdf } from '../utils/exportPromptsPdf';
 import { ImageWithFallback } from '../components/ImageWithFallback';
+import { PromptDetailModal } from '../components/PromptDetailModal';
 
 export function ScenariosPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -30,14 +49,35 @@ export function ScenariosPage() {
   const { user } = useAuth();
   const { addToast } = useToast();
   const { categories, scenarios } = useCatalog();
+  const [libraryState, setLibraryState] = useState(() => loadPromptLibraryState());
   const [activeTab, setActiveTab] = useState<'catalog' | 'saved'>(initialTab);
   const [selectedCategory, setSelectedCategory] = useState(initialCat);
   const [query, setQuery] = useState('');
+  const [sortBy, setSortBy] = useState<PromptSortBy>('recent');
+  const [freeOnly, setFreeOnly] = useState(false);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [selectedScenario, setSelectedScenario] = useState<ScenarioItem | null>(null);
+  const [copiedPotd, setCopiedPotd] = useState(false);
+
   const [myScenarios, setMyScenarios] = useState<UserScenarioItem[]>([]);
   const [loadingSaved, setLoadingSaved] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  const mergedScenarios = useMemo(
+    () =>
+      applyScenarioOverrides(scenarios, libraryState.scenarioOverrides).filter(
+        (s) => s.active !== false && s.status !== 'rascunho'
+      ),
+    [scenarios, libraryState.scenarioOverrides]
+  );
+
+  const promptOfTheDay = useMemo(
+    () => getPromptOfTheDay(mergedScenarios),
+    [mergedScenarios]
+  );
+
+  // Sync URL params (?categoria=, ?aba=, ?prompt=)
   useEffect(() => {
     const paramCat = searchParams.get('categoria') || 'all';
     setSelectedCategory(paramCat);
@@ -46,7 +86,12 @@ export function ScenariosPage() {
     } else if (searchParams.get('aba') !== 'meus') {
       setActiveTab('catalog');
     }
-  }, [searchParams, user]);
+    const promptIdParam = searchParams.get('prompt');
+    if (promptIdParam) {
+      const match = mergedScenarios.find((s) => s.id === promptIdParam);
+      if (match) setSelectedScenario(match);
+    }
+  }, [searchParams, user, mergedScenarios]);
 
   useEffect(() => {
     if (!user) {
@@ -81,37 +126,67 @@ export function ScenariosPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileFilterOpen]);
 
-  const activeScenarios = useMemo(
-    () => scenarios.filter((s) => s.active !== false),
-    [scenarios]
-  );
-
   const filtered = useMemo(
-    () => filterScenarios(activeScenarios, selectedCategory, query),
-    [activeScenarios, selectedCategory, query]
+    () =>
+      filterAndSortPromptCatalog(mergedScenarios, {
+        categoryId: selectedCategory,
+        searchQuery: query,
+        freeOnly,
+        favoritesOnly,
+        favoriteIds: libraryState.favoriteIds,
+        sortBy,
+        copyDeltas: libraryState.copyDeltaByPromptId,
+        favoriteDeltas: libraryState.favoriteDeltaByPromptId,
+      }),
+    [
+      mergedScenarios,
+      selectedCategory,
+      query,
+      freeOnly,
+      favoritesOnly,
+      libraryState.favoriteIds,
+      libraryState.copyDeltaByPromptId,
+      libraryState.favoriteDeltaByPromptId,
+      sortBy,
+    ]
   );
 
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {};
-    for (const s of activeScenarios) {
+    for (const s of mergedScenarios) {
       counts[s.categoryId] = (counts[s.categoryId] || 0) + 1;
     }
     return counts;
-  }, [activeScenarios]);
+  }, [mergedScenarios]);
 
   const activeCategoryName = useMemo(() => {
-    if (selectedCategory === 'all') return `Todas (${activeScenarios.length})`;
+    if (selectedCategory === 'all') return `Todas (${mergedScenarios.length})`;
     return categories.find((c) => c.id === selectedCategory)?.name || 'Todas';
-  }, [categories, activeScenarios.length, selectedCategory]);
+  }, [categories, mergedScenarios.length, selectedCategory]);
+
+  const handleOpenScenarioModal = (scenario: ScenarioItem) => {
+    setSelectedScenario(scenario);
+    const next = new URLSearchParams(searchParams);
+    next.set('prompt', scenario.id);
+    setSearchParams(next, { replace: true });
+  };
+
+  const handleCloseScenarioModal = () => {
+    setSelectedScenario(null);
+    const next = new URLSearchParams(searchParams);
+    next.delete('prompt');
+    setSearchParams(next, { replace: true });
+  };
 
   const handleCategorySelect = (catId: string) => {
     setSelectedCategory(catId);
+    const next = new URLSearchParams(searchParams);
     if (catId === 'all') {
-      searchParams.delete('categoria');
+      next.delete('categoria');
     } else {
-      searchParams.set('categoria', catId);
+      next.set('categoria', catId);
     }
-    setSearchParams(searchParams, { replace: true });
+    setSearchParams(next, { replace: true });
     setMobileFilterOpen(false);
   };
 
@@ -156,21 +231,189 @@ export function ScenariosPage() {
     }
   };
 
+  const handleCopyPromptOfTheDay = async () => {
+    if (!promptOfTheDay) return;
+    const text = buildScenarioFullPrompt(promptOfTheDay);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // ignore clipboard errors
+    }
+    setCopiedPotd(true);
+    window.setTimeout(() => setCopiedPotd(false), 2000);
+    const next = {
+      ...libraryState,
+      copyDeltaByPromptId: {
+        ...libraryState.copyDeltaByPromptId,
+        [promptOfTheDay.id]:
+          (libraryState.copyDeltaByPromptId[promptOfTheDay.id] ?? 0) + 1,
+      },
+    };
+    setLibraryState(next);
+    savePromptLibraryState(next);
+    addToast({ variant: 'success', title: 'Prompt do dia copiado!' });
+  };
+
+  const handleToggleFavorite = (scenarioId: string) => {
+    const isFav = libraryState.favoriteIds.includes(scenarioId);
+    const nextIds = isFav
+      ? libraryState.favoriteIds.filter((id) => id !== scenarioId)
+      : [...libraryState.favoriteIds, scenarioId];
+    const next = {
+      ...libraryState,
+      favoriteIds: nextIds,
+      favoriteDeltaByPromptId: {
+        ...libraryState.favoriteDeltaByPromptId,
+        [scenarioId]: Math.max(
+          0,
+          (libraryState.favoriteDeltaByPromptId[scenarioId] ?? 0) + (isFav ? -1 : 1)
+        ),
+      },
+    };
+    setLibraryState(next);
+    savePromptLibraryState(next);
+  };
+
+  const handleExportAllFavoritesPdf = () => {
+    if (!canExportPromptsPdf(user?.planId)) {
+      addToast({
+        variant: 'info',
+        title: 'A exportação em PDF está disponível nos planos PRO e PREMIUM.',
+      });
+      return;
+    }
+    const items = collectExportablePrompts({
+      scenarios: mergedScenarios,
+      favoriteIds: libraryState.favoriteIds,
+      createdPrompts: libraryState.createdPrompts,
+      foldersByPromptId: libraryState.folderByPromptId,
+      versionsByPromptId: libraryState.versionsByPromptId,
+    });
+    if (items.length === 0) {
+      addToast({
+        variant: 'info',
+        title: 'Favorite ou crie pelo menos 1 prompt antes de exportar para PDF.',
+      });
+      return;
+    }
+    exportPromptsToPdf(items, user?.name);
+    addToast({ variant: 'success', title: `${items.length} prompts exportados em PDF!` });
+  };
+
   const clearFilters = () => {
     setQuery('');
+    setFreeOnly(false);
+    setFavoritesOnly(false);
+    setSortBy('recent');
     handleCategorySelect('all');
   };
 
-  return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-4 sm:space-y-5">
-      <h1 className="sr-only">Cenários</h1>
+  const canPdf = canExportPromptsPdf(user?.planId);
 
+  return (
+    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-5">
+      {/* Header + Dynamic Prompt Counter */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#C4B5FD]">
+            {formatPromptCounterText(mergedScenarios.length)}
+          </p>
+          <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-slate-950 dark:text-white">
+            Biblioteca de Prompts
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {canPdf ? (
+            <button
+              type="button"
+              onClick={handleExportAllFavoritesPdf}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-[#17171F] dark:text-white dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+            >
+              <FileDown className="w-4 h-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+              <span>Exportar meus prompts em PDF</span>
+            </button>
+          ) : (
+            <Link
+              to="/planos"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-600/35 bg-violet-50 px-3.5 py-2 text-xs font-semibold text-violet-800 hover:bg-violet-100 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/15 dark:text-[#C4B5FD] dark:hover:bg-[#7C3AED]/25 transition-colors"
+            >
+              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Assinar para liberar todos ({mergedScenarios.length})</span>
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {/* PROMPT DO DIA SPOTLIGHT (unlocked for all users) */}
+      {activeTab === 'catalog' && promptOfTheDay && (
+        <section
+          aria-label="Prompt do dia liberado"
+          className="rounded-2xl border border-violet-600/35 bg-gradient-to-br from-violet-100/80 via-white to-fuchsia-50/70 dark:border-[#8B5CF6]/40 dark:from-[#1B1330] dark:via-[#14141E] dark:to-[#1F1028] p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-center shadow-sm"
+        >
+          <div className="md:col-span-3 lg:col-span-2 aspect-[4/3] md:aspect-[5/6] rounded-xl overflow-hidden bg-slate-900 border border-slate-300 dark:border-white/10">
+            <ImageWithFallback
+              src={promptOfTheDay.image}
+              alt={promptOfTheDay.title}
+              className="w-full h-full object-cover object-top"
+            />
+          </div>
+
+          <div className="md:col-span-9 lg:col-span-10 space-y-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-md bg-gradient-to-r from-[#A855F7] to-[#EC4899] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-white">
+                Prompt do dia · Liberado hoje
+              </span>
+              <span className="text-xs font-medium text-slate-600 dark:text-[#A1A1AA]">
+                {promptOfTheDay.categoryName}
+              </span>
+            </div>
+
+            <h2 className="font-display text-lg sm:text-xl font-bold text-slate-950 dark:text-white">
+              {promptOfTheDay.title}
+            </h2>
+
+            <p className="text-xs sm:text-sm text-slate-700 dark:text-[#D4D4D8] line-clamp-2">
+              {buildScenarioSummaryPrompt(promptOfTheDay)}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => void handleCopyPromptOfTheDay()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:brightness-110 transition-all"
+              >
+                {copiedPotd ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Copiado!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Copiar Prompt do dia</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenScenarioModal(promptOfTheDay)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-100 dark:border-white/15 dark:bg-[#17171F] dark:text-white dark:hover:bg-white/10 transition-colors"
+              >
+                <span>Abrir e personalizar no chatbot</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Tabs + Search */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           {user && (
             <div
               role="tablist"
-              aria-label="Tipo de cenários"
+              aria-label="Tipo de biblioteca"
               className="inline-flex rounded-xl border border-slate-300 bg-slate-100 p-1 dark:border-white/10 dark:bg-white/[0.04]"
             >
               <button
@@ -184,8 +427,8 @@ export function ScenariosPage() {
                     : 'text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
                 }`}
               >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Catálogo ({activeScenarios.length})</span>
+                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Catálogo ({mergedScenarios.length})</span>
               </button>
               <button
                 type="button"
@@ -210,9 +453,11 @@ export function ScenariosPage() {
                 ? `Exibindo ${filteredSavedScenarios.length} ${
                     filteredSavedScenarios.length === 1 ? 'cenário salvo' : 'cenários salvos'
                   }`
-                : `Exibindo ${filtered.length} cenários`}
+                : `Exibindo ${filtered.length} prompts`}
             </span>
-            {((activeTab === 'catalog' && selectedCategory !== 'all') || query) && (
+            {((activeTab === 'catalog' &&
+              (selectedCategory !== 'all' || freeOnly || favoritesOnly)) ||
+              query) && (
               <button
                 type="button"
                 onClick={clearFilters}
@@ -230,7 +475,7 @@ export function ScenariosPage() {
             aria-hidden="true"
           />
           <label htmlFor="scenarios-search" className="sr-only">
-            Buscar cenários por título, tema ou categoria
+            Buscar prompts por título, tema ou tags
           </label>
           <input
             id="scenarios-search"
@@ -240,7 +485,7 @@ export function ScenariosPage() {
             placeholder={
               activeTab === 'saved'
                 ? 'Buscar nos meus cenários salvos...'
-                : 'Buscar cenário (ex.: Dubai, CEO, Paris)'
+                : 'Buscar prompt (ex.: Dubai, CEO, Paris)'
             }
             className="w-full min-h-[40px] pl-10 pr-9 py-2 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 placeholder:text-slate-500 dark:bg-[#17171F] dark:border-white/15 dark:text-white dark:placeholder:text-[#A1A1AA]/70 focus:outline-none focus:border-[#8B5CF6] focus:ring-2 focus:ring-[#8B5CF6]/30"
           />
@@ -277,7 +522,7 @@ export function ScenariosPage() {
             </h2>
             <p className="text-sm text-slate-700 dark:text-[#A1A1AA] max-w-md mx-auto">
               {myScenarios.length === 0
-                ? 'No modo Copiar foto você pode analisar qualquer referência e salvar o cenário aqui para reutilizar quantas vezes quiser.'
+                ? 'No modo Criar prompt você pode analisar qualquer foto de referência e salvar o prompt aqui para reutilizar quando quiser.'
                 : 'Limpe a busca para visualizar todos os seus cenários salvos.'}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3">
@@ -295,7 +540,7 @@ export function ScenariosPage() {
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110"
               >
                 <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Extrair cenário de uma foto</span>
+                <span>Criar prompt por foto</span>
               </Link>
             </div>
           </div>
@@ -343,7 +588,7 @@ export function ScenariosPage() {
                       to={`/criar?modo=copiar&cenarioSalvo=${item.id}`}
                       className="flex-1 inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-violet-700 text-xs font-semibold uppercase tracking-wider text-violet-950 hover:bg-violet-100 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 transition-colors"
                     >
-                      Usar cenário
+                      Abrir prompt
                     </Link>
                     <button
                       type="button"
@@ -362,150 +607,235 @@ export function ScenariosPage() {
         )
       ) : (
         <>
-      {/* Mobile: compact category selector trigger (replaces 8 rows of wrapped buttons) */}
-      <div className="flex sm:hidden items-center gap-2">
-        <button
-          type="button"
-          data-testid="mobile-category-filter-trigger"
-          aria-expanded={mobileFilterOpen}
-          aria-haspopup="dialog"
-          onClick={() => setMobileFilterOpen(true)}
-          className={`flex-1 min-w-0 min-h-[44px] px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-2 text-sm transition-colors ${
-            selectedCategory !== 'all'
-              ? 'border-violet-600 bg-violet-50 text-violet-950 dark:border-[#8B5CF6]/60 dark:bg-[#7C3AED]/15 dark:text-white'
-              : 'border-slate-300 bg-white text-slate-900 dark:border-white/15 dark:bg-[#17171F] dark:text-white'
-          }`}
-        >
-          <span className="flex items-center gap-2 min-w-0">
-            <SlidersHorizontal
-              className="w-4 h-4 shrink-0 text-violet-700 dark:text-[#A855F7]"
-              aria-hidden="true"
-            />
-            <span className="text-slate-600 dark:text-[#A1A1AA] shrink-0">Categoria:</span>
-            <span className="font-semibold truncate">{activeCategoryName}</span>
-          </span>
-          <ChevronDown
-            className={`w-4 h-4 shrink-0 text-slate-600 dark:text-[#A1A1AA] transition-transform ${
-              mobileFilterOpen ? 'rotate-180' : ''
-            }`}
-            aria-hidden="true"
-          />
-        </button>
-
-        {selectedCategory !== 'all' && (
-          <button
-            type="button"
-            onClick={() => handleCategorySelect('all')}
-            aria-label="Limpar categoria selecionada"
-            className="min-h-[44px] min-w-[44px] rounded-xl border border-slate-300 bg-white text-slate-700 hover:text-slate-950 dark:border-white/15 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:hover:text-white flex items-center justify-center shrink-0"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
-        )}
-      </div>
-
-      {/* Desktop / Tablet: compact category dropdown (one line, no pill wall) */}
-      <div className="hidden sm:flex items-center gap-2">
-        <label
-          htmlFor="scenarios-category"
-          className="flex items-center gap-2 text-sm text-slate-700 dark:text-[#A1A1AA] shrink-0"
-        >
-          <SlidersHorizontal
-            className="w-4 h-4 text-violet-700 dark:text-[#A855F7]"
-            aria-hidden="true"
-          />
-          Categoria:
-        </label>
-        <div className="relative">
-          <select
-            id="scenarios-category"
-            value={selectedCategory}
-            onChange={(e) => handleCategorySelect(e.target.value)}
-            className="min-h-[40px] pl-3.5 pr-9 py-2 rounded-xl bg-white border border-slate-300 text-sm font-medium text-slate-900 dark:bg-[#17171F] dark:border-white/15 dark:text-white focus:outline-none focus:border-[#8B5CF6] focus:ring-2 focus:ring-[#8B5CF6]/30 appearance-none cursor-pointer"
-          >
-            <option value="all">Todas ({activeScenarios.length})</option>
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.name} ({categoryCounts[cat.id] || 0})
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            className="w-4 h-4 text-slate-600 dark:text-[#A1A1AA] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            aria-hidden="true"
-          />
-        </div>
-      </div>
-
-      {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-12 text-center space-y-4">
-          <h2 className="font-display text-lg font-semibold text-slate-950 dark:text-white">
-            Nenhum cenário encontrado
-          </h2>
-          <p className="text-sm text-slate-700 dark:text-[#A1A1AA] max-w-md mx-auto">
-            Não encontramos cenários com os filtros atuais. Você pode limpar os filtros ou usar o modo Criação Livre.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="px-5 py-2.5 rounded-xl border border-violet-700 text-xs font-semibold uppercase tracking-wider text-violet-950 hover:bg-violet-100 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15"
-            >
-              Limpar filtros
-            </button>
-            <Link
-              to="/criar?modo=livre"
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white"
-            >
-              Ir para Criação Livre
-            </Link>
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-          {filtered.map((scenario, idx) => (
-            <article
-              key={scenario.id}
-              style={{ animationDelay: `${Math.min(idx, 11) * 35}ms` }}
-              className="pf-card-enter group rounded-2xl border border-slate-300 pf-card-surface dark:border-white/10 overflow-hidden flex flex-col shadow-sm transition-all duration-200 ease-out hover:scale-[1.02] hover:shadow-xl hover:shadow-[#7C3AED]/15 hover:border-violet-500/40 dark:hover:border-[#8B5CF6]/45 dark:hover:shadow-[#8B5CF6]/20"
-            >
-              <div className="relative aspect-[5/6] overflow-hidden bg-slate-900">
-                <ImageWithFallback
-                  src={scenario.image}
-                  alt={scenario.title}
-                  showSkeleton
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#08080C]/85 via-transparent to-transparent" />
-                <span className="absolute bottom-3 left-4 text-[11px] text-[#E4E4E7]">
-                  Demonstração · Foto gerada por IA
+          {/* Filters & Sort Controls */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              {/* Mobile category trigger */}
+              <button
+                type="button"
+                data-testid="mobile-category-filter-trigger"
+                aria-expanded={mobileFilterOpen}
+                aria-haspopup="dialog"
+                onClick={() => setMobileFilterOpen(true)}
+                className={`sm:hidden flex-1 min-w-0 min-h-[42px] px-3.5 py-2 rounded-xl border flex items-center justify-between gap-2 text-xs font-medium transition-colors ${
+                  selectedCategory !== 'all'
+                    ? 'border-violet-600 bg-violet-50 text-violet-950 dark:border-[#8B5CF6]/60 dark:bg-[#7C3AED]/15 dark:text-white'
+                    : 'border-slate-300 bg-white text-slate-900 dark:border-white/15 dark:bg-[#17171F] dark:text-white'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                  <span className="truncate">{activeCategoryName}</span>
                 </span>
+                <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </button>
+
+              {/* Desktop category select */}
+              <div className="hidden sm:flex items-center gap-2">
+                <label
+                  htmlFor="scenarios-category"
+                  className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-[#A1A1AA]"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                  Categoria:
+                </label>
+                <div className="relative">
+                  <select
+                    id="scenarios-category"
+                    value={selectedCategory}
+                    onChange={(e) => handleCategorySelect(e.target.value)}
+                    className="min-h-[38px] pl-3 pr-8 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-medium text-slate-900 dark:bg-[#17171F] dark:border-white/15 dark:text-white appearance-none cursor-pointer"
+                  >
+                    <option value="all">Todas ({mergedScenarios.length})</option>
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name} ({categoryCounts[cat.id] || 0})
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-600 dark:text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+                </div>
               </div>
 
-              <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                <div>
-                  <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">{scenario.categoryName}</p>
-                  <h2 className="mt-1 font-display text-base font-semibold text-slate-950 dark:text-white">
-                    {scenario.title}
-                  </h2>
-                  <p className="mt-1.5 text-sm text-slate-700 dark:text-[#A1A1AA] line-clamp-2">
-                    {scenario.description}
-                  </p>
-                </div>
-
-                <Link
-                  to={`/criar?cenario=${scenario.id}`}
-                  className="inline-flex items-center justify-center px-4 py-3 rounded-xl border border-violet-700 text-xs font-semibold uppercase tracking-wider text-violet-950 hover:bg-violet-100 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 transition-colors"
+              {/* Sort select */}
+              <div className="relative">
+                <label htmlFor="scenarios-sort" className="sr-only">
+                  Ordenar prompts por
+                </label>
+                <select
+                  id="scenarios-sort"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as PromptSortBy)}
+                  className="min-h-[38px] pl-3 pr-8 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-medium text-slate-900 dark:bg-[#17171F] dark:border-white/15 dark:text-white appearance-none cursor-pointer"
                 >
-                  Usar este cenário
+                  <option value="recent">Mais recentes</option>
+                  <option value="copied">Mais copiados</option>
+                  <option value="favorited">Mais favoritados</option>
+                  <option value="az">A – Z</option>
+                </select>
+                <ArrowUpDown className="w-3.5 h-3.5 text-slate-600 dark:text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+              </div>
+            </div>
+
+            {/* Filter toggles */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={freeOnly}
+                onClick={() => setFreeOnly((v) => !v)}
+                className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors ${
+                  freeOnly
+                    ? 'border-emerald-600 bg-emerald-600 text-white'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-white/15 dark:bg-[#17171F] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white'
+                }`}
+              >
+                Só gratuitos
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={favoritesOnly}
+                onClick={() => setFavoritesOnly((v) => !v)}
+                className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors ${
+                  favoritesOnly
+                    ? 'border-rose-600 bg-rose-600 text-white'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-white/15 dark:bg-[#17171F] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white'
+                }`}
+              >
+                <Heart className={`w-3.5 h-3.5 ${favoritesOnly ? 'fill-current' : ''}`} aria-hidden="true" />
+                <span>Meus favoritos ({libraryState.favoriteIds.length})</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Grid */}
+          {filtered.length === 0 ? (
+            <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-12 text-center space-y-4">
+              <h2 className="font-display text-lg font-semibold text-slate-950 dark:text-white">
+                Nenhum prompt encontrado
+              </h2>
+              <p className="text-sm text-slate-700 dark:text-[#A1A1AA] max-w-md mx-auto">
+                Nenhum cenário corresponde aos filtros atuais. Limpe os filtros ou crie um prompt a partir de qualquer foto.
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="px-5 py-2.5 rounded-xl border border-violet-700 text-xs font-semibold uppercase tracking-wider text-violet-950 hover:bg-violet-100 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15"
+                >
+                  Limpar filtros
+                </button>
+                <Link
+                  to="/criar?modo=copiar"
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white"
+                >
+                  Criar prompt por foto
                 </Link>
               </div>
-            </article>
-          ))}
-        </div>
-      )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+              {filtered.map((scenario, idx) => {
+                const unlocked = canAccessScenarioPrompt(user?.planId, scenario);
+                const isFav = libraryState.favoriteIds.includes(scenario.id);
+                const copies =
+                  (scenario.copyCount ?? 0) +
+                  (libraryState.copyDeltaByPromptId[scenario.id] ?? 0);
+
+                return (
+                  <article
+                    key={scenario.id}
+                    style={{ animationDelay: `${Math.min(idx, 11) * 35}ms` }}
+                    className="pf-card-enter group rounded-2xl border border-slate-300 pf-card-surface dark:border-white/10 overflow-hidden flex flex-col shadow-sm transition-all duration-200 ease-out hover:scale-[1.01] hover:shadow-xl hover:shadow-[#7C3AED]/15 hover:border-violet-500/40 dark:hover:border-[#8B5CF6]/45"
+                  >
+                    <div className="relative aspect-[5/6] overflow-hidden bg-slate-900">
+                      <ImageWithFallback
+                        src={scenario.image}
+                        alt={scenario.title}
+                        showSkeleton
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#08080C]/85 via-transparent to-transparent" />
+
+                      {/* Top status badge */}
+                      <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+                        {scenario.isPromptOfTheDay && (
+                          <span className="rounded-md bg-gradient-to-r from-[#A855F7] to-[#EC4899] px-2 py-0.5 text-[10px] font-semibold uppercase text-white">
+                            Prompt do dia
+                          </span>
+                        )}
+                        {scenario.isFree && !scenario.isPromptOfTheDay && (
+                          <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-semibold uppercase text-white">
+                            Grátis
+                          </span>
+                        )}
+                        {!unlocked && (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-white/20 bg-black/75 px-2 py-0.5 text-[10px] font-semibold text-white">
+                            <Lock className="w-3 h-3" aria-hidden="true" />
+                            {scenario.isProExclusive ? 'PRO' : 'Assinante'}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Favorite quick heart */}
+                      <button
+                        type="button"
+                        aria-label={isFav ? `Remover ${scenario.title} dos favoritos` : `Favoritar ${scenario.title}`}
+                        onClick={() => handleToggleFavorite(scenario.id)}
+                        className={`absolute top-3 right-3 inline-flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-xs transition-colors ${
+                          isFav
+                            ? 'bg-rose-600 text-white'
+                            : 'bg-black/55 text-white/90 hover:bg-black/80'
+                        }`}
+                      >
+                        <Heart className={`w-4 h-4 ${isFav ? 'fill-current' : ''}`} aria-hidden="true" />
+                      </button>
+
+                      <div className="absolute inset-x-0 bottom-0 p-3.5 flex items-center justify-between gap-2 text-[11px] text-[#E4E4E7]">
+                        <span className="truncate">{scenario.categoryName}</span>
+                        <span className="font-mono-num shrink-0">{copies} cópias</span>
+                      </div>
+                    </div>
+
+                    <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                      <div>
+                        <h2 className="font-display text-base font-semibold text-slate-950 dark:text-white">
+                          {scenario.title}
+                        </h2>
+                        <p className="mt-1.5 text-xs sm:text-sm text-slate-700 dark:text-[#A1A1AA] line-clamp-2">
+                          {unlocked
+                            ? buildScenarioSummaryPrompt(scenario)
+                            : scenario.description}
+                        </p>
+                      </div>
+
+                      {unlocked ? (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenScenarioModal(scenario)}
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-sm hover:brightness-110 transition-all"
+                        >
+                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Ver e copiar prompt</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenScenarioModal(scenario)}
+                          className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-violet-700 text-xs font-semibold uppercase tracking-wider text-violet-950 hover:bg-violet-100 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 transition-colors"
+                        >
+                          <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Assine para liberar</span>
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </>
       )}
 
@@ -514,7 +844,7 @@ export function ScenariosPage() {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Filtrar cenários por categoria"
+          aria-label="Filtrar prompts por categoria"
           className="fixed inset-0 z-50 sm:hidden bg-black/60 backdrop-blur-sm flex items-end"
           onClick={() => setMobileFilterOpen(false)}
         >
@@ -562,7 +892,7 @@ export function ScenariosPage() {
                       selectedCategory === 'all' ? 'text-white/90' : 'text-slate-500 dark:text-[#A1A1AA]'
                     }`}
                   >
-                    {activeScenarios.length}
+                    {mergedScenarios.length}
                   </span>
                   {selectedCategory === 'all' && <Check className="w-4 h-4" aria-hidden="true" />}
                 </span>
@@ -599,6 +929,19 @@ export function ScenariosPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Prompt Detail Modal with Chatbot + Version History */}
+      {selectedScenario && (
+        <PromptDetailModal
+          scenario={selectedScenario}
+          allScenarios={mergedScenarios}
+          user={user}
+          libraryState={libraryState}
+          onUpdateLibraryState={setLibraryState}
+          onSelectScenario={handleOpenScenarioModal}
+          onClose={handleCloseScenarioModal}
+        />
       )}
     </div>
   );

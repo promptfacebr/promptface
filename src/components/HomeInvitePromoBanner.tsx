@@ -24,7 +24,7 @@ export function HomeInvitePromoBanner() {
           <div className="lg:col-span-7 space-y-4">
             <div className="inline-flex items-center gap-2 rounded-full border border-violet-600/35 bg-white/80 dark:border-[#A855F7]/35 dark:bg-[#0D0D14]/70 px-3.5 py-1 text-xs font-semibold text-violet-800 dark:text-[#DDD6FE]">
               <Gift className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
-              <span>Indique amigos e gere mais fotos grátis</span>
+              <span>Indique amigos e acumule créditos</span>
             </div>
 
             <h2
@@ -40,7 +40,7 @@ export function HomeInvitePromoBanner() {
             </h2>
 
             <p className="text-sm sm:text-base text-slate-700 dark:text-[#A1A1AA] max-w-2xl leading-relaxed">
-              Compartilhe seu link pessoal de convite. Seu amigo começa com 1 foto grátis e você acumula créditos extras automaticamente para criar novos ensaios no PromptFace.
+              Compartilhe seu link pessoal ou um prompt da biblioteca com seu código. Seus amigos conhecem o PromptFace grátis e você acumula créditos para usar assim que a geração de fotos abrir no site.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">

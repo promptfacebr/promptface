@@ -4,15 +4,18 @@ import { Link, useSearchParams } from 'react-router-dom';
 import JSZip from 'jszip';
 import {
   Archive,
+  Bookmark,
+  Camera,
   Check,
   CheckSquare,
   Columns2,
-  Copy,
+  Compass,
   Download,
   FileText,
   Folder,
   FolderInput,
   FolderPlus,
+  Gift,
   Heart,
   HelpCircle,
   History,
@@ -20,6 +23,7 @@ import {
   Info,
   LogOut,
   Maximize2,
+  MessageCircle,
   MoreVertical,
   Palette,
   Pencil,
@@ -40,12 +44,14 @@ import {
   createFolder,
   deleteFolder,
   deleteGeneration,
+  deleteUserScenario,
   getCredits,
   getSubscription,
   getVisualProfile,
   listFaces,
   listFolders,
   listGenerations,
+  listUserScenarios,
   moveGenerationToFolder,
   removeFolderCover,
   renameFolder,
@@ -54,12 +60,14 @@ import {
   setGenerationPublic,
   setGenerationTags,
   toggleFavorite,
+  type UserScenarioItem,
 } from '../lib/db';
 import { useToast } from '../context/ToastContext';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { MediaCardSkeletonGrid, MetricCardSkeletonRow } from '../components/CardSkeleton';
 import { MySpaceDashboard } from '../components/MySpaceDashboard';
 import { MySpaceActivityHistory } from '../components/MySpaceActivityHistory';
+import { MySpacePromptLibrarySection } from '../components/MySpacePromptLibrarySection';
 import { PhotoLightboxModal } from '../components/PhotoLightboxModal';
 import { PhotoComparisonModal } from '../components/PhotoComparisonModal';
 import { FloatingBatchToolbar } from '../components/FloatingBatchToolbar';
@@ -67,6 +75,7 @@ import { MySpaceOnboardingTour } from '../components/MySpaceOnboardingTour';
 import { ButtonSpinner } from '../components/ButtonSpinner';
 import { ProfileAvatar } from '../components/ProfileAvatar';
 import { Tooltip } from '../components/Tooltip';
+import { loadPromptLibraryState, normalizePromptPlanTier } from '../shared/promptLibrary';
 import { resolveProfileAvatarDisplay } from '../shared/defaultAvatars';
 import type { VisualProfileData } from '../shared/rules';
 import { getPreferredAiModelOption } from '../shared/aiModels';
@@ -99,7 +108,6 @@ import {
 import {
   applyBatchFilterToMap,
   buildPhotoRecreateUrl,
-  extractPromptHistoryEntries,
   filterMySpacePhotos,
 } from '../shared/mySpaceFilters';
 import {
@@ -203,17 +211,15 @@ interface PaymentItem {
 }
 
 export function MySpacePage() {
-  const { user, getMediaUrl, logout } = useAuth();
+  const { user, config, getMediaUrl, logout } = useAuth();
   const { addToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
-  // A aba "Favoritos" foi removida (01/12/2026, pedido da JR): o filtro
-  // "Favoritas (2)" já existe dentro de Minhas fotografias. Um link antigo
-  // ?tab=favoritos cai em Minhas fotografias em vez de abrir sem aba ativa.
   const rawTab = searchParams.get('tab') as TabId | null;
-  const initialTab = rawTab === 'favoritos' ? 'fotos' : rawTab || 'fotos';
+  const initialTab = rawTab === 'favoritos' ? 'fotos' : rawTab || 'prompts';
   const [activeTab, setActiveTab] = useState<TabId>(initialTab);
 
   const [generations, setGenerations] = useState<GenerationItem[]>([]);
+  const [userScenarios, setUserScenarios] = useState<UserScenarioItem[]>([]);
   const [faces, setFaces] = useState<FaceItem[]>([]);
   const [profile, setProfile] = useState<VisualProfileData | null>(null);
   const [ledger, setLedger] = useState<LedgerItem[]>([]);
@@ -268,8 +274,6 @@ export function MySpacePage() {
   const [cardTagError, setCardTagError] = useState<string | null>(null);
   const [tourOpen, setTourOpen] = useState<boolean>(shouldOpenOnboardingTour);
   const [tourStep, setTourStep] = useState(0);
-  const [promptHistoryQuery, setPromptHistoryQuery] = useState('');
-  const [copiedPromptId, setCopiedPromptId] = useState<string | null>(null);
   const [expandedExifIds, setExpandedExifIds] = useState<string[]>([]);
   const [lightboxItem, setLightboxItem] = useState<GenerationItem | null>(null);
   const [compareLightboxFilter, setCompareLightboxFilter] = useState(false);
@@ -309,7 +313,7 @@ export function MySpacePage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [genList, profResult, credResult, subResult, facesList, foldersList] =
+      const [genList, profResult, credResult, subResult, facesList, foldersList, userScenariosList] =
         await Promise.all([
           listGenerations(),
           getVisualProfile(),
@@ -317,6 +321,7 @@ export function MySpacePage() {
           getSubscription(),
           listFaces(),
           listFolders().catch(() => null),
+          listUserScenarios().catch(() => [] as UserScenarioItem[]),
         ]);
 
       setGenerations(genList);
@@ -324,6 +329,7 @@ export function MySpacePage() {
       setProfile(profResult.profile);
       setLedger(credResult.ledger);
       setSubscription(subResult);
+      setUserScenarios(userScenariosList);
 
       if (foldersList) {
         setFolders(foldersList);
@@ -402,11 +408,6 @@ export function MySpacePage() {
       folders,
     });
   }, [generations, folders, activeTab, onlyFavorites, categoryFilter, folderFilter, tagFilter, dateFilter, searchQuery]);
-
-  const promptHistoryEntries = useMemo(
-    () => extractPromptHistoryEntries(generations, folders, promptHistoryQuery),
-    [generations, folders, promptHistoryQuery]
-  );
 
   const closeOnboardingTour = useCallback(() => {
     setTourOpen(false);
@@ -823,17 +824,13 @@ export function MySpacePage() {
     }
   };
 
-  const handleCopyPrompt = async (entryId: string, promptText: string) => {
+  const handleDeleteUserScenario = async (id: string) => {
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(promptText);
-      }
-      setCopiedPromptId(entryId);
-      window.setTimeout(() => {
-        setCopiedPromptId((curr) => (curr === entryId ? null : curr));
-      }, 2000);
+      await deleteUserScenario(id);
+      setUserScenarios((prev) => prev.filter((item) => item.id !== id));
+      addToast({ variant: 'info', title: 'Prompt criado removido.' });
     } catch {
-      // Clipboard optional
+      addToast({ variant: 'error', title: 'Não foi possível excluir este prompt.' });
     }
   };
 
@@ -1114,20 +1111,26 @@ export function MySpacePage() {
   };
 
   const tabs: { id: TabId; label: string }[] = [
+    { id: 'prompts', label: 'Meus prompts' },
+    { id: 'assinatura', label: 'Meu plano' },
+    { id: 'creditos', label: 'Créditos' },
+    { id: 'perfil', label: 'Perfil visual' },
+    { id: 'referencias', label: 'Referências faciais' },
+    { id: 'fotos', label: 'Minhas fotos (em breve)' },
     { id: 'resumo', label: 'Resumo' },
-    { id: 'fotos', label: 'Minhas fotografias' },
-    { id: 'prompts', label: 'Histórico de prompts' },
     { id: 'historico', label: 'Histórico de gerações' },
-    { id: 'referencias', label: 'Minhas referências faciais' },
-    { id: 'perfil', label: 'Meu perfil visual' },
-    { id: 'creditos', label: 'Meus créditos' },
-    { id: 'assinatura', label: 'Minha assinatura' },
   ];
 
-  // Fila — números REAIS das gerações (nada inventado): concluídas e
-  // pendentes vêm do status que já existe em GenerationItem.
-  const completedCount = generations.filter((g) => g.status === 'completed').length;
-  const pendingCount = generations.filter((g) => g.status === 'pending').length;
+  const promptLibrarySummary = useMemo(() => loadPromptLibraryState(), [activeTab]);
+  const activeTier = normalizePromptPlanTier(subscription?.planId ?? user?.planId);
+  const activePlanDisplayLabel =
+    activeTier === 'premium'
+      ? 'PREMIUM'
+      : activeTier === 'pro'
+      ? 'PRO'
+      : activeTier === 'essencial'
+      ? 'Essencial'
+      : 'Gratuito';
 
   return (
     <div
@@ -1151,17 +1154,17 @@ export function MySpacePage() {
               Meu Espaço
             </h1>
             <p className="mt-0.5 text-xs text-slate-700 dark:text-[#A1A1AA]">
-              {avatarDisplay.label}
+              {avatarDisplay.label} · Plano {activePlanDisplayLabel}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => {
-              if (!tourOpen && activeTab !== 'fotos' && activeTab !== 'favoritos') {
-                switchTab('fotos');
+              if (!tourOpen && activeTab !== 'prompts') {
+                switchTab('prompts');
               }
               setTourStep(0);
               setTourOpen((prev) => !prev);
@@ -1171,6 +1174,24 @@ export function MySpacePage() {
             <HelpCircle className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
             <span>Guia rápido</span>
           </button>
+          <Link
+            to="/convites"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-800 hover:text-slate-950 hover:border-violet-700 dark:border-white/15 dark:bg-[#17171F] dark:text-[#D4D4D8] dark:hover:text-white dark:hover:border-[#8B5CF6] transition-colors whitespace-nowrap"
+          >
+            <Gift className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+            <span>Convites</span>
+          </Link>
+          {config.whatsappGroupUrl && (
+            <a
+              href={config.whatsappGroupUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-emerald-600/40 bg-emerald-50 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 dark:border-emerald-500/35 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20 transition-colors whitespace-nowrap"
+            >
+              <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Grupo VIP</span>
+            </a>
+          )}
           {user?.role === 'admin' && (
             <Link
               to="/admin"
@@ -1180,10 +1201,18 @@ export function MySpacePage() {
             </Link>
           )}
           <Link
-            to="/criar"
-            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 transition"
+            to="/criar?modo=copiar"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-violet-700/60 bg-violet-50 text-xs font-semibold uppercase tracking-wider text-violet-900 hover:bg-violet-100 dark:border-[#8B5CF6]/50 dark:bg-[#7C3AED]/15 dark:text-white dark:hover:bg-[#7C3AED]/25 transition whitespace-nowrap"
           >
-            Nova foto
+            <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Criar prompt</span>
+          </Link>
+          <Link
+            to="/cenarios"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 transition whitespace-nowrap"
+          >
+            <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Explorar prompts</span>
           </Link>
           <button
             type="button"
@@ -1196,19 +1225,19 @@ export function MySpacePage() {
         </div>
       </div>
 
-      {/* Fila — números reais das gerações */}
+      {/* Resumo rápido da biblioteca e conta */}
       {!loading && (
-        <div className="flex flex-wrap items-center gap-2" aria-label="Status das gerações">
-          <Tooltip content="Total de fotografias já finalizadas e disponíveis na sua galeria" side="bottom" align="start">
+        <div className="flex flex-wrap items-center gap-2" aria-label="Resumo da conta">
+          <Tooltip content="Prompts favoritados na biblioteca para copiar quando quiser" side="bottom" align="start">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 dark:border-white/15 dark:bg-[#17171F] dark:text-white">
-              <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-              Geradas: {completedCount} de {generations.length}
+              <Bookmark className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+              {promptLibrarySummary.favoriteIds.length} favoritos · {promptLibrarySummary.createdPrompts.length + userScenarios.length} criados por foto
             </span>
           </Tooltip>
-          <Tooltip content="Criações que ainda estão sendo processadas em fila" side="bottom">
+          <Tooltip content="Créditos guardados na sua conta para quando a geração no site abrir" side="bottom">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 dark:border-white/15 dark:bg-[#17171F] dark:text-white">
-              <History className="h-3.5 w-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
-              Em andamento: {pendingCount}
+              <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              {user?.credits ?? 0} créditos guardados
             </span>
           </Tooltip>
         </div>
@@ -1336,6 +1365,34 @@ export function MySpacePage() {
 
             return (
             <div className="space-y-4">
+              <div className="rounded-2xl border border-violet-500/35 bg-violet-50/75 dark:border-[#8B5CF6]/35 dark:bg-[#7C3AED]/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <span className="inline-flex rounded-md bg-violet-600/15 px-2.5 py-0.5 text-[11px] font-semibold text-violet-800 dark:bg-[#7C3AED]/25 dark:text-[#C4B5FD]">
+                    Geração no site em breve
+                  </span>
+                  <h2 className="mt-1.5 font-display text-base font-bold text-slate-950 dark:text-white">
+                    Suas futuras fotos geradas no site aparecerão aqui
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-700 dark:text-[#D4D4D8]">
+                    Enquanto a geração direta no site não abre, explore a biblioteca de prompts ou use o modo Criar prompt para copiar e usar em qualquer IA.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2 shrink-0">
+                  <Link
+                    to="/cenarios"
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold text-white whitespace-nowrap"
+                  >
+                    Ver prompts
+                  </Link>
+                  <Link
+                    to="/criar?modo=copiar"
+                    className="px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-white/15 dark:bg-[#141320] dark:text-white dark:hover:bg-white/10 whitespace-nowrap"
+                  >
+                    Criar prompt
+                  </Link>
+                </div>
+              </div>
+
               {/* Projetos — painel estilo estúdio (filtra a galeria pela pasta) */}
               <section aria-label="Projetos" className="space-y-3">
                 <div className="flex items-baseline justify-between gap-3">
@@ -2490,126 +2547,14 @@ export function MySpacePage() {
             );
           })()}
 
-          {/* TAB: PROMPT HISTORY */}
+          {/* TAB: MEUS PROMPTS (BIBLIOTECA PESSOAL) */}
           {activeTab === 'prompts' && (
-            <section
-              aria-labelledby="historico-prompts-titulo"
-              className="space-y-5"
-            >
-              <div className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm dark:shadow-none">
-                <div>
-                  <div className="flex items-center gap-2 text-xs font-semibold text-violet-700 dark:text-[#A855F7]">
-                    <History className="w-4 h-4" aria-hidden="true" />
-                    <span>Biblioteca de criações anteriores</span>
-                  </div>
-                  <h2
-                    id="historico-prompts-titulo"
-                    className="mt-1 font-display text-lg font-semibold text-slate-950 dark:text-white"
-                  >
-                    Histórico de prompts utilizados ({promptHistoryEntries.length})
-                  </h2>
-                  <p className="mt-0.5 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                    Reaproveite combinações de roupa, ambiente, luz e estilo diretamente no Criador.
-                  </p>
-                </div>
-
-                <div className="relative sm:w-80">
-                  <Search
-                    className="w-4 h-4 text-slate-500 dark:text-[#A1A1AA] absolute left-3.5 top-1/2 -translate-y-1/2"
-                    aria-hidden="true"
-                  />
-                  <input
-                    type="search"
-                    value={promptHistoryQuery}
-                    onChange={(e) => setPromptHistoryQuery(e.target.value)}
-                    placeholder="Buscar palavra-chave no prompt ou pasta"
-                    aria-label="Buscar no histórico de prompts"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
-                  />
-                </div>
-              </div>
-
-              {promptHistoryEntries.length === 0 ? (
-                <div className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface p-10 text-center space-y-3 shadow-sm dark:shadow-none">
-                  <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">
-                    {generations.length === 0
-                      ? 'Nenhum prompt registrado ainda. Gere sua primeira foto para salvar o estilo aqui.'
-                      : 'Nenhum prompt encontrado para essa busca.'}
-                  </p>
-                  {generations.length === 0 && (
-                    <Link
-                      to="/criar"
-                      className="inline-flex px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white"
-                    >
-                      Criar fotografia
-                    </Link>
-                  )}
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {promptHistoryEntries.map((entry) => (
-                    <article
-                      key={entry.id}
-                      data-testid={`prompt-history-card-${entry.id}`}
-                      className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface p-4 flex gap-4 items-start shadow-sm dark:shadow-none"
-                    >
-                      <div className="w-20 aspect-[3/4] rounded-xl overflow-hidden bg-slate-200 dark:bg-[#08080C] shrink-0">
-                        <ImageWithFallback
-                          src={getMediaUrl(entry.url)}
-                          alt={entry.scenarioTitle}
-                          showSkeleton
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-
-                      <div className="flex-1 min-w-0 space-y-2">
-                        <div>
-                          <p className="text-[11px] text-slate-700 dark:text-[#A1A1AA]">
-                            {entry.categoryName}
-                            {entry.folderName ? ` · Pasta: ${entry.folderName}` : ''} ·{' '}
-                            {new Date(entry.createdAt).toLocaleDateString('pt-BR')}
-                          </p>
-                          <h3 className="font-display text-sm font-semibold text-slate-950 dark:text-white truncate">
-                            {entry.scenarioTitle}
-                          </h3>
-                        </div>
-
-                        <p className="text-xs text-slate-900 bg-slate-50 border border-slate-300 dark:text-white/90 dark:bg-[#08080C] dark:border-white/10 rounded-xl p-2.5 leading-relaxed break-words">
-                          {entry.promptUsed}
-                        </p>
-
-                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                          <Link
-                            to={entry.recreateUrl}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#7C3AED] text-xs font-medium text-white hover:brightness-110 transition-all whitespace-nowrap"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Reutilizar estilo</span>
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => void handleCopyPrompt(entry.id, entry.promptUsed)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs font-medium text-slate-800 hover:text-slate-950 dark:border-white/15 dark:bg-[#08080C] dark:text-[#A1A1AA] dark:hover:text-white transition-colors whitespace-nowrap"
-                          >
-                            {copiedPromptId === entry.id ? (
-                              <>
-                                <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                                <span className="text-emerald-800 dark:text-emerald-300">Copiado</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>Copiar prompt</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </section>
+            <MySpacePromptLibrarySection
+              user={user}
+              planId={subscription?.planId ?? user?.planId}
+              userScenarios={userScenarios}
+              onDeleteUserScenario={handleDeleteUserScenario}
+            />
           )}
 
           {/* TAB 3: GENERATION HISTORY */}
@@ -2783,17 +2728,20 @@ export function MySpacePage() {
           {activeTab === 'creditos' && (
             <div className="space-y-6">
               <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 flex flex-wrap items-center justify-between gap-4 shadow-sm dark:shadow-none">
-                <div>
+                <div className="space-y-1">
                   <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">Saldo disponível</p>
                   <p className="font-display text-3xl font-bold text-slate-950 dark:text-white font-mono-num">
                     {user?.credits ?? 0} créditos
+                  </p>
+                  <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+                    Seus créditos ficam salvos para usar quando a geração de fotos no site abrir. O uso da biblioteca de prompts não consome créditos.
                   </p>
                 </div>
                 <Link
                   to="/planos"
                   className="px-5 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white"
                 >
-                  Ver planos mensais
+                  Ver pacotes de créditos
                 </Link>
               </div>
 
@@ -2842,21 +2790,19 @@ export function MySpacePage() {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">Plano atual</p>
-                  <h2 className="font-display text-xl font-bold text-slate-950 dark:text-white uppercase">
-                    {subscription?.planId === 'free_trial'
-                      ? 'Créditos iniciais de boas-vindas'
-                      : `${subscription?.planId ?? ''} ${
+                  <h2 className="font-display text-xl font-bold text-slate-950 dark:text-white">
+                    {activeTier === 'free'
+                      ? 'Gratuito'
+                      : `${activePlanDisplayLabel} ${
                           subscription?.billingInterval === 'quarterly'
                             ? '· Trimestral'
                             : subscription?.billingInterval === 'yearly'
                             ? '· Anual'
-                            : subscription?.planId && subscription.planId !== 'free_trial'
-                            ? '· Mensal'
-                            : ''
+                            : '· Mensal'
                         }`}
                   </h2>
                   <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                    Status: {subscription?.subscriptionStatus === 'active' ? 'Ativa' : 'Sem assinatura recorrente ativa'}
+                    Status: {subscription?.subscriptionStatus === 'active' ? 'Ativa' : 'Plano gratuito da biblioteca'} · Os planos da biblioteca não incluem créditos de geração.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-3">

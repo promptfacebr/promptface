@@ -6,6 +6,9 @@ export interface CategoryItem {
   image: string;
 }
 
+export type PromptDifficulty = 'iniciante' | 'intermediário' | 'avançado';
+export type PromptStatus = 'publicado' | 'rascunho';
+
 export interface ScenarioItem {
   id: string;
   categoryId: string;
@@ -20,6 +23,16 @@ export interface ScenarioItem {
   defaultStyle: string;
   popular?: boolean;
   active: boolean;
+  isFree?: boolean;
+  isPromptOfTheDay?: boolean;
+  isProExclusive?: boolean;
+  difficulty?: PromptDifficulty;
+  tags?: string[];
+  copyCount?: number;
+  favoriteCount?: number;
+  createdAt?: string;
+  status?: PromptStatus;
+  order?: number;
 }
 
 export type PaidPlanId = 'essencial' | 'pro' | 'premium';
@@ -30,10 +43,13 @@ export interface PlanDefinition {
   id: PaidPlanId;
   name: string;
   audience: string;
+  badge?: string;
   priceBrl: number;
   priceFormatted: string;
   quarterlyPriceBrl: number;
+  quarterlyMonthlyPriceBrl?: number;
   yearlyPriceBrl: number;
+  yearlyMonthlyPriceBrl?: number;
   quarterlyBonusCredits: number;
   yearlyBonusCredits: number;
   creditsMonthly: number;
@@ -41,6 +57,25 @@ export interface PlanDefinition {
   description: string;
   features: string[];
   highlighted?: boolean;
+}
+
+export interface FreePlanDefinition {
+  id: 'free_trial';
+  name: string;
+  audience: string;
+  priceBrl: number;
+  priceFormatted: string;
+  description: string;
+  features: string[];
+}
+
+export interface CreditPackDefinition {
+  id: 'pack-10' | 'pack-30' | 'pack-100';
+  credits: number;
+  priceBrl: number;
+  priceFormatted: string;
+  description: string;
+  badge?: string;
 }
 
 export interface BeforeAfterPair {
@@ -1194,122 +1229,224 @@ const SCENARIO_SEEDS: Record<string, ScenarioSeed[]> = {
   ],
 };
 
-export const INITIAL_SCENARIOS: ScenarioItem[] = CATEGORIES.flatMap((category) => {
-  const seeds = SCENARIO_SEEDS[category.id] ?? [];
-  return seeds.map((seed, idx) => ({
-    id: `${category.id}-${idx + 1}`,
-    categoryId: category.id,
-    categoryName: category.name,
-    title: seed.title,
-    description: seed.description,
-    image: seed.image,
-    defaultOutfit: seed.outfit,
-    defaultEnvironment: seed.environment,
-    defaultPose: seed.pose,
-    defaultLighting: seed.lighting,
-    defaultStyle: seed.style,
-    popular: Boolean(seed.popular),
-    active: true,
-  }));
-});
+const FREE_SCENARIO_IDS = new Set([
+  'luxo-1',
+  'viagens-1',
+  'profissoes-1',
+  'moda-1',
+  'redes-1',
+]);
+
+const PROMPT_OF_THE_DAY_ID = 'fotografia-1';
+
+const PRO_EXCLUSIVE_SCENARIO_IDS = new Set([
+  'luxo-2',
+  'luxo-4',
+  'carros-1',
+  'cinematografico-1',
+  'cinematografico-5',
+  'moda-2',
+  'fantasia-1',
+  'historicas-1',
+]);
+
+export const INITIAL_SCENARIOS: ScenarioItem[] = CATEGORIES.flatMap(
+  (category, catIdx) => {
+    const seeds = SCENARIO_SEEDS[category.id] ?? [];
+    return seeds.map((seed, idx) => {
+      const id = `${category.id}-${idx + 1}`;
+      const order = catIdx * 6 + idx + 1;
+      const isFree = FREE_SCENARIO_IDS.has(id);
+      const isPromptOfTheDay = id === PROMPT_OF_THE_DAY_ID;
+      const isProExclusive = PRO_EXCLUSIVE_SCENARIO_IDS.has(id);
+      const difficulty =
+        idx % 3 === 0 ? 'iniciante' : idx % 3 === 1 ? 'intermediário' : 'avançado';
+      const dayOffset = (order * 2) % 60;
+      const createdAt = new Date(Date.UTC(2026, 10, 1 + dayOffset)).toISOString();
+      const baseCopies = isFree || isPromptOfTheDay ? 180 + order * 3 : 42 + ((order * 13) % 120);
+      const baseFavs = Math.round(baseCopies * 0.42);
+      const tags = [
+        category.name.split(' ')[0].toLowerCase(),
+        isProExclusive ? 'exclusivo-pro' : 'retrato',
+        seed.lighting.toLowerCase().includes('noite') || seed.lighting.toLowerCase().includes('noturn')
+          ? 'noturno'
+          : 'luz-natural',
+      ];
+
+      return {
+        id,
+        categoryId: category.id,
+        categoryName: category.name,
+        title: seed.title,
+        description: seed.description,
+        image: seed.image,
+        defaultOutfit: seed.outfit,
+        defaultEnvironment: seed.environment,
+        defaultPose: seed.pose,
+        defaultLighting: seed.lighting,
+        defaultStyle: seed.style,
+        popular: Boolean(seed.popular),
+        active: true,
+        isFree,
+        isPromptOfTheDay,
+        isProExclusive,
+        difficulty,
+        tags,
+        copyCount: baseCopies,
+        favoriteCount: baseFavs,
+        createdAt,
+        status: 'publicado',
+        order,
+      };
+    });
+  }
+);
+
+export const FREE_PLAN_DEFINITION: FreePlanDefinition = {
+  id: 'free_trial',
+  name: 'Gratuito',
+  audience: 'Para começar na biblioteca',
+  priceBrl: 0,
+  priceFormatted: 'R$ 0',
+  description:
+    'Experimente a biblioteca de prompts sem cartão e copie os cenários liberados gratuitamente.',
+  features: [
+    '5 prompts liberados para conhecer o padrão',
+    'Prompt do dia liberado (1 por dia)',
+    'Copiar os prompts liberados com 1 clique',
+    'Favoritar os seus prompts preferidos',
+  ],
+};
 
 export const INITIAL_PLANS: PlanDefinition[] = [
   {
     id: 'essencial',
     name: 'Essencial',
-    audience: 'Entrada acessível',
-    priceBrl: 24.9,
-    priceFormatted: 'R$ 24,90',
-    quarterlyPriceBrl: 59.7,
-    yearlyPriceBrl: 199.0,
-    quarterlyBonusCredits: 20,
-    yearlyBonusCredits: 50,
-    creditsMonthly: 300,
-    maxPhotosMonthly: 30,
-    description: 'Para quem quer renovar foto de perfil, currículo ou redes sociais gastando pouco por mês.',
+    audience: 'Para quem quer todos os prompts',
+    priceBrl: 19.9,
+    priceFormatted: 'R$ 19,90',
+    quarterlyPriceBrl: 53.7,
+    quarterlyMonthlyPriceBrl: 17.9,
+    yearlyPriceBrl: 191.0,
+    yearlyMonthlyPriceBrl: 15.9,
+    quarterlyBonusCredits: 0,
+    yearlyBonusCredits: 0,
+    creditsMonthly: 0,
+    maxPhotosMonthly: 0,
+    description:
+      'Desbloqueie toda a biblioteca de prompts prontos, organize pastas e edite com o chatbot.',
     features: [
-      '300 créditos mensais (até 30 fotos por mês)',
-      'Acesso completo aos 84 cenários prontos',
-      'Criação livre com descrição personalizada',
-      'Perfil Visual salvo com suas referências privadas',
-      'Créditos liberados todo mês (não acumulam)',
+      'Acesso a todos os 84 prompts prontos',
+      'Copiar prompts ilimitado em qualquer IA',
+      'Favoritos ilimitados com pastas e coleções',
+      'Compartilhar com seu código de convite',
+      '5 edições por mês com o chatbot de prompts',
     ],
   },
   {
     id: 'pro',
     name: 'PRO',
-    audience: 'Para uso pessoal e redes sociais',
-    priceBrl: 49.9,
-    priceFormatted: 'R$ 49,90',
-    quarterlyPriceBrl: 119.7,
-    yearlyPriceBrl: 399.0,
-    quarterlyBonusCredits: 20,
-    yearlyBonusCredits: 50,
-    creditsMonthly: 800,
-    maxPhotosMonthly: 80,
-    description: 'Ideal para renovar seu perfil com frequência, criar fotos profissionais e explorar cenários.',
+    audience: 'Para criadores e redes sociais',
+    badge: 'Mais popular',
+    priceBrl: 39.9,
+    priceFormatted: 'R$ 39,90',
+    quarterlyPriceBrl: 107.7,
+    quarterlyMonthlyPriceBrl: 35.9,
+    yearlyPriceBrl: 383.0,
+    yearlyMonthlyPriceBrl: 31.9,
+    quarterlyBonusCredits: 0,
+    yearlyBonusCredits: 0,
+    creditsMonthly: 0,
+    maxPhotosMonthly: 0,
+    description:
+      'Chatbot ilimitado com histórico de versões, variações automáticas e criação de prompts por foto.',
     features: [
-      '800 créditos mensais (até 80 fotos por mês)',
-      'Acesso completo aos 84 cenários prontos',
-      'Criação livre com descrição personalizada',
-      'Perfil Visual salvo com suas referências privadas',
-      'Galeria pessoal em alta resolução',
-      'Créditos liberados todo mês (não acumulam)',
+      'Tudo do plano Essencial incluído',
+      'Chatbot de prompts com histórico ilimitado (v1, v2, v3)',
+      '3 variações automáticas em 1 clique (ousado, elegante, casual)',
+      'Criar prompt a partir de foto (10 por mês)',
+      'Coleção exclusiva de prompts PRO',
+      'Exportar seus prompts em PDF',
     ],
+    highlighted: true,
   },
   {
     id: 'premium',
     name: 'PREMIUM',
-    audience: 'Para criadores e uso frequente',
-    priceBrl: 99.9,
-    priceFormatted: 'R$ 99,90',
-    quarterlyPriceBrl: 239.7,
-    yearlyPriceBrl: 799.0,
-    quarterlyBonusCredits: 20,
-    yearlyBonusCredits: 50,
-    creditsMonthly: 1600,
-    maxPhotosMonthly: 160,
-    description: 'Mais volume mensal, variações e acesso completo às edições no PromptFace Studio.',
+    audience: 'Para uso intenso e sob medida',
+    priceBrl: 79.9,
+    priceFormatted: 'R$ 79,90',
+    quarterlyPriceBrl: 215.7,
+    quarterlyMonthlyPriceBrl: 71.9,
+    yearlyPriceBrl: 767.0,
+    yearlyMonthlyPriceBrl: 63.9,
+    quarterlyBonusCredits: 0,
+    yearlyBonusCredits: 0,
+    creditsMonthly: 0,
+    maxPhotosMonthly: 0,
+    description:
+      'Extração de prompts por foto ilimitada, 1 prompt sob medida por mês, votação e 10% nos pacotes de créditos.',
     features: [
-      '1.600 créditos mensais (até 160 fotos por mês)',
       'Tudo do plano PRO incluído',
-      'Criação de variações a partir de fotos geradas (10 créditos)',
-      'Ferramentas avançadas de edição no PromptFace Studio',
-      'Acesso antecipado a novos cenários da plataforma',
-      'Créditos liberados todo mês (não acumulam)',
+      'Criar prompt a partir de foto ilimitado',
+      '1 prompt personalizado por mês feito sob medida',
+      'Votar nos próximos cenários da biblioteca',
+      '10% de desconto nos pacotes avulsos de créditos',
+      'Acesso antecipado a novidades, suporte prioritário e selo PREMIUM',
     ],
-    highlighted: true,
+  },
+];
+
+export const CREDIT_PACKS: CreditPackDefinition[] = [
+  {
+    id: 'pack-10',
+    credits: 10,
+    priceBrl: 4.9,
+    priceFormatted: 'R$ 4,90',
+    description: 'Para testar a geração de fotos no site assim que abrir.',
+  },
+  {
+    id: 'pack-30',
+    credits: 30,
+    priceBrl: 12.9,
+    priceFormatted: 'R$ 12,90',
+    description: 'Pacote intermediário para criar várias fotos com seu rosto.',
+    badge: 'Melhor equilíbrio',
+  },
+  {
+    id: 'pack-100',
+    credits: 100,
+    priceBrl: 39.9,
+    priceFormatted: 'R$ 39,90',
+    description: 'Maior economia por crédito para geração no site e Studio.',
+    badge: 'Maior economia',
   },
 ];
 
 export const FAQ_ITEMS = [
   {
-    q: 'Como funcionam as fotos grátis do cadastro?',
-    a: 'Ao criar sua conta no PromptFace, você recebe automaticamente 10 créditos grátis, o equivalente exato a 1 fotografia gerada (10 créditos por geração). Não há plano gratuito recorrente além desses 10 créditos iniciais.',
+    q: 'Como funciona a biblioteca de prompts do PromptFace?',
+    a: 'Você escolhe um cenário pronto, vê o prompt completo estruturado com roupa, pose, ambiente, luz e câmera, copia com um clique ou personaliza pelo nosso chatbot editor — e usa em qualquer ferramenta de imagem com IA usando sua foto de referência.',
   },
   {
-    q: 'Como funcionam os planos Trimestral e Anual?',
-    a: 'Nos ciclos Trimestral (~20% de desconto) e Anual (~33% de desconto), você garante o valor mensal reduzido pagando o ciclo adiantado e recebe sua cota de créditos renovada todos os meses, além de +20 créditos bônus no 1º mês do Trimestral ou +50 créditos bônus no 1º mês do Anual.',
+    q: 'Onde posso usar os prompts do PromptFace?',
+    a: 'Os prompts funcionam em qualquer gerador de imagens com inteligência artificial que aceite foto de referência e instrução em texto, como Gemini, ChatGPT, Midjourney e Flux. Você também poderá gerar direto aqui no site assim que a geração abrir.',
   },
   {
-    q: 'A IA realmente preserva o meu rosto?',
-    a: 'Sim. Utilizamos modelos de geração multimodal com imagem de referência facial combinada aos dados do seu Perfil Visual, mantendo traços, formato do rosto, tom de pele e expressão natural em diferentes cenários.',
+    q: 'O que vem no plano Gratuito?',
+    a: 'No plano Gratuito você já acessa 5 prompts completos da biblioteca e o Prompt do dia (liberado 1 vez por dia para todos), podendo copiar e favoritar sem cadastrar cartão.',
   },
   {
-    q: 'Minhas fotos enviadas ficam públicas ou são usadas para treinar modelos?',
-    a: 'Nunca. Suas fotos de referência facial são estritamente privadas por padrão, visíveis apenas para você e para o processamento da sua própria geração, nunca sendo usadas para treinar modelos de inteligência artificial.',
+    q: 'Como funciona o chatbot de edição e o Criar prompt por foto?',
+    a: 'Dentro de cada prompt há um chatbot que adapta roupa, horário, clima ou estilo mantendo o prompt original salvo no histórico (v1, v2, v3). No modo Criar prompt, você envia uma foto de referência e a IA descreve apenas a cena — sem copiar o rosto — com 10 análises/mês no PRO e uso ilimitado no PREMIUM.',
   },
   {
-    q: 'Quanto custa cada operação em créditos?',
-    a: 'Cada foto gerada custa 10 créditos (20 créditos no modo PromptFace Ultra HD, nossa opção de máxima qualidade), cada variação custa 10 créditos, cada edição no PromptFace Studio custa 10 créditos e o botão Melhorar minha descrição custa 1 crédito.',
+    q: 'Os planos incluem créditos para gerar fotos no site?',
+    a: 'Não. A geração de fotos dentro do site está em breve e os planos assinados dão acesso à biblioteca de prompts, chatbot e criação por foto. Quando a geração abrir, você poderá usar pacotes avulsos de créditos (com 10% de desconto no plano PREMIUM).',
   },
   {
-    q: 'Os créditos não utilizados acumulam para o próximo mês?',
-    a: 'Não. Os créditos dos planos Essencial (300 créditos/mês), PRO (800 créditos/mês) e PREMIUM (1.600 créditos/mês) são renovados a cada mês do ciclo contratado e não acumulam para o mês seguinte.',
-  },
-  {
-    q: 'Posso cancelar minha assinatura quando quiser?',
-    a: 'Sim. Quando a cobrança recorrente via Stripe estiver ativa, você poderá cancelar, fazer upgrade ou downgrade diretamente em Meu Espaço > Minha assinatura, mantendo seus créditos mensais até o fim do ciclo já pago.',
+    q: 'Como funcionam os ciclos Trimestral (-10%) e Anual (-20%)?',
+    a: 'No ciclo Trimestral você economiza 10% no valor mensal pagando a cada 3 meses; no Anual o desconto é de 20% na cobrança anual. Você pode cancelar ou mudar de plano em Meu Espaço quando quiser.',
   },
 ];
 

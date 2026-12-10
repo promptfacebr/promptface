@@ -1,13 +1,16 @@
 import { Check, Minus } from 'lucide-react';
-import type { BillingInterval, PlanDefinition } from '../shared/catalog';
+import {
+  FREE_PLAN_DEFINITION,
+  type BillingInterval,
+  type PlanDefinition,
+} from '../shared/catalog';
 import { getPlanCyclePricing } from '../shared/plansCalculator';
-import { INITIAL_SIGNUP_CREDITS } from '../shared/rules';
 
 type ComparisonCellValue = boolean | string;
 
 interface ComparisonRow {
   label: string;
-  freeTrial: ComparisonCellValue;
+  free: ComparisonCellValue;
   essencial: ComparisonCellValue;
   pro: ComparisonCellValue;
   premium: ComparisonCellValue;
@@ -65,82 +68,80 @@ export function PlansComparisonTable({
   const comparisonRows: ComparisonRow[] = [
     {
       label: 'Valor mensal equivalente',
-      freeTrial: 'Grátis',
+      free: 'Grátis',
       essencial: `${essencialCycle.monthlyEquivalentFormatted}/mês`,
       pro: `${proCycle.monthlyEquivalentFormatted}/mês`,
       premium: `${premiumCycle.monthlyEquivalentFormatted}/mês`,
     },
     {
-      label: 'Créditos mensais incluídos',
-      freeTrial: `${INITIAL_SIGNUP_CREDITS} créditos (único)`,
-      essencial: `${essencialPlan.creditsMonthly} créditos / mês`,
-      pro: `${proPlan.creditsMonthly} créditos / mês`,
-      premium: `${premiumPlan.creditsMonthly} créditos / mês`,
+      label: 'Prompts prontos desbloqueados',
+      free: '5 prompts + Prompt do dia',
+      essencial: `Todos os ${activeScenarioCount} prompts`,
+      pro: `Todos os ${activeScenarioCount} + exclusivos PRO`,
+      premium: `Todos os ${activeScenarioCount} + exclusivos PRO`,
     },
     {
-      label: 'Volume máximo de fotos',
-      freeTrial: '1 foto grátis',
-      essencial: `Até ${essencialPlan.maxPhotosMonthly} fotos / mês`,
-      pro: `Até ${proPlan.maxPhotosMonthly} fotos / mês`,
-      premium: `Até ${premiumPlan.maxPhotosMonthly} fotos / mês`,
+      label: 'Copiar prompts em qualquer IA',
+      free: 'Nos 5 prompts e Prompt do dia',
+      essencial: 'Ilimitado',
+      pro: 'Ilimitado',
+      premium: 'Ilimitado',
     },
     {
-      label: 'Bônus no 1º mês (Trimestral / Anual)',
-      freeTrial: false,
-      essencial:
-        essencialCycle.bonusCreditsFirstMonth > 0
-          ? `+${essencialCycle.bonusCreditsFirstMonth} créditos extras`
-          : 'Disponível no Trimestral/Anual',
-      pro:
-        proCycle.bonusCreditsFirstMonth > 0
-          ? `+${proCycle.bonusCreditsFirstMonth} créditos extras`
-          : 'Disponível no Trimestral/Anual',
-      premium:
-        premiumCycle.bonusCreditsFirstMonth > 0
-          ? `+${premiumCycle.bonusCreditsFirstMonth} créditos extras`
-          : 'Disponível no Trimestral/Anual',
+      label: 'Chatbot editor de prompts',
+      free: false,
+      essencial: '5 edições / mês',
+      pro: 'Ilimitado (v1, v2, v3)',
+      premium: 'Ilimitado (v1, v2, v3)',
     },
     {
-      label: `Biblioteca com ${activeScenarioCount} cenários`,
-      freeTrial: true,
-      essencial: true,
+      label: '3 variações automáticas em 1 clique',
+      free: false,
+      essencial: false,
       pro: true,
       premium: true,
     },
     {
-      label: 'Criação livre por descrição',
-      freeTrial: true,
-      essencial: true,
+      label: 'Criar prompt a partir de foto',
+      free: false,
+      essencial: false,
+      pro: '10 análises / mês',
+      premium: 'Ilimitado',
+    },
+    {
+      label: 'Favoritos, pastas e coleções',
+      free: 'Favoritos simples',
+      essencial: 'Pastas e coleções ilimitadas',
+      pro: 'Pastas e coleções ilimitadas',
+      premium: 'Pastas e coleções ilimitadas',
+    },
+    {
+      label: 'Exportar prompts em PDF',
+      free: false,
+      essencial: false,
       pro: true,
       premium: true,
     },
     {
-      label: 'Variações a partir de fotos',
-      freeTrial: '10 créditos cada',
-      essencial: '10 créditos cada',
-      pro: '10 créditos cada',
-      premium: 'Incluído no volume mensal',
+      label: 'Prompt personalizado sob medida',
+      free: false,
+      essencial: false,
+      pro: false,
+      premium: '1 pedido / mês',
     },
     {
-      label: 'PromptFace Studio (edições)',
-      freeTrial: '10 créditos cada',
-      essencial: '10 créditos cada',
-      pro: '10 créditos cada',
-      premium: 'Ferramentas avançadas',
-    },
-    {
-      label: 'Perfil Visual privado (LGPD)',
-      freeTrial: true,
-      essencial: true,
-      pro: true,
+      label: 'Votar nos próximos cenários',
+      free: false,
+      essencial: false,
+      pro: false,
       premium: true,
     },
     {
-      label: 'Acúmulo para o mês seguinte',
-      freeTrial: false,
-      essencial: 'Renova todo mês (não acumula)',
-      pro: 'Renova todo mês (não acumula)',
-      premium: 'Renova todo mês (não acumula)',
+      label: 'Desconto nos pacotes de créditos',
+      free: false,
+      essencial: false,
+      pro: false,
+      premium: '10% de desconto',
     },
   ];
 
@@ -152,10 +153,10 @@ export function PlansComparisonTable({
             id="comparativo-planos-titulo"
             className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-950 dark:text-white"
           >
-            Comparativo entre planos
+            Comparativo completo dos planos
           </h2>
           <p className="text-sm text-slate-600 dark:text-[#A1A1AA]">
-            Recursos e limites incluídos no ciclo {essencialCycle.intervalLabel.toLowerCase()}.
+            Recursos incluídos no ciclo {essencialCycle.intervalLabel.toLowerCase()}.
           </p>
         </div>
         <p className="sm:hidden text-[11px] font-medium text-violet-700 dark:text-[#C084FC]">
@@ -164,47 +165,47 @@ export function PlansComparisonTable({
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-white/[0.08] dark:bg-[#0B0B11]">
-        <table className="w-full text-left border-collapse min-w-[740px]">
+        <table className="w-full text-left border-collapse min-w-[760px]">
           <thead>
             <tr className="border-b border-slate-200 dark:border-white/[0.08]">
               <th
                 scope="col"
-                className="py-4 pl-5 pr-4 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#71717A] w-[32%]"
+                className="py-4 pl-5 pr-4 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#71717A] w-[30%]"
               >
                 Recursos
               </th>
-              <th scope="col" className="py-4 px-4 text-center w-[15%]">
+              <th scope="col" className="py-4 px-4 text-center w-[16%]">
                 <div className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                  Teste Inicial
+                  {FREE_PLAN_DEFINITION.name}
                 </div>
                 <div className="mt-0.5 text-xs font-mono-num text-slate-500 dark:text-[#71717A]">
-                  R$ 0,00
+                  {FREE_PLAN_DEFINITION.priceFormatted}
                 </div>
               </th>
-              <th scope="col" className="py-4 px-4 text-center w-[17%]">
+              <th scope="col" className="py-4 px-4 text-center w-[18%]">
                 <div className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                  Essencial
+                  {essencialPlan.name}
                 </div>
                 <div className="mt-0.5 text-xs font-mono-num text-slate-600 dark:text-[#A1A1AA]">
                   {essencialCycle.monthlyEquivalentFormatted}/mês
                 </div>
               </th>
-              <th scope="col" className="py-4 px-4 text-center w-[17%]">
-                <div className="font-display text-sm font-semibold text-slate-900 dark:text-white">
-                  PRO
+              <th
+                scope="col"
+                className="py-4 px-4 text-center w-[18%] bg-violet-50/70 dark:bg-[#7C3AED]/[0.1]"
+              >
+                <div className="font-display text-sm font-bold text-violet-800 dark:text-[#C4B5FD]">
+                  {proPlan.name}
                 </div>
-                <div className="mt-0.5 text-xs font-mono-num text-slate-600 dark:text-[#A1A1AA]">
+                <div className="mt-0.5 text-xs font-mono-num text-violet-700 dark:text-[#A855F7]">
                   {proCycle.monthlyEquivalentFormatted}/mês
                 </div>
               </th>
-              <th
-                scope="col"
-                className="py-4 px-4 text-center w-[19%] bg-violet-50/70 dark:bg-[#7C3AED]/[0.09]"
-              >
-                <div className="font-display text-sm font-bold text-violet-800 dark:text-[#C4B5FD]">
-                  PREMIUM
+              <th scope="col" className="py-4 px-4 text-center w-[18%]">
+                <div className="font-display text-sm font-semibold text-slate-900 dark:text-white">
+                  {premiumPlan.name}
                 </div>
-                <div className="mt-0.5 text-xs font-mono-num text-violet-700 dark:text-[#A855F7]">
+                <div className="mt-0.5 text-xs font-mono-num text-slate-600 dark:text-[#A1A1AA]">
                   {premiumCycle.monthlyEquivalentFormatted}/mês
                 </div>
               </th>
@@ -221,16 +222,16 @@ export function PlansComparisonTable({
                   {row.label}
                 </td>
                 <td className="py-3.5 px-4 text-center text-slate-600 dark:text-[#A1A1AA] font-mono-num">
-                  {renderCellValue(row.freeTrial)}
+                  {renderCellValue(row.free)}
                 </td>
                 <td className="py-3.5 px-4 text-center text-slate-800 dark:text-white/85 font-mono-num">
                   {renderCellValue(row.essencial)}
                 </td>
-                <td className="py-3.5 px-4 text-center text-slate-800 dark:text-white/85 font-mono-num">
-                  {renderCellValue(row.pro)}
-                </td>
                 <td className="py-3.5 px-4 text-center font-medium text-slate-950 dark:text-white font-mono-num bg-violet-50/40 dark:bg-[#7C3AED]/[0.06]">
-                  {renderCellValue(row.premium, true)}
+                  {renderCellValue(row.pro, true)}
+                </td>
+                <td className="py-3.5 px-4 text-center text-slate-800 dark:text-white/85 font-mono-num">
+                  {renderCellValue(row.premium)}
                 </td>
               </tr>
             ))}

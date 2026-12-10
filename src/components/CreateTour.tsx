@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Aperture, ArrowLeft, ArrowRight, Camera, Check, HelpCircle, LayoutGrid, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bot, Check, Copy, HelpCircle, ImagePlus, X } from 'lucide-react';
 import {
   clearActiveTourIf,
   isDesktopTourViewport,
@@ -11,7 +11,7 @@ import { SpotlightTourOverlay } from './SpotlightTourOverlay';
 export const CREATE_TOUR_SEEN_KEY = 'promptface_create_tour_seen';
 
 interface TourStep {
-  icon: typeof Camera;
+  icon: typeof ImagePlus;
   shortLabel: string;
   title: string;
   text: string;
@@ -21,28 +21,28 @@ interface TourStep {
 
 const STEPS: TourStep[] = [
   {
-    icon: Camera,
-    shortLabel: 'Rosto',
-    title: '1. Envie seu rosto no Perfil Visual',
-    text: 'Tudo começa enviando 1 foto nítida e bem iluminada do seu rosto. É ela que a IA usa como referência para manter sua identidade.',
-    tip: 'Você também pode escolher a qualidade PromptFace preferida clicando neste botão.',
-    target: '[data-tour="upload"]',
+    icon: ImagePlus,
+    shortLabel: 'Referência',
+    title: '1. Envie ou cole uma foto de referência',
+    text: 'Escolha uma foto da galeria ou pressione Ctrl+V para colar. A IA analisa apenas cenário, luz, roupa e enquadramento — nunca o rosto original.',
+    tip: 'Você pode escolher extrair só cenário e luz ou incluir roupa e pose antes da leitura.',
+    target: '[data-welcome-tour="criar-prompt"]',
   },
   {
-    icon: LayoutGrid,
-    shortLabel: 'Cenário',
-    title: '2. Escolha o cenário ou crie livre na barra',
-    text: 'Troque entre Cenário pronto ou Criação Livre direto na barra fixa inferior, e abra Ajustes para personalizar roupa, ambiente, pose e luz.',
-    tip: 'Todas as configurações ficam concentradas na barra inferior sem atrapalhar a visualização das suas fotos.',
-    target: '[data-tour="scenario"]',
+    icon: Bot,
+    shortLabel: 'Personalizar',
+    title: '2. Ajuste camadas ou use o chatbot',
+    text: 'Depois da extração, edite qualquer campo de texto, altere o clima ou abra o chatbot para pedir ajustes em português.',
+    tip: 'Todas as edições guardam versões anteriores para você comparar ou voltar quando quiser.',
+    target: '[data-welcome-tour="prompts"]',
   },
   {
-    icon: Aperture,
-    shortLabel: 'Gerar',
-    title: '3. Gere e acompanhe na biblioteca',
-    text: 'Confira o formato e os créditos na barra inferior e clique no botão destacado para gerar. Cada foto criada fica salva na sua biblioteca.',
-    tip: 'Se a foto não sair por qualquer erro técnico, você não paga nada — os créditos voltam na hora.',
-    target: '[data-tour="generate"], [data-tour="generate-mobile"]',
+    icon: Copy,
+    shortLabel: 'Copiar',
+    title: '3. Copie, favorite ou salve na sua biblioteca',
+    text: 'Copie o prompt final em 1 clique para colar no Gemini, ChatGPT ou Midjourney, ou salve em Meus prompts.',
+    tip: 'Planos PRO e PREMIUM permitem exportar sua coleção inteira de prompts em PDF.',
+    target: '[data-welcome-tour="perfil"]',
   },
 ];
 
@@ -51,11 +51,6 @@ interface CreateTourProps {
   onOpenChange?: (nextOpen: boolean) => void;
 }
 
-/**
- * Guia interativo com foco em spotlight:
- * escurece o restante da tela e ilumina apenas o botão/controle do passo atual.
- * Só abre automaticamente em desktop (>= 768px); no celular abre apenas pelo botão "Como usar".
- */
 export function CreateTour({ open: controlledOpen, onOpenChange }: CreateTourProps = {}) {
   const [internalOpen, setInternalOpen] = useState(false);
   const [step, setStep] = useState(0);
@@ -71,7 +66,7 @@ export function CreateTour({ open: controlledOpen, onOpenChange }: CreateTourPro
         setInternalOpen(true);
       }
     } catch {
-      // Sem localStorage, o tour simplesmente não abre automático.
+      // Sem localStorage
     }
   }, [isControlled]);
 
@@ -104,7 +99,7 @@ export function CreateTour({ open: controlledOpen, onOpenChange }: CreateTourPro
     try {
       window.localStorage.setItem(CREATE_TOUR_SEEN_KEY, '1');
     } catch {
-      // Sem localStorage, apenas fecha na sessão atual.
+      // Sem localStorage
     }
     clearActiveTourIf('create');
     if (isControlled) {
@@ -123,7 +118,7 @@ export function CreateTour({ open: controlledOpen, onOpenChange }: CreateTourPro
     <SpotlightTourOverlay
       open={open}
       targetSelector={current.target}
-      ariaLabel={`Guia rápido de criação: passo ${step + 1} de ${STEPS.length}`}
+      ariaLabel={`Guia rápido de criação de prompt: passo ${step + 1} de ${STEPS.length}`}
       testId="create-onboarding-tour"
       padding={8}
       popoverWidth={380}

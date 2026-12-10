@@ -4,7 +4,9 @@ import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import { registerApiRoutes } from './server/routes.ts';
 
-const PORT = Number(process.env.PORT || 3000);
+const envPort = process.env.PORT;
+const safeEnvPort = envPort && envPort !== process.env.NGINX_PORT ? envPort : undefined;
+const PORT = Number(process.env.DEFAULT_APP_PORT || safeEnvPort || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 
 async function startServer() {

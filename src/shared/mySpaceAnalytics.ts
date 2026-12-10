@@ -80,8 +80,8 @@ export function getPlanDisplayInfo(planId: string | undefined): {
     }
   }
   return {
-    label: 'Boas-vindas (Free)',
-    monthlyQuotaCredits: 10,
+    label: 'Plano Gratuito',
+    monthlyQuotaCredits: 0,
   };
 }
 

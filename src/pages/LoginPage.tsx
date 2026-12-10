@@ -10,8 +10,7 @@ import {
   User,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { checkSignupAllowed } from '../lib/db';
-import { HERO_SHOWCASE_IMAGES, INITIAL_PLANS } from '../shared/catalog';
+import { FREE_PLAN_DEFINITION, HERO_SHOWCASE_IMAGES, INITIAL_PLANS } from '../shared/catalog';
 import { normalizeInviteCode } from '../shared/invites';
 import {
   clearStoredInviteCode,
@@ -19,6 +18,8 @@ import {
   saveInviteCode,
 } from '../shared/invites';
 import { getPlanCyclePricing } from '../shared/plansCalculator';
+import { formatPromptCounterText } from '../shared/promptCounter';
+import { useCatalog } from '../shared/useCatalog';
 import { ButtonSpinner } from '../components/ButtonSpinner';
 import { PlanSavingsBadge } from '../components/PlanSavingsBadge';
 import { ImageWithFallback } from '../components/ImageWithFallback';
@@ -27,7 +28,6 @@ type AuthMode = 'login' | 'register' | 'verify' | 'forgot' | 'reset';
 
 export function LoginPage() {
   const [searchParams] = useSearchParams();
-  /** Código de convite do link /convite/CODIGO (vai para o cadastro). */
   const inviteCode =
     normalizeInviteCode(searchParams.get('convite')) ?? getStoredInviteCode();
   const initialMode: AuthMode =
@@ -41,12 +41,15 @@ export function LoginPage() {
     updatePassword,
     resendConfirmation,
     recoveryMode,
-    config,
   } = useAuth();
+  const { scenarios } = useCatalog();
+  const activePromptCount = scenarios.filter(
+    (s) => s.active !== false && s.status !== 'rascunho'
+  ).length;
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo =
-    (location.state as { from?: string } | null)?.from || '/criar';
+    (location.state as { from?: string } | null)?.from || '/cenarios';
 
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [name, setName] = useState('');
@@ -64,16 +67,12 @@ export function LoginPage() {
     return () => window.clearInterval(timer);
   }, []);
 
-  // Usuário logado que cai aqui (ex.: clicou no link de confirmação do
-  // e-mail) vai direto para a criação — exceto no modo de recuperação,
-  // em que ele precisa definir a nova senha primeiro.
   useEffect(() => {
     if (user && !recoveryMode) {
       navigate(redirectTo, { replace: true });
     }
   }, [user, recoveryMode, navigate, redirectTo]);
 
-  // Link de recuperação clicado: mostra o formulário de nova senha.
   useEffect(() => {
     if (recoveryMode) {
       setMode('reset');
@@ -81,7 +80,6 @@ export function LoginPage() {
     }
   }, [recoveryMode]);
 
-  // Chegada pelo link de confirmação de e-mail.
   useEffect(() => {
     if (searchParams.get('confirmado') === '1' && !user) {
       setInfoMsg('E-mail confirmado! Você já pode entrar com sua conta.');
@@ -89,12 +87,11 @@ export function LoginPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Chegada por link de convite: o cadastro já abre com o código aplicado.
   useEffect(() => {
     saveInviteCode(searchParams.get('convite'));
     if (inviteCode && !user) {
       setInfoMsg(
-        'Você chegou por um convite! Crie sua conta e quem te convidou ganha 10 créditos.'
+        'Você chegou por um convite! Crie sua conta grátis para acessar os prompts liberados e ajudar quem te indicou.'
       );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -123,20 +120,6 @@ export function LoginPage() {
     setInfoMsg(null);
     setSubmitting(true);
     try {
-      // Trava do pré-lançamento: só e-mails liberados na fila criam conta.
-      // Se a pré-checagem falhar, o cadastro segue e a trava do banco decide.
-      try {
-        const allowed = await checkSignupAllowed(email);
-        if (!allowed.allowed) {
-          setErrorMsg(
-            allowed.reason ??
-              'O cadastro está liberado só para quem foi convidado na lista de espera.'
-          );
-          return;
-        }
-      } catch {
-        // Segue para o cadastro; a trava do banco é o backstop.
-      }
       const { error, confirmationSent } = await signUp(
         name,
         email,
@@ -150,7 +133,7 @@ export function LoginPage() {
       clearStoredInviteCode();
       if (confirmationSent) {
         setMode('verify');
-        setInfoMsg('Cadastro realizado! Confirme seu e-mail para liberar seus 10 créditos grátis.');
+        setInfoMsg('Cadastro realizado! Confirme seu e-mail para liberar sua biblioteca.');
         return;
       }
       navigate(redirectTo, { replace: true });
@@ -229,7 +212,6 @@ export function LoginPage() {
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
             className="lg:col-span-6 relative overflow-hidden rounded-2xl border border-slate-300 dark:border-white/12 pf-card-surface p-6 sm:p-9 flex flex-col justify-between space-y-6 shadow-sm dark:shadow-none"
           >
-            {/* Original PromptFace optical light beam & subtle ambient aura */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute top-0 left-0 right-0 h-px overflow-hidden"
@@ -283,7 +265,7 @@ export function LoginPage() {
                   >
                     <ScanFace className="w-3.5 h-3.5" aria-hidden="true" />
                   </motion.span>
-                  <span>Estúdio seguro</span>
+                  <span>Biblioteca PromptFace</span>
                 </div>
               </div>
 
@@ -295,17 +277,20 @@ export function LoginPage() {
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.18 }}
                 >
-                  <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
-                    {mode === 'login' && 'Acesse seu estúdio PromptFace'}
-                    {mode === 'register' && 'Crie sua conta com 1 foto grátis'}
+                  <p className="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#C4B5FD]">
+                    {formatPromptCounterText(activePromptCount)}
+                  </p>
+                  <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
+                    {mode === 'login' && 'Acesse sua biblioteca de prompts'}
+                    {mode === 'register' && 'Crie sua conta grátis agora'}
                     {mode === 'verify' && 'Confirme seu e-mail'}
                     {mode === 'forgot' && 'Recuperar senha'}
                     {mode === 'reset' && 'Definir nova senha'}
                   </h1>
                   <p className="mt-2 text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
                     {mode === 'register'
-                      ? 'Ao confirmar seu cadastro você recebe 10 créditos grátis para testar sua primeira geração.'
-                      : 'Suas referências faciais e galeria ficam protegidas na sua conta.'}
+                      ? 'Cadastro aberto: acesse 5 prompts completos + o Prompt do dia gratuitamente, sem cartão de crédito.'
+                      : 'Seus prompts favoritos, pastas, versões editadas no chatbot e convites ficam salvos na sua conta.'}
                   </p>
                 </motion.div>
               </AnimatePresence>
@@ -400,13 +385,6 @@ export function LoginPage() {
 
                   {mode === 'register' && (
                     <form onSubmit={handleRegister} className="space-y-4">
-                      {config.signupWaitlistOnly && (
-                        <p className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 dark:text-amber-200 dark:bg-amber-500/10 dark:border-amber-500/30">
-                          O cadastro está liberado só para quem foi convidado na lista de
-                          espera. Se você ainda não foi liberado, entre na fila e aguarde
-                          sua vaga.
-                        </p>
-                      )}
                       <div className="space-y-1.5">
                         <label htmlFor="reg-name" className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]">
                           Nome completo
@@ -476,9 +454,7 @@ export function LoginPage() {
                         className="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 disabled:opacity-50 inline-flex items-center justify-center gap-2 transition-all"
                       >
                         {submitting && <ButtonSpinner size="md" />}
-                        <span>
-                          {submitting ? 'Criando conta...' : 'Criar conta e ganhar 10 créditos'}
-                        </span>
+                        <span>{submitting ? 'Criando conta...' : 'Criar conta grátis'}</span>
                         {!submitting && <ArrowRight className="w-4 h-4" aria-hidden="true" />}
                       </motion.button>
                     </form>
@@ -488,7 +464,7 @@ export function LoginPage() {
                     <div className="space-y-4">
                       <div className="rounded-xl border border-violet-600/45 bg-violet-50 text-violet-950 dark:bg-[#7C3AED]/15 dark:border-[#7C3AED]/40 px-4 py-3 text-sm dark:text-white leading-relaxed">
                         Enviamos um link de confirmação para <strong>{email}</strong>. Clique
-                        no link para ativar sua conta e liberar seus 10 créditos grátis. Não
+                        no link para ativar sua conta e acessar sua biblioteca de prompts. Não
                         esqueça de verificar a caixa de spam.
                       </div>
                       <button
@@ -607,12 +583,11 @@ export function LoginPage() {
 
                   <div className="pt-2 flex items-center gap-2 text-xs text-slate-700 dark:text-[#A1A1AA]">
                     <ShieldCheck className="w-4 h-4 text-violet-700 dark:text-[#8B5CF6] shrink-0" aria-hidden="true" />
-                    <span>Referências faciais privadas por padrão · Protegido por LGPD</span>
+                    <span>Conta gratuita · Protegido por LGPD</span>
                   </div>
                 </div>
               )}
             </div>
-
           </motion.div>
 
           {/* Right Showcase + Plans Summary */}
@@ -622,7 +597,6 @@ export function LoginPage() {
             transition={{ duration: 0.4, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
             className="lg:col-span-6 relative overflow-hidden rounded-2xl border border-slate-300 dark:border-white/12 pf-card-surface p-6 sm:p-8 flex flex-col justify-between gap-6 shadow-sm dark:shadow-none"
           >
-            {/* Interactive Identity Showcase (dark photographic stage preserved for contrast over portrait) */}
             <div className="rounded-xl overflow-hidden border border-slate-300 dark:border-white/12 bg-[#08080C]">
               <div className="relative h-64 sm:h-72 overflow-hidden">
                 <AnimatePresence mode="wait">
@@ -642,18 +616,9 @@ export function LoginPage() {
                   </motion.div>
                 </AnimatePresence>
 
-                {/* Optical focus scan & subtle corner reticle */}
                 <div
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-[#A855F7]/75 to-transparent pf-aperture-line"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-3 left-3 w-3.5 h-3.5 border-t-2 border-l-2 border-[#A855F7]/70 rounded-tl-sm"
-                />
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-3 right-3 w-3.5 h-3.5 border-t-2 border-r-2 border-[#A855F7]/70 rounded-tr-sm"
                 />
                 <div
                   aria-hidden="true"
@@ -661,11 +626,10 @@ export function LoginPage() {
                 />
               </div>
 
-              {/* Clean bottom bar so text NEVER overlaps the person's face */}
               <div className="px-4 py-3 bg-[#08080C] border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-[11px] uppercase tracking-wider text-[#A855F7] font-medium">
-                    Demonstração · Foto gerada por IA
+                    Cenário da biblioteca
                   </p>
                   <p className="font-display text-sm sm:text-base font-semibold text-white truncate">
                     {activeShowcase.caption}
@@ -700,10 +664,10 @@ export function LoginPage() {
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="space-y-1">
                   <h2 className="font-display text-lg sm:text-xl font-bold text-slate-950 dark:text-white">
-                    Planos claros, sem surpresas
+                    Planos da biblioteca de prompts
                   </h2>
                   <p className="text-xs sm:text-sm text-slate-700 dark:text-[#A1A1AA]">
-                    Comece com <strong className="text-slate-950 dark:text-white">10 créditos grátis</strong> (1 foto gratuita) e escolha depois:
+                    Comece no <strong className="text-slate-950 dark:text-white">{FREE_PLAN_DEFINITION.name} (R$ 0)</strong> com 5 prompts + Prompt do dia:
                   </p>
                 </div>
                 <Link
@@ -717,13 +681,19 @@ export function LoginPage() {
 
               <div className="space-y-2.5">
                 {INITIAL_PLANS.map((plan) => {
-                  const isPremium = plan.id === 'premium';
+                  const isHighlighted = Boolean(plan.highlighted);
                   const yearly = getPlanCyclePricing(plan, 'yearly');
+                  const shortHighlight =
+                    plan.id === 'essencial'
+                      ? 'Todos os prompts · 5 edições chatbot/mês'
+                      : plan.id === 'pro'
+                        ? 'Chatbot ilimitado + 10 fotos/mês + PDF'
+                        : 'Foto p/ prompt ilimitado + sob medida';
                   return (
                     <div
                       key={plan.id}
                       className={`rounded-xl border px-3.5 sm:px-4 py-3 space-y-2 transition-colors ${
-                        isPremium
+                        isHighlighted
                           ? 'border-violet-600 bg-violet-50/75 dark:border-[#8B5CF6]/55 dark:bg-[#0B0B11] dark:bg-gradient-to-r dark:from-[#21153A] dark:via-[#141022] dark:to-[#0B0B11]'
                           : 'border-slate-300 bg-slate-50 dark:border-white/10 dark:bg-[#0B0B11]'
                       }`}
@@ -733,9 +703,9 @@ export function LoginPage() {
                           <span className="font-display text-sm font-bold tracking-wide text-slate-950 dark:text-white uppercase whitespace-nowrap">
                             {plan.name}
                           </span>
-                          {isPremium && (
+                          {plan.badge && (
                             <span className="text-[11px] font-semibold text-violet-700 dark:text-[#C4B5FD] whitespace-nowrap">
-                              · Popular
+                              · {plan.badge}
                             </span>
                           )}
                         </div>
@@ -752,8 +722,8 @@ export function LoginPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs text-slate-700 dark:text-[#A1A1AA] font-mono-num whitespace-nowrap">
-                          {plan.creditsMonthly} créd · {plan.maxPhotosMonthly} fotos/mês
+                        <p className="text-xs text-slate-700 dark:text-[#A1A1AA] truncate">
+                          {shortHighlight}
                         </p>
 
                         <PlanSavingsBadge

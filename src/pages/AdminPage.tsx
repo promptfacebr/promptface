@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Wrench, Power, X } from 'lucide-react';
+import { Check, Crown, MessageCircle, Power, RotateCcw, Star, Wrench, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
   adminAdjustCredits,
@@ -10,15 +10,6 @@ import {
   adminDeleteCategory,
   adminDeleteNotice,
   adminDeleteScenario,
-  adminExtendWaitlistInvite,
-  adminListWaitlist,
-  adminPrepareWaitlistEmailResend,
-  adminReleaseWaitlistBatch,
-  adminReleaseWaitlistOne,
-  adminRemoveWaitlist,
-  sendWaitlistEmail,
-  adminSetWaitlistLeadpageEnabled,
-  adminSetSignupWaitlistOnly,
   adminSetWhatsappGroupUrl,
   adminSetFalQuota,
   adminSetMaintenance,
@@ -28,15 +19,33 @@ import {
   getAdminOverview,
   uploadSiteImage,
   type AdminOverview,
-  type AdminWaitlistRow,
 } from '../lib/db';
-import { deriveWaitlistOrigin, WAITLIST_GOAL_OPTIONS } from '../components/waitlistUtils';
 import { useToast } from '../context/ToastContext';
 import { notifyCreditsChanged } from '../shared/creditsEvents';
-import type { CategoryItem, PlanDefinition, ScenarioItem } from '../shared/catalog';
-import type { ReleasedWaitlistInvite } from '../lib/db';
+import {
+  CREDIT_PACKS,
+  INITIAL_PLANS,
+  type CategoryItem,
+  type PaidPlanId,
+  type PromptDifficulty,
+  type PromptStatus,
+  type ScenarioItem,
+} from '../shared/catalog';
 import { DEFAULT_MAINTENANCE_CONFIG } from '../shared/adminStats';
 import { DEFAULT_FAL_FREE_LIMIT } from '../shared/providerQuota';
+import {
+  applyScenarioOverrides,
+  filterAndSortPromptCatalog,
+  getEffectiveCreditPack,
+  getEffectivePlanDefinition,
+  isScenarioNew,
+  loadPromptLibraryState,
+  normalizePromptPlanTier,
+  savePromptLibraryState,
+  type CustomPromptRequestItem,
+  type PromptLibraryStoreState,
+  type ScenarioAdminOverride,
+} from '../shared/promptLibrary';
 import { ButtonSpinner } from '../components/ButtonSpinner';
 import { AdminStatsSection } from '../components/AdminStatsSection';
 import { AdminHealthPanel } from '../components/AdminHealthPanel';
@@ -46,91 +55,18 @@ type AdminTab =
   | 'metricas'
   | 'usuarios'
   | 'cenarios'
-  | 'lista-espera'
   | 'planos'
   | 'geracoes'
   | 'avisos'
   | 'moderacao'
   | 'manutencao';
 
-const WAITLIST_PAGE_SIZE = 25;
-
-function waitlistFeatureLabel(feature: string): string {
-  if (feature === 'generation') return 'Geração';
-  if (feature === 'payments') return 'Pagamentos';
-  if (feature === 'general') return 'Geral';
-  return feature;
-}
-
-function waitlistGoalLabel(goal: string | null): string {
-  if (!goal) return '—';
-  return WAITLIST_GOAL_OPTIONS.find((o) => o.id === goal)?.label ?? goal;
-}
-
-function waitlistStatusLabel(status: string): string {
-  if (status === 'waiting') return 'Aguardando';
-  if (status === 'invited') return 'Convidado';
-  if (status === 'activated') return 'Ativado';
-  if (status === 'expired') return 'Expirado';
-  return status;
-}
-
-function waitlistStatusBadge(status: string): string {
-  if (status === 'waiting')
-    return 'bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-300';
-  if (status === 'invited')
-    return 'bg-sky-100 text-sky-900 dark:bg-sky-500/15 dark:text-sky-300';
-  if (status === 'activated')
-    return 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-300';
-  return 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-[#A1A1AA]';
-}
-
-function waitlistOriginLabel(kind: string): string {
-  if (kind === 'whatsapp') return 'WhatsApp';
-  if (kind === 'invite') return 'Convite';
-  if (kind === 'utm') return 'UTM / campanha';
-  return 'Direto';
-}
-
-function waitlistOriginBadge(kind: string): string {
-  if (kind === 'whatsapp')
-    return 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-300';
-  if (kind === 'invite')
-    return 'bg-violet-100 text-violet-900 dark:bg-violet-500/15 dark:text-violet-300';
-  if (kind === 'utm') return 'bg-sky-100 text-sky-900 dark:bg-sky-500/15 dark:text-sky-300';
-  return 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-[#A1A1AA]';
-}
-
-/** Selo de origem de uma pessoa da fila (WhatsApp / Direto / Convite / UTM + detalhe). */
-function WaitlistOriginCell({ row }: { row: AdminWaitlistRow }) {
-  const origin = deriveWaitlistOrigin({
-    utmSource: row.utmSource,
-    utmMedium: row.utmMedium,
-    utmCampaign: row.utmCampaign,
-    referredByCode: row.referredByCode,
-  });
-  return (
-    <span className="flex flex-col gap-0.5">
-      <span
-        className={`inline-flex w-fit px-2 py-0.5 rounded-full text-[11px] font-semibold ${waitlistOriginBadge(origin.kind)}`}
-      >
-        {origin.label}
-      </span>
-      {origin.detail && (
-        <span className="text-[11px] text-slate-500 dark:text-[#A1A1AA]">{origin.detail}</span>
-      )}
-    </span>
-  );
-}
-
-function formatWaitlistDate(iso: string | null): string {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+function formatUserPlanLabel(planId: string | null | undefined): string {
+  const tier = normalizePromptPlanTier(planId);
+  if (tier === 'premium') return 'PREMIUM';
+  if (tier === 'pro') return 'PRO';
+  if (tier === 'essencial') return 'Essencial';
+  return 'Gratuito';
 }
 
 // Criação de cenários em massa — status de cada foto da leva.
@@ -168,9 +104,16 @@ export function AdminPage() {
   const [newNoticeTitle, setNewNoticeTitle] = useState('');
   const [newNoticeMsg, setNewNoticeMsg] = useState('');
   const [pendingCreditKey, setPendingCreditKey] = useState<string | null>(null);
-  const [updatingPlanKey, setUpdatingPlanKey] = useState<string | null>(null);
   const [creatingNotice, setCreatingNotice] = useState(false);
   const [deletingNoticeId, setDeletingNoticeId] = useState<string | null>(null);
+  const [libraryState, setLibraryState] = useState<PromptLibraryStoreState>(() =>
+    loadPromptLibraryState()
+  );
+
+  const persistLibraryState = (next: PromptLibraryStoreState) => {
+    setLibraryState(next);
+    savePromptLibraryState(next);
+  };
 
   // Cenários — formulário criar/editar
   interface ScenarioFormState {
@@ -185,6 +128,13 @@ export function AdminPage() {
     style: string;
     popular: boolean;
     active: boolean;
+    isFree: boolean;
+    isPromptOfTheDay: boolean;
+    isProExclusive: boolean;
+    difficulty: PromptDifficulty;
+    tagsInput: string;
+    status: PromptStatus;
+    order: number;
   }
   const EMPTY_SCENARIO_FORM: ScenarioFormState = {
     title: '',
@@ -198,6 +148,13 @@ export function AdminPage() {
     style: '',
     popular: false,
     active: true,
+    isFree: false,
+    isPromptOfTheDay: false,
+    isProExclusive: false,
+    difficulty: 'intermediário',
+    tagsInput: '',
+    status: 'publicado',
+    order: 99,
   };
   const [scenarioForm, setScenarioForm] = useState<ScenarioFormState>(EMPTY_SCENARIO_FORM);
   const [editingScenarioId, setEditingScenarioId] = useState<string | null>(null);
@@ -208,8 +165,52 @@ export function AdminPage() {
   const [deletingScenarioId, setDeletingScenarioId] = useState<string | null>(null);
   const [scenarioFilterCategory, setScenarioFilterCategory] = useState('all');
   const [scenarioSearch, setScenarioSearch] = useState('');
-  const [catalogSubTab, setCatalogSubTab] = useState<'cenarios' | 'categorias'>('cenarios');
+  const [catalogSubTab, setCatalogSubTab] = useState<'cenarios' | 'categorias' | 'pedidos'>(
+    'cenarios'
+  );
   const [scenarioModalOpen, setScenarioModalOpen] = useState(false);
+
+  // Pedidos personalizados PREMIUM
+  const [requestEdits, setRequestEdits] = useState<
+    Record<string, { status: CustomPromptRequestItem['status']; deliveredPrompt: string }>
+  >({});
+
+  // Preços editáveis (localStorage até Muse conectar Stripe/DB)
+  const [planDrafts, setPlanDrafts] = useState<
+    Record<
+      PaidPlanId,
+      {
+        monthlyPriceBrl: string;
+        quarterlyDiscountPercent: string;
+        yearlyDiscountPercent: string;
+      }
+    >
+  >(() => {
+    const initial = loadPromptLibraryState();
+    const buildDraft = (id: PaidPlanId) => {
+      const base = INITIAL_PLANS.find((p) => p.id === id)!;
+      const ov = initial.planOverrides[id];
+      return {
+        monthlyPriceBrl: String(ov?.monthlyPriceBrl ?? base.priceBrl),
+        quarterlyDiscountPercent: String(ov?.quarterlyDiscountPercent ?? 10),
+        yearlyDiscountPercent: String(ov?.yearlyDiscountPercent ?? 20),
+      };
+    };
+    return {
+      essencial: buildDraft('essencial'),
+      pro: buildDraft('pro'),
+      premium: buildDraft('premium'),
+    };
+  });
+
+  const [packDrafts, setPackDrafts] = useState<Record<string, string>>(() => {
+    const initial = loadPromptLibraryState();
+    const out: Record<string, string> = {};
+    for (const pack of CREDIT_PACKS) {
+      out[pack.id] = String(initial.creditPackOverrides[pack.id]?.priceBrl ?? pack.priceBrl);
+    }
+    return out;
+  });
 
   // Cenários em massa — criar vários de uma vez a partir de fotos
   interface BulkScenarioDraft {
@@ -231,13 +232,7 @@ export function AdminPage() {
     error: string | null;
   }
   const BULK_MAX_PHOTOS = 10;
-  // Limite CONFIRMADO nos logs da função (30/11/2026 ~13:45): o plano
-  // gratuito do Gemini permite 5 descrições por minuto (429
-  // RESOURCE_EXHAUSTED, "limit: 5") — e o modelo ainda devolve 503
-  // quando está sobrecarregado. Uma foto por vez, com 13s entre o
-  // início de cada descrição, fica dentro do limite.
   const BULK_DESCRIBE_GAP_MS = 13000;
-  // Quando uma descrição falha, tenta de novo sozinha 1 vez após 20s.
   const BULK_RETRY_DELAY_MS = 20000;
   const BULK_MAX_DESCRIBE_ATTEMPTS = 2;
   const [bulkDrafts, setBulkDrafts] = useState<BulkScenarioDraft[]>([]);
@@ -259,132 +254,14 @@ export function AdminPage() {
   const [uploadingCategoryCover, setUploadingCategoryCover] = useState(false);
   const [deletingCategoryId, setDeletingCategoryId] = useState<string | null>(null);
 
-  // Lista de espera — liberação por lotes
-  const [releaseLimit, setReleaseLimit] = useState('50');
-  const [releaseFeatureFilter, setReleaseFeatureFilter] = useState<'all' | 'generation' | 'payments'>('all');
-  const [releasingBatch, setReleasingBatch] = useState(false);
-  const [lastReleased, setLastReleased] = useState<ReleasedWaitlistInvite[]>([]);
-  const [leadpageEnabled, setLeadpageEnabled] = useState(config.waitlistLeadpageEnabled);
-  const [savingLeadpage, setSavingLeadpage] = useState(false);
-  const [signupGated, setSignupGated] = useState(config.signupWaitlistOnly);
-  const [savingSignupGate, setSavingSignupGate] = useState(false);
+  // Grupo VIP do WhatsApp
   const [groupUrl, setGroupUrl] = useState(config.whatsappGroupUrl ?? '');
   const [savingGroupUrl, setSavingGroupUrl] = useState(false);
-
-  useEffect(() => {
-    setLeadpageEnabled(config.waitlistLeadpageEnabled);
-  }, [config.waitlistLeadpageEnabled]);
-
-  useEffect(() => {
-    setSignupGated(config.signupWaitlistOnly);
-  }, [config.signupWaitlistOnly]);
 
   useEffect(() => {
     setGroupUrl(config.whatsappGroupUrl ?? '');
   }, [config.whatsappGroupUrl]);
 
-  // Lista de espera — tabela completa + prévia do lote (migração 21)
-  const [waitlistSearch, setWaitlistSearch] = useState('');
-  const [waitlistSearchDebounced, setWaitlistSearchDebounced] = useState('');
-  const [waitlistStatusFilter, setWaitlistStatusFilter] = useState<
-    'all' | 'waiting' | 'invited' | 'activated' | 'expired'
-  >('all');
-  const [waitlistFeatureFilter, setWaitlistFeatureFilter] = useState<
-    'all' | 'generation' | 'payments' | 'general'
-  >('all');
-  const [waitlistSourceFilter, setWaitlistSourceFilter] = useState<
-    'all' | 'whatsapp' | 'invite' | 'utm' | 'direct'
-  >('all');
-  const [waitlistPage, setWaitlistPage] = useState(0);
-  const [waitlistRows, setWaitlistRows] = useState<AdminWaitlistRow[]>([]);
-  const [waitlistTotal, setWaitlistTotal] = useState(0);
-  const [loadingWaitlist, setLoadingWaitlist] = useState(false);
-  const [releasePreview, setReleasePreview] = useState<AdminWaitlistRow[]>([]);
-  const [loadingPreview, setLoadingPreview] = useState(false);
-  const [waitlistRefreshKey, setWaitlistRefreshKey] = useState(0);
-  const [pendingRowKey, setPendingRowKey] = useState<string | null>(null);
-  const [confirmRemoveKey, setConfirmRemoveKey] = useState<string | null>(null);
-  const [exportingFullCsv, setExportingFullCsv] = useState(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setWaitlistSearchDebounced(waitlistSearch), 300);
-    return () => clearTimeout(timer);
-  }, [waitlistSearch]);
-
-  useEffect(() => {
-    if (tab !== 'lista-espera') return;
-    let cancelled = false;
-    setLoadingWaitlist(true);
-    adminListWaitlist({
-      status: waitlistStatusFilter === 'all' ? null : waitlistStatusFilter,
-      feature: waitlistFeatureFilter === 'all' ? null : waitlistFeatureFilter,
-      source: waitlistSourceFilter === 'all' ? null : waitlistSourceFilter,
-      search: waitlistSearchDebounced.trim() || null,
-      limit: WAITLIST_PAGE_SIZE,
-      offset: waitlistPage * WAITLIST_PAGE_SIZE,
-    })
-      .then(({ rows, total }) => {
-        if (cancelled) return;
-        // A página passou do fim (ex.: depois de remover o último da
-        // página): volta para a 1ª e o efeito recarrega.
-        if (rows.length === 0 && waitlistPage > 0 && total > 0) {
-          setWaitlistPage(0);
-          return;
-        }
-        setWaitlistRows(rows);
-        setWaitlistTotal(total);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          addToast({
-            title: 'Erro ao listar a fila',
-            description:
-              err instanceof Error ? err.message : 'Não foi possível carregar as pessoas da fila.',
-            variant: 'error',
-          });
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingWaitlist(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    tab,
-    waitlistStatusFilter,
-    waitlistFeatureFilter,
-    waitlistSourceFilter,
-    waitlistSearchDebounced,
-    waitlistPage,
-    waitlistRefreshKey,
-  ]);
-
-  // Prévia de quem entra no próximo lote (primeiros 5 por prioridade).
-  const releaseLimitNumber = Math.max(1, Math.min(500, Number(releaseLimit) || 50));
-  useEffect(() => {
-    if (tab !== 'lista-espera') return;
-    let cancelled = false;
-    setLoadingPreview(true);
-    adminListWaitlist({
-      status: 'waiting',
-      feature: releaseFeatureFilter === 'all' ? null : releaseFeatureFilter,
-      limit: 5,
-      offset: 0,
-    })
-      .then(({ rows }) => {
-        if (!cancelled) setReleasePreview(rows);
-      })
-      .catch(() => {
-        if (!cancelled) setReleasePreview([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingPreview(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [tab, releaseFeatureFilter, releaseLimit, waitlistRefreshKey]);
   const [pendingDeleteTarget, setPendingDeleteTarget] = useState<
     | { type: 'scenario'; item: ScenarioItem }
     | { type: 'category'; item: CategoryItem }
@@ -402,9 +279,14 @@ export function AdminPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [pendingDeleteTarget, deletingScenarioId, deletingCategoryId]);
 
+  const mergedScenarios = useMemo(
+    () => applyScenarioOverrides(data?.scenarios ?? [], libraryState.scenarioOverrides),
+    [data?.scenarios, libraryState.scenarioOverrides]
+  );
+
   const filteredScenarios = useMemo(() => {
     const q = scenarioSearch.trim().toLowerCase();
-    return (data?.scenarios ?? []).filter((s) => {
+    return mergedScenarios.filter((s) => {
       if (scenarioFilterCategory !== 'all' && s.categoryId !== scenarioFilterCategory) return false;
       if (!q) return true;
       return (
@@ -413,7 +295,7 @@ export function AdminPage() {
         s.categoryName.toLowerCase().includes(q)
       );
     });
-  }, [data, scenarioFilterCategory, scenarioSearch]);
+  }, [mergedScenarios, scenarioFilterCategory, scenarioSearch]);
 
   // Maintenance mode form states
   const [maintEnabled, setMaintEnabled] = useState(false);
@@ -516,9 +398,44 @@ export function AdminPage() {
       style: scenario.defaultStyle,
       popular: scenario.popular ?? false,
       active: scenario.active !== false,
+      isFree: Boolean(scenario.isFree),
+      isPromptOfTheDay: Boolean(scenario.isPromptOfTheDay),
+      isProExclusive: Boolean(scenario.isProExclusive),
+      difficulty: scenario.difficulty ?? 'intermediário',
+      tagsInput: (scenario.tags ?? []).join(', '),
+      status: scenario.status ?? 'publicado',
+      order: scenario.order ?? 99,
     });
     setEditingScenarioId(scenario.id);
     setScenarioModalOpen(true);
+  };
+
+  // BACKEND_INTEGRATION (Muse): Persistir campos is_free, is_prompt_of_the_day, is_pro_exclusive, difficulty, tags, status e display_order direto no Supabase
+  const applyScenarioMetadataOverride = (
+    scenarioId: string,
+    override: ScenarioAdminOverride
+  ) => {
+    const nextOverrides: Record<string, ScenarioAdminOverride> = {
+      ...libraryState.scenarioOverrides,
+    };
+    if (override.isPromptOfTheDay) {
+      for (const existing of data?.scenarios ?? []) {
+        if (existing.id !== scenarioId) {
+          nextOverrides[existing.id] = {
+            ...nextOverrides[existing.id],
+            isPromptOfTheDay: false,
+          };
+        }
+      }
+    }
+    nextOverrides[scenarioId] = {
+      ...nextOverrides[scenarioId],
+      ...override,
+    };
+    persistLibraryState({
+      ...libraryState,
+      scenarioOverrides: nextOverrides,
+    });
   };
 
   const handleSaveScenario = async (e: React.FormEvent) => {
@@ -538,12 +455,29 @@ export function AdminPage() {
         popular: scenarioForm.popular,
         active: scenarioForm.active,
       };
+      let savedId = editingScenarioId;
       if (editingScenarioId) {
         await adminUpdateScenario(editingScenarioId, input);
-        setFeedback('Cenário atualizado.');
+        setFeedback('Cenário e configurações de prompt atualizados.');
       } else {
-        await adminCreateScenario(input);
-        setFeedback('Cenário criado.');
+        const created = await adminCreateScenario(input);
+        savedId = created.id;
+        setFeedback('Cenário criado na biblioteca.');
+      }
+      if (savedId) {
+        const parsedTags = scenarioForm.tagsInput
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean);
+        applyScenarioMetadataOverride(savedId, {
+          isFree: scenarioForm.isFree,
+          isPromptOfTheDay: scenarioForm.isPromptOfTheDay,
+          isProExclusive: scenarioForm.isProExclusive,
+          difficulty: scenarioForm.difficulty,
+          tags: parsedTags,
+          status: scenarioForm.status,
+          order: Number.isFinite(scenarioForm.order) ? scenarioForm.order : 99,
+        });
       }
       resetScenarioForm();
       setScenarioModalOpen(false);
@@ -852,300 +786,6 @@ export function AdminPage() {
     }
   };
 
-  const handleReleaseBatch = async () => {
-    const limit = Math.max(1, Math.min(500, Number(releaseLimit) || 50));
-    setReleasingBatch(true);
-    try {
-      const released = await adminReleaseWaitlistBatch(
-        limit,
-        null,
-        releaseFeatureFilter === 'all' ? null : releaseFeatureFilter
-      );
-      setLastReleased(released);
-      // E-mail 2 ("vaga abriu") para cada liberado, com o token novo
-      // rotacionado na liberação. A liberação já está garantida — falha
-      // de e-mail não desfaz nada, só é reportada aqui.
-      let emailsSent = 0;
-      let emailsFailed = 0;
-      for (const invite of released) {
-        if (!invite.accessToken) {
-          emailsFailed += 1;
-          continue;
-        }
-        const result = await sendWaitlistEmail({
-          kind: 'invited',
-          email: invite.email,
-          feature: invite.feature,
-          token: invite.accessToken,
-          referralCode: invite.referralCode,
-          referralsCount: invite.referralsCount,
-          inviteExpiresAt: invite.inviteExpiresAt,
-        });
-        if (result.sent || result.alreadySent) emailsSent += 1;
-        else emailsFailed += 1;
-      }
-      setFeedback(
-        released.length > 0
-          ? `${released.length} ${released.length === 1 ? 'convidado liberado' : 'convidados liberados'} da fila (48h para ativar). E-mails de liberação enviados: ${emailsSent} de ${released.length}${emailsFailed > 0 ? ` — ${emailsFailed} ${emailsFailed === 1 ? 'falhou' : 'falharam'} (o link novo está no CSV; reenvie manualmente se precisar).` : '.'}`
-          : 'Ninguém na fila para liberar.'
-      );
-      await loadAdmin();
-    } catch (err) {
-      addToast({
-        title: 'Erro ao liberar o lote',
-        description:
-          err instanceof Error ? err.message : 'Não foi possível liberar o lote.',
-        variant: 'error',
-      });
-    } finally {
-      setReleasingBatch(false);
-    }
-  };
-
-  const refreshWaitlist = async () => {
-    setWaitlistRefreshKey((k) => k + 1);
-    await loadAdmin();
-  };
-
-  const handleReleaseOne = async (row: AdminWaitlistRow) => {
-    const key = `${row.email}|${row.feature}|release`;
-    setPendingRowKey(key);
-    try {
-      const invite = await adminReleaseWaitlistOne(row.email, row.feature);
-      let emailMsg = '';
-      if (invite.accessToken) {
-        const result = await sendWaitlistEmail({
-          kind: 'invited',
-          email: invite.email,
-          feature: invite.feature,
-          token: invite.accessToken,
-          referralCode: invite.referralCode,
-          referralsCount: invite.referralsCount,
-          inviteExpiresAt: invite.inviteExpiresAt,
-        });
-        emailMsg =
-          result.sent || result.alreadySent
-            ? ' E-mail de liberação enviado.'
-            : ' E-mail de liberação falhou — reenvie pelo botão na tabela.';
-      }
-      setLastReleased([invite]);
-      setFeedback(`${invite.email} liberado (48h para ativar).${emailMsg}`);
-      await refreshWaitlist();
-    } catch (err) {
-      addToast({
-        title: 'Erro ao liberar',
-        description: err instanceof Error ? err.message : 'Não foi possível liberar este convidado.',
-        variant: 'error',
-      });
-    } finally {
-      setPendingRowKey(null);
-    }
-  };
-
-  const handleResendWaitlistEmail = async (
-    row: AdminWaitlistRow,
-    kind: 'joined' | 'invited'
-  ) => {
-    const key = `${row.email}|${row.feature}|resend-${kind}`;
-    setPendingRowKey(key);
-    try {
-      const prep = await adminPrepareWaitlistEmailResend(row.email, row.feature, kind);
-      const result = await sendWaitlistEmail({
-        kind,
-        email: prep.email,
-        feature: prep.feature,
-        token: prep.accessToken,
-        queuePosition: prep.queuePosition,
-        referralCode: prep.referralCode,
-        referralsCount: prep.referralsCount,
-        inviteExpiresAt: prep.inviteExpiresAt,
-      });
-      setFeedback(
-        result.sent
-          ? `E-mail ${kind === 'joined' ? 'de entrada na fila' : 'de liberação'} reenviado para ${prep.email}. O link do painel mudou — o antigo deixou de valer.`
-          : 'Não foi possível enviar o e-mail agora — tente de novo em instantes.'
-      );
-      await refreshWaitlist();
-    } catch (err) {
-      addToast({
-        title: 'Erro ao reenviar o e-mail',
-        description:
-          err instanceof Error ? err.message : 'Não foi possível reenviar o e-mail.',
-        variant: 'error',
-      });
-    } finally {
-      setPendingRowKey(null);
-    }
-  };
-
-  const handleExtendInvite = async (row: AdminWaitlistRow) => {
-    const key = `${row.email}|${row.feature}|extend`;
-    setPendingRowKey(key);
-    try {
-      const newExpiry = await adminExtendWaitlistInvite(row.email, row.feature, 48);
-      setFeedback(
-        `Prazo de ${row.email} prorrogado por 48h — agora expira em ${formatWaitlistDate(newExpiry)}.`
-      );
-      await refreshWaitlist();
-    } catch (err) {
-      addToast({
-        title: 'Erro ao prorrogar',
-        description:
-          err instanceof Error ? err.message : 'Não foi possível prorrogar o convite.',
-        variant: 'error',
-      });
-    } finally {
-      setPendingRowKey(null);
-    }
-  };
-
-  const handleRemoveWaitlist = async (row: AdminWaitlistRow) => {
-    const key = `${row.email}|${row.feature}`;
-    setPendingRowKey(`${key}|remove`);
-    try {
-      const removed = await adminRemoveWaitlist(row.email, row.feature);
-      setFeedback(
-        removed
-          ? `${row.email} removido da fila.`
-          : `${row.email} já não estava na fila.`
-      );
-      setConfirmRemoveKey(null);
-      await refreshWaitlist();
-    } catch (err) {
-      addToast({
-        title: 'Erro ao remover',
-        description:
-          err instanceof Error ? err.message : 'Não foi possível remover da fila.',
-        variant: 'error',
-      });
-    } finally {
-      setPendingRowKey(null);
-    }
-  };
-
-  const exportFullWaitlistCsv = async () => {
-    setExportingFullCsv(true);
-    try {
-      const all: AdminWaitlistRow[] = [];
-      const pageSize = 100;
-      for (let offset = 0; offset < 10000; offset += pageSize) {
-        const { rows, total } = await adminListWaitlist({
-          status: waitlistStatusFilter === 'all' ? null : waitlistStatusFilter,
-          feature: waitlistFeatureFilter === 'all' ? null : waitlistFeatureFilter,
-          source: waitlistSourceFilter === 'all' ? null : waitlistSourceFilter,
-          search: waitlistSearchDebounced.trim() || null,
-          limit: pageSize,
-          offset,
-        });
-        all.push(...rows);
-        if (rows.length === 0 || all.length >= total) break;
-      }
-      if (all.length === 0) {
-        setFeedback('Nada para exportar com esses filtros.');
-        return;
-      }
-      const esc = (v: string | number | null) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const header =
-        'email,feature,status,queue_position,priority_score,referral_code,referred_by_code,origin,utm_source,utm_medium,utm_campaign,goal,whatsapp,notify_whatsapp,referrals_count,joined_email_sent_at,invited_email_sent_at,created_at,invited_at,invite_expires_at';
-      const lines = all.map((r) =>
-        [
-          r.email,
-          r.feature,
-          r.status,
-          r.queuePosition,
-          r.priorityScore,
-          r.referralCode,
-          r.referredByCode,
-          deriveWaitlistOrigin({
-            utmSource: r.utmSource,
-            utmMedium: r.utmMedium,
-            utmCampaign: r.utmCampaign,
-            referredByCode: r.referredByCode,
-          }).kind,
-          r.utmSource,
-          r.utmMedium,
-          r.utmCampaign,
-          r.goal,
-          r.whatsapp,
-          r.notifyWhatsapp ? 'sim' : 'nao',
-          r.referralsCount,
-          r.joinedEmailSentAt,
-          r.invitedEmailSentAt,
-          r.createdAt,
-          r.invitedAt,
-          r.inviteExpiresAt,
-        ]
-          .map(esc)
-          .join(',')
-      );
-      const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `promptface-fila-completa-${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-      setFeedback(`${all.length} ${all.length === 1 ? 'pessoa exportada' : 'pessoas exportadas'} em CSV.`);
-    } catch (err) {
-      addToast({
-        title: 'Erro ao exportar o CSV',
-        description:
-          err instanceof Error ? err.message : 'Não foi possível exportar a fila.',
-        variant: 'error',
-      });
-    } finally {
-      setExportingFullCsv(false);
-    }
-  };
-
-  const handleToggleLeadpage = async (next: boolean) => {
-    setLeadpageEnabled(next);
-    setSavingLeadpage(true);
-    try {
-      await adminSetWaitlistLeadpageEnabled(next);
-      await refreshConfig();
-      setFeedback(
-        next
-          ? 'Leadpage ativada na raiz (/) para visitantes deslogados.'
-          : 'Leadpage desligada — visitantes deslogados voltam a ver a Home completa.'
-      );
-    } catch (err) {
-      setLeadpageEnabled(!next);
-      addToast({
-        title: 'Erro ao salvar a Leadpage',
-        description:
-          err instanceof Error ? err.message : 'Não foi possível salvar a Leadpage.',
-        variant: 'error',
-      });
-    } finally {
-      setSavingLeadpage(false);
-    }
-  };
-
-  const handleToggleSignupGate = async (next: boolean) => {
-    setSignupGated(next);
-    setSavingSignupGate(true);
-    try {
-      await adminSetSignupWaitlistOnly(next);
-      await refreshConfig();
-      setFeedback(
-        next
-          ? 'Cadastro travado: só e-mails liberados na fila criam conta.'
-          : 'Cadastro aberto para todos — a trava da fila foi desligada.'
-      );
-    } catch (err) {
-      setSignupGated(!next);
-      addToast({
-        title: 'Erro ao salvar a trava de cadastro',
-        description:
-          err instanceof Error ? err.message : 'Não foi possível salvar a trava de cadastro.',
-        variant: 'error',
-      });
-    } finally {
-      setSavingSignupGate(false);
-    }
-  };
-
   const handleSaveGroupUrl = async () => {
     setSavingGroupUrl(true);
     try {
@@ -1154,8 +794,8 @@ export function AdminPage() {
       setGroupUrl(saved ?? '');
       setFeedback(
         saved
-          ? 'Link do grupo salvo — ele já aparece no painel, no card da fila e no e-mail de entrada.'
-          : 'Link do grupo removido — o botão do grupo some do painel, do card e do e-mail.'
+          ? 'Link do grupo VIP salvo e exibido para os usuários.'
+          : 'Link do grupo removido.'
       );
     } catch (err) {
       addToast({
@@ -1169,34 +809,123 @@ export function AdminPage() {
     }
   };
 
-  const exportReleasedCsv = () => {
-    if (lastReleased.length === 0) return;
-    const esc = (v: string | number | null) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const header =
-      'email,feature,referral_code,referrals_count,goal,whatsapp,notify_whatsapp,priority_score,invited_at,invite_expires_at';
-    const lines = lastReleased.map((r) =>
-      [
-        r.email,
-        r.feature,
-        r.referralCode,
-        r.referralsCount,
-        r.goal,
-        r.whatsapp,
-        r.notifyWhatsapp ? 'sim' : 'nao',
-        r.priorityScore,
-        r.invitedAt,
-        r.inviteExpiresAt,
-      ]
-        .map(esc)
-        .join(',')
+  const toggleScenarioOverrideFlag = (
+    scenario: ScenarioItem,
+    flag: 'isFree' | 'isPromptOfTheDay' | 'isProExclusive' | 'status'
+  ) => {
+    if (flag === 'status') {
+      const nextStatus: PromptStatus = scenario.status === 'rascunho' ? 'publicado' : 'rascunho';
+      applyScenarioMetadataOverride(scenario.id, { status: nextStatus });
+      setFeedback(
+        nextStatus === 'rascunho'
+          ? `"${scenario.title}" movido para rascunho.`
+          : `"${scenario.title}" publicado na biblioteca.`
+      );
+      return;
+    }
+    const nextValue = !scenario[flag];
+    applyScenarioMetadataOverride(scenario.id, { [flag]: nextValue });
+    if (flag === 'isPromptOfTheDay' && nextValue) {
+      setFeedback(`"${scenario.title}" definido como Prompt do dia.`);
+    }
+  };
+
+  // BACKEND_INTEGRATION (Muse): Salvar status e prompt entregue na tabela custom_prompt_requests
+  const handleSaveCustomRequestAdmin = (req: CustomPromptRequestItem) => {
+    const draft = requestEdits[req.id] ?? {
+      status: req.status,
+      deliveredPrompt: req.deliveredPrompt ?? '',
+    };
+    const nextRequests = libraryState.customPromptRequests.map((item) =>
+      item.id === req.id
+        ? {
+            ...item,
+            status: draft.status,
+            deliveredPrompt: draft.deliveredPrompt.trim() || undefined,
+          }
+        : item
     );
-    const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `promptface-convidados-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    persistLibraryState({
+      ...libraryState,
+      customPromptRequests: nextRequests,
+    });
+    setFeedback(`Pedido "${req.title}" atualizado.`);
+  };
+
+  // BACKEND_INTEGRATION (Muse): Sincronizar valores de planos e pacotes com tabela plans e Price IDs do Stripe
+  const handleSavePlanPricing = (planId: PaidPlanId) => {
+    const draft = planDrafts[planId];
+    const monthlyPriceBrl = Number(draft.monthlyPriceBrl.replace(',', '.'));
+    const quarterlyDiscountPercent = Number(draft.quarterlyDiscountPercent.replace(',', '.'));
+    const yearlyDiscountPercent = Number(draft.yearlyDiscountPercent.replace(',', '.'));
+    if (!Number.isFinite(monthlyPriceBrl) || monthlyPriceBrl <= 0) {
+      addToast({ title: 'Valor mensal inválido', variant: 'error' });
+      return;
+    }
+    persistLibraryState({
+      ...libraryState,
+      planOverrides: {
+        ...libraryState.planOverrides,
+        [planId]: {
+          monthlyPriceBrl,
+          quarterlyDiscountPercent: Number.isFinite(quarterlyDiscountPercent)
+            ? quarterlyDiscountPercent
+            : 10,
+          yearlyDiscountPercent: Number.isFinite(yearlyDiscountPercent)
+            ? yearlyDiscountPercent
+            : 20,
+        },
+      },
+    });
+    setFeedback(`Preços do plano ${planId.toUpperCase()} salvos para exibição no site.`);
+  };
+
+  const handleSavePackPrice = (packId: string) => {
+    const raw = packDrafts[packId] ?? '';
+    const parsed = Number(raw.replace(',', '.'));
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      addToast({ title: 'Preço do pacote inválido', variant: 'error' });
+      return;
+    }
+    persistLibraryState({
+      ...libraryState,
+      creditPackOverrides: {
+        ...libraryState.creditPackOverrides,
+        [packId]: { priceBrl: parsed },
+      },
+    });
+    setFeedback('Preço do pacote de créditos atualizado.');
+  };
+
+  const handleResetPricingDefaults = () => {
+    persistLibraryState({
+      ...libraryState,
+      planOverrides: {},
+      creditPackOverrides: {},
+    });
+    setPlanDrafts({
+      essencial: {
+        monthlyPriceBrl: String(INITIAL_PLANS[0].priceBrl),
+        quarterlyDiscountPercent: '10',
+        yearlyDiscountPercent: '20',
+      },
+      pro: {
+        monthlyPriceBrl: String(INITIAL_PLANS[1].priceBrl),
+        quarterlyDiscountPercent: '10',
+        yearlyDiscountPercent: '20',
+      },
+      premium: {
+        monthlyPriceBrl: String(INITIAL_PLANS[2].priceBrl),
+        quarterlyDiscountPercent: '10',
+        yearlyDiscountPercent: '20',
+      },
+    });
+    const resetPacks: Record<string, string> = {};
+    for (const pack of CREDIT_PACKS) {
+      resetPacks[pack.id] = String(pack.priceBrl);
+    }
+    setPackDrafts(resetPacks);
+    setFeedback('Preços restaurados para os valores padrão.');
   };
 
   const resetCategoryForm = () => {
@@ -1268,14 +997,6 @@ export function AdminPage() {
     } finally {
       setDeletingCategoryId(null);
     }
-  };
-
-  const updatePlan = async (plan: PlanDefinition, priceBrl: number, creditsMonthly: number, deltaTag: number) => {
-    // Fase 1: edição de cenários e planos pelo painel está pausada — o
-    // catálogo agora vem do código do site (src/shared/catalog.ts).
-    setFeedback(
-      'A edição de cenários e planos pelo painel está pausada nesta fase — o catálogo agora vem do código do site.'
-    );
   };
 
   const handleCreateNotice = async (e: React.FormEvent) => {
@@ -1411,13 +1132,12 @@ export function AdminPage() {
       <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-white/10 pb-4">
         {(
           [
-            ['metricas', 'Estatísticas e Receita'],
+            ['metricas', 'Estatísticas e Biblioteca'],
             ['usuarios', `Usuários (${data.users.length})`],
-            ['cenarios', `Cenários (${data.scenarios.length})`],
-            ['lista-espera', `Lista de espera (${data.waitlistSummary.waiting})`],
-            ['planos', 'Planos e Preços'],
+            ['cenarios', `Biblioteca & Pedidos (${data.scenarios.length})`],
+            ['planos', 'Planos e Pacotes'],
             ['geracoes', 'Consumo de API'],
-            ['avisos', 'Novidades e Avisos'],
+            ['avisos', 'Avisos, VIP e UTMs'],
             ['moderacao', `Moderação (${data.moderationLogs.length})`],
             [
               'manutencao',
@@ -1449,47 +1169,149 @@ export function AdminPage() {
         ))}
       </div>
 
-      {tab === 'metricas' && (
-        <div className="space-y-8">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {[
-              {
-                label: 'MRR (Receita mensal)',
-                val: `R$ ${data.metrics.mrrBrl.toFixed(2).replace('.', ',')}`,
-              },
-              { label: 'Assinaturas ativas', val: String(data.metrics.activeSubscriptions) },
-              { label: 'Cancelamentos', val: String(data.metrics.canceledSubscriptions) },
-              { label: 'Usuários cadastrados', val: String(data.metrics.totalUsers) },
-              { label: 'Gerações hoje', val: String(data.metrics.generationsToday) },
-              { label: 'Total de gerações', val: String(data.metrics.totalGenerations) },
-              { label: 'Custo médio / imagem', val: `US$ ${data.metrics.avgCostUsd.toFixed(3)}` },
-              { label: 'Lista de espera', val: String(data.waitlistCount) },
-            ].map((kpi) => (
-              <div
-                key={kpi.label}
-                className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 shadow-sm dark:shadow-none"
-              >
-                <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">{kpi.label}</p>
-                <p className="mt-2 font-display text-2xl font-bold text-slate-950 dark:text-white font-mono-num">
-                  {kpi.val}
-                </p>
+      {tab === 'metricas' && (() => {
+        const publishedScenarios = mergedScenarios.filter(
+          (s) => s.active !== false && s.status !== 'rascunho'
+        );
+        const totalCopies = mergedScenarios.reduce(
+          (acc, s) => acc + (s.copyCount ?? 0) + (libraryState.copyDeltaByPromptId[s.id] ?? 0),
+          0
+        );
+        const totalFavorites = mergedScenarios.reduce(
+          (acc, s) =>
+            acc + (s.favoriteCount ?? 0) + (libraryState.favoriteDeltaByPromptId[s.id] ?? 0),
+          0
+        );
+        const addedRecently = publishedScenarios.filter((s) => isScenarioNew(s.createdAt)).length;
+        const topCopied = filterAndSortPromptCatalog(mergedScenarios, {
+          sortBy: 'copied',
+          copyDeltas: libraryState.copyDeltaByPromptId,
+          favoriteDeltas: libraryState.favoriteDeltaByPromptId,
+        }).slice(0, 5);
+        const topFavorited = filterAndSortPromptCatalog(mergedScenarios, {
+          sortBy: 'favorited',
+          copyDeltas: libraryState.copyDeltaByPromptId,
+          favoriteDeltas: libraryState.favoriteDeltaByPromptId,
+        }).slice(0, 5);
+        const planCounts = { free: 0, essencial: 0, pro: 0, premium: 0 };
+        for (const u of data.users) {
+          planCounts[normalizePromptPlanTier(u.planId)] += 1;
+        }
+
+        return (
+          <div className="space-y-8">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                {
+                  label: 'MRR (Receita mensal)',
+                  val: `R$ ${data.metrics.mrrBrl.toFixed(2).replace('.', ',')}`,
+                },
+                { label: 'Assinaturas ativas', val: String(data.metrics.activeSubscriptions) },
+                { label: 'Usuários cadastrados', val: String(data.metrics.totalUsers) },
+                { label: 'Prompts ativos', val: String(publishedScenarios.length) },
+                { label: 'Prompts novos (14 dias)', val: String(addedRecently) },
+                { label: 'Total de cópias', val: totalCopies.toLocaleString('pt-BR') },
+                { label: 'Total de favoritos', val: totalFavorites.toLocaleString('pt-BR') },
+                {
+                  label: 'Pedidos sob medida (PREMIUM)',
+                  val: String(libraryState.customPromptRequests.length),
+                },
+              ].map((kpi) => (
+                <div
+                  key={kpi.label}
+                  className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 shadow-sm dark:shadow-none"
+                >
+                  <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">{kpi.label}</p>
+                  <p className="mt-2 font-display text-2xl font-bold text-slate-950 dark:text-white font-mono-num">
+                    {kpi.val}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 space-y-3 shadow-sm dark:shadow-none">
+                <h2 className="font-display text-base font-bold text-slate-950 dark:text-white">
+                  Prompts mais copiados
+                </h2>
+                <ul className="space-y-2 text-xs">
+                  {topCopied.map((s, idx) => {
+                    const count =
+                      (s.copyCount ?? 0) + (libraryState.copyDeltaByPromptId[s.id] ?? 0);
+                    return (
+                      <li key={s.id} className="flex items-center justify-between gap-2">
+                        <span className="truncate text-slate-800 dark:text-[#E4E4E7]">
+                          {idx + 1}. {s.title}
+                        </span>
+                        <span className="font-mono-num font-semibold text-violet-700 dark:text-[#C4B5FD] shrink-0">
+                          {count}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
-            ))}
+
+              <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 space-y-3 shadow-sm dark:shadow-none">
+                <h2 className="font-display text-base font-bold text-slate-950 dark:text-white">
+                  Prompts mais favoritados
+                </h2>
+                <ul className="space-y-2 text-xs">
+                  {topFavorited.map((s, idx) => {
+                    const count =
+                      (s.favoriteCount ?? 0) + (libraryState.favoriteDeltaByPromptId[s.id] ?? 0);
+                    return (
+                      <li key={s.id} className="flex items-center justify-between gap-2">
+                        <span className="truncate text-slate-800 dark:text-[#E4E4E7]">
+                          {idx + 1}. {s.title}
+                        </span>
+                        <span className="font-mono-num font-semibold text-rose-600 dark:text-rose-300 shrink-0">
+                          {count}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+
+              <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 space-y-3 shadow-sm dark:shadow-none">
+                <h2 className="font-display text-base font-bold text-slate-950 dark:text-white">
+                  Cadastros por plano
+                </h2>
+                <div className="space-y-2 text-xs">
+                  {(
+                    [
+                      ['Gratuito', planCounts.free],
+                      ['Essencial', planCounts.essencial],
+                      ['PRO', planCounts.pro],
+                      ['PREMIUM', planCounts.premium],
+                    ] as const
+                  ).map(([label, qty]) => (
+                    <div key={label} className="flex items-center justify-between gap-2">
+                      <span className="text-slate-700 dark:text-[#D4D4D8]">{label}</span>
+                      <span className="font-mono-num font-semibold text-slate-950 dark:text-white">
+                        {qty}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <AdminHealthPanel
+              users={data.users}
+              generations={data.generations}
+              plans={data.plans}
+            />
+
+            <AdminStatsSection
+              dailyStats30d={data.dailyStats30d}
+              users={data.users}
+              generations={data.generations}
+            />
           </div>
-
-          <AdminHealthPanel
-            users={data.users}
-            generations={data.generations}
-            plans={data.plans}
-          />
-
-          <AdminStatsSection
-            dailyStats30d={data.dailyStats30d}
-            users={data.users}
-            generations={data.generations}
-          />
-        </div>
-      )}
+        );
+      })()}
 
       {tab === 'usuarios' && (
         <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] overflow-x-auto shadow-sm dark:shadow-none">
@@ -1508,7 +1330,9 @@ export function AdminPage() {
                 <tr key={u.id}>
                   <td className="py-3 px-4 text-slate-950 dark:text-white">{u.name}</td>
                   <td className="py-3 px-4 text-slate-700 dark:text-[#A1A1AA]">{u.email}</td>
-                  <td className="py-3 px-4 text-xs uppercase text-slate-700 dark:text-[#A1A1AA]">{u.planId}</td>
+                  <td className="py-3 px-4 text-xs font-semibold text-violet-700 dark:text-[#C4B5FD]">
+                    {formatUserPlanLabel(u.planId)}
+                  </td>
                   <td className="py-3 px-4 text-right font-mono-num text-slate-950 dark:text-white">{u.credits}</td>
                   <td className="py-3 px-4 text-right space-x-2">
                     <button
@@ -1542,8 +1366,9 @@ export function AdminPage() {
           <div className="flex flex-wrap gap-2">
             {(
               [
-                ['cenarios', `Cenários (${data.scenarios.length})`],
+                ['cenarios', `Prompts e Cenários (${data.scenarios.length})`],
                 ['categorias', `Categorias (${data.categories.length})`],
+                ['pedidos', `Pedidos sob medida (${libraryState.customPromptRequests.length})`],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -1897,62 +1722,123 @@ export function AdminPage() {
                   <thead className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-[#A1A1AA]">
                     <tr>
                       <th className="py-3 px-4">Capa</th>
-                      <th className="py-3 px-4">Título</th>
-                      <th className="py-3 px-4">Categoria</th>
+                      <th className="py-3 px-4">Prompt / Categoria</th>
+                      <th className="py-3 px-4">Acesso e Destaques</th>
+                      <th className="py-3 px-4">Cópias / Favs</th>
                       <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4">Popular</th>
                       <th className="py-3 px-4 text-right">Ações</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-white/5">
-                    {filteredScenarios.map((s) => (
-                      <tr key={s.id}>
-                        <td className="py-2.5 px-4">
-                          <img
-                            src={s.image}
-                            alt=""
-                            className="w-10 h-12 object-cover rounded-lg border border-slate-300 dark:border-white/15"
-                          />
-                        </td>
-                        <td className="py-2.5 px-4 text-slate-950 dark:text-white">{s.title}</td>
-                        <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">{s.categoryName}</td>
-                        <td className="py-2.5 px-4 text-xs text-slate-950 dark:text-white">
-                          {s.active ? 'Ativo' : 'Desativado'}
-                        </td>
-                        <td className="py-2.5 px-4 text-xs text-slate-950 dark:text-white">
-                          {s.popular ? 'Sim' : 'Não'}
-                        </td>
-                        <td className="py-2.5 px-4 text-right">
-                          <div className="inline-flex flex-wrap justify-end gap-2">
+                    {filteredScenarios.map((s) => {
+                      const copies =
+                        (s.copyCount ?? 0) + (libraryState.copyDeltaByPromptId[s.id] ?? 0);
+                      const favs =
+                        (s.favoriteCount ?? 0) + (libraryState.favoriteDeltaByPromptId[s.id] ?? 0);
+                      const isDraft = s.status === 'rascunho';
+                      return (
+                        <tr key={s.id}>
+                          <td className="py-2.5 px-4">
+                            <img
+                              src={s.image}
+                              alt=""
+                              className="w-10 h-12 object-cover rounded-lg border border-slate-300 dark:border-white/15"
+                            />
+                          </td>
+                          <td className="py-2.5 px-4">
+                            <p className="font-medium text-slate-950 dark:text-white">{s.title}</p>
+                            <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+                              {s.categoryName} · {s.difficulty ?? 'intermediário'}
+                            </p>
+                          </td>
+                          <td className="py-2.5 px-4">
+                            <div className="flex flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => toggleScenarioOverrideFlag(s, 'isFree')}
+                                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+                                  s.isFree
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'border border-slate-300 text-slate-700 hover:border-emerald-500 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white'
+                                }`}
+                              >
+                                <Check className="h-3 w-3" aria-hidden="true" />
+                                <span>Gratuito</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => toggleScenarioOverrideFlag(s, 'isPromptOfTheDay')}
+                                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+                                  s.isPromptOfTheDay
+                                    ? 'bg-amber-500 text-slate-950'
+                                    : 'border border-slate-300 text-slate-700 hover:border-amber-500 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white'
+                                }`}
+                              >
+                                <Star className="h-3 w-3" aria-hidden="true" />
+                                <span>Do dia</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => toggleScenarioOverrideFlag(s, 'isProExclusive')}
+                                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+                                  s.isProExclusive
+                                    ? 'bg-violet-700 text-white'
+                                    : 'border border-slate-300 text-slate-700 hover:border-violet-500 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white'
+                                }`}
+                              >
+                                <Crown className="h-3 w-3" aria-hidden="true" />
+                                <span>PRO</span>
+                              </button>
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-4 text-xs font-mono-num text-slate-700 dark:text-[#D4D4D8]">
+                            {copies} / {favs}
+                          </td>
+                          <td className="py-2.5 px-4">
                             <button
                               type="button"
-                              onClick={() => startEditScenario(s)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-violet-700 text-xs text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15"
+                              onClick={() => toggleScenarioOverrideFlag(s, 'status')}
+                              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                                !isDraft && s.active !== false
+                                  ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                  : 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-[#A1A1AA]'
+                              }`}
                             >
-                              Editar
+                              {s.active === false ? 'Oculto' : isDraft ? 'Rascunho' : 'Publicado'}
                             </button>
-                            <button
-                              type="button"
-                              disabled={togglingScenarioId === s.id}
-                              onClick={() => void toggleScenarioActive(s)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-slate-300 text-xs text-slate-900 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/5 disabled:opacity-60"
-                            >
-                              {togglingScenarioId === s.id && <ButtonSpinner size="xs" />}
-                              <span>{s.active ? 'Desativar' : 'Ativar'}</span>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={deletingScenarioId === s.id}
-                              onClick={() => setPendingDeleteTarget({ type: 'scenario', item: s })}
-                              className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-red-600/50 text-xs text-red-800 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-950/30 disabled:opacity-60"
-                            >
-                              {deletingScenarioId === s.id && <ButtonSpinner size="xs" />}
-                              <span>Excluir</span>
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <div className="inline-flex flex-wrap justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => startEditScenario(s)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-violet-700 text-xs text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15"
+                              >
+                                Editar
+                              </button>
+                              <button
+                                type="button"
+                                disabled={togglingScenarioId === s.id}
+                                onClick={() => void toggleScenarioActive(s)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-slate-300 text-xs text-slate-900 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/5 disabled:opacity-60"
+                              >
+                                {togglingScenarioId === s.id && <ButtonSpinner size="xs" />}
+                                <span>{s.active ? 'Desativar' : 'Ativar'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={deletingScenarioId === s.id}
+                                onClick={() => setPendingDeleteTarget({ type: 'scenario', item: s })}
+                                className="inline-flex items-center gap-1.5 px-3 py-1 rounded border border-red-600/50 text-xs text-red-800 hover:bg-red-50 dark:border-red-500/40 dark:text-red-300 dark:hover:bg-red-950/30 disabled:opacity-60"
+                              >
+                                {deletingScenarioId === s.id && <ButtonSpinner size="xs" />}
+                                <span>Excluir</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                     {filteredScenarios.length === 0 && (
                       <tr>
                         <td colSpan={6} className="py-6 px-4 text-center text-xs text-slate-700 dark:text-[#A1A1AA]">
@@ -2087,6 +1973,93 @@ export function AdminPage() {
             </div>
           )}
 
+          {catalogSubTab === 'pedidos' && (
+            <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none">
+              <div>
+                <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+                  Pedidos de prompt personalizado (PREMIUM)
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+                  Atualize o andamento e cole o prompt pronto para aparecer no Meu Espaço do assinante.
+                </p>
+              </div>
+              {libraryState.customPromptRequests.length === 0 ? (
+                <p className="text-sm text-slate-700 dark:text-[#A1A1AA]">
+                  Nenhum pedido personalizado enviado ainda.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {libraryState.customPromptRequests.map((req) => {
+                    const draft = requestEdits[req.id] ?? {
+                      status: req.status,
+                      deliveredPrompt: req.deliveredPrompt ?? '',
+                    };
+                    return (
+                      <div
+                        key={req.id}
+                        className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-[#0B0B11] p-4 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h3 className="text-sm font-bold text-slate-950 dark:text-white">
+                              {req.title}
+                            </h3>
+                            <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+                              {req.userEmail || 'Assinante PREMIUM'} · {req.monthKey}
+                            </p>
+                          </div>
+                          <select
+                            aria-label={`Status do pedido ${req.title}`}
+                            value={draft.status}
+                            onChange={(e) =>
+                              setRequestEdits((prev) => ({
+                                ...prev,
+                                [req.id]: {
+                                  ...draft,
+                                  status: e.target.value as CustomPromptRequestItem['status'],
+                                },
+                              }))
+                            }
+                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-950 dark:border-white/15 dark:bg-[#17171F] dark:text-white"
+                          >
+                            <option value="pendente">Pendente</option>
+                            <option value="em_producao">Em produção</option>
+                            <option value="entregue">Entregue</option>
+                          </select>
+                        </div>
+                        <p className="text-xs text-slate-700 dark:text-[#D4D4D8]">{req.details}</p>
+                        {req.referenceStyle && (
+                          <p className="text-[11px] text-slate-600 dark:text-[#A1A1AA]">
+                            Estilo preferido: {req.referenceStyle}
+                          </p>
+                        )}
+                        <textarea
+                          rows={2}
+                          value={draft.deliveredPrompt}
+                          onChange={(e) =>
+                            setRequestEdits((prev) => ({
+                              ...prev,
+                              [req.id]: { ...draft, deliveredPrompt: e.target.value },
+                            }))
+                          }
+                          placeholder="Cole aqui o prompt estruturado pronto para entregar ao cliente..."
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-950 dark:border-white/15 dark:bg-[#08080C] dark:text-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleSaveCustomRequestAdmin(req)}
+                          className="px-4 py-2 rounded-xl bg-[#7C3AED] text-xs font-semibold text-white hover:bg-[#6D28D9]"
+                        >
+                          Salvar entrega
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           {scenarioModalOpen && (
             <div
               role="dialog"
@@ -2213,10 +2186,6 @@ export function AdminPage() {
                           />
                         )}
                       </div>
-                      <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                        A imagem enviada é comprimida e vai para o Storage do site. Use o botão
-                        "Enviar foto e descrever" acima para a IA preencher os campos da foto.
-                      </p>
                     </div>
                     <div>
                       <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Roupa padrão</label>
@@ -2268,7 +2237,95 @@ export function AdminPage() {
                         className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
                       />
                     </div>
-                    <div className="flex items-center gap-6">
+                    <div>
+                      <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Nível de detalhe</label>
+                      <select
+                        value={scenarioForm.difficulty}
+                        onChange={(e) =>
+                          setScenarioForm((f) => ({
+                            ...f,
+                            difficulty: e.target.value as PromptDifficulty,
+                          }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                      >
+                        <option value="iniciante">Iniciante</option>
+                        <option value="intermediário">Intermediário</option>
+                        <option value="avançado">Avançado</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Status de publicação</label>
+                      <select
+                        value={scenarioForm.status}
+                        onChange={(e) =>
+                          setScenarioForm((f) => ({ ...f, status: e.target.value as PromptStatus }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                      >
+                        <option value="publicado">Publicado</option>
+                        <option value="rascunho">Rascunho</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">Ordem de exibição</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={9999}
+                        value={scenarioForm.order}
+                        onChange={(e) =>
+                          setScenarioForm((f) => ({ ...f, order: Number(e.target.value) || 99 }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">
+                        Tags da biblioteca (separadas por vírgula)
+                      </label>
+                      <input
+                        type="text"
+                        value={scenarioForm.tagsInput}
+                        onChange={(e) =>
+                          setScenarioForm((f) => ({ ...f, tagsInput: e.target.value }))
+                        }
+                        placeholder="Ex.: editorial, noite, terno, leica"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                      />
+                    </div>
+                    <div className="md:col-span-2 flex flex-wrap items-center gap-4 pt-1">
+                      <label className="inline-flex items-center gap-2 text-xs text-slate-900 dark:text-white cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={scenarioForm.isFree}
+                          onChange={(e) => setScenarioForm((f) => ({ ...f, isFree: e.target.checked }))}
+                          className="h-4 w-4 accent-[#7C3AED]"
+                        />
+                        Prompt gratuito
+                      </label>
+                      <label className="inline-flex items-center gap-2 text-xs text-slate-900 dark:text-white cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={scenarioForm.isPromptOfTheDay}
+                          onChange={(e) =>
+                            setScenarioForm((f) => ({ ...f, isPromptOfTheDay: e.target.checked }))
+                          }
+                          className="h-4 w-4 accent-[#7C3AED]"
+                        />
+                        Prompt do dia
+                      </label>
+                      <label className="inline-flex items-center gap-2 text-xs text-slate-900 dark:text-white cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={scenarioForm.isProExclusive}
+                          onChange={(e) =>
+                            setScenarioForm((f) => ({ ...f, isProExclusive: e.target.checked }))
+                          }
+                          className="h-4 w-4 accent-[#7C3AED]"
+                        />
+                        Exclusivo PRO/PREMIUM
+                      </label>
                       <label className="inline-flex items-center gap-2 text-xs text-slate-900 dark:text-white cursor-pointer">
                         <input
                           type="checkbox"
@@ -2315,812 +2372,205 @@ export function AdminPage() {
         </div>
       )}
 
-      {tab === 'lista-espera' && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-            {(() => {
-              const total =
-                data.waitlistSummary.waiting +
-                data.waitlistSummary.invited +
-                data.waitlistSummary.activated +
-                data.waitlistSummary.expired;
-              const released =
-                data.waitlistSummary.invited +
-                data.waitlistSummary.activated +
-                data.waitlistSummary.expired;
-              const activationRate =
-                released > 0
-                  ? Math.round((data.waitlistSummary.activated / released) * 100)
-                  : 0;
-              return [
-                { label: 'Aguardando', val: String(data.waitlistSummary.waiting) },
-                { label: 'Convidados', val: String(data.waitlistSummary.invited) },
-                { label: 'Ativados', val: String(data.waitlistSummary.activated) },
-                { label: 'Expirados', val: String(data.waitlistSummary.expired) },
-                { label: 'Total na fila', val: String(total) },
-                { label: 'Taxa de ativação', val: `${activationRate}%` },
-              ];
-            })().map((kpi) => (
-              <div
-                key={kpi.label}
-                className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-4 shadow-sm dark:shadow-none"
-              >
-                <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">{kpi.label}</p>
-                <p className="mt-1 font-display text-2xl font-bold text-slate-950 dark:text-white">
-                  {kpi.val}
-                </p>
-              </div>
-            ))}
+      {tab === 'planos' && (
+        <div className="space-y-8">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-5 shadow-sm dark:shadow-none">
+            <div>
+              <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+                Preços e descontos da biblioteca de prompts
+              </h2>
+              <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                Ajuste os valores mensais e descontos trimestral/anual dos planos e pacotes avulsos (modo demonstração local até integração Stripe no back-end).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleResetPricingDefaults}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/10"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Restaurar padrões</span>
+            </button>
           </div>
 
-          {data.waitlistSummary.byFeature.length > 0 && (
-            <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-4 shadow-sm dark:shadow-none">
-              <ul className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                {data.waitlistSummary.byFeature.map((f) => (
-                  <li key={f.feature}>
-                    <strong className="text-slate-950 dark:text-white">
-                      {f.feature === 'generation' ? 'Geração' : f.feature === 'payments' ? 'Pagamentos' : f.feature}
-                    </strong>
-                    {': '}
-                    {f.waiting} aguardando · {f.invited} convidados · {f.activated} ativados
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <div className="rounded-2xl border border-violet-300/70 bg-violet-50/70 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/10 p-6 space-y-4 shadow-sm dark:shadow-none">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
-                  Liberar próximo lote
-                </h2>
-                <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                  Libera os próximos da fila por prioridade (maior pontuação, depois os mais antigos).
-                  Quem for liberado tem 48h para entrar e ativar — e resgata o bônus das indicações
-                  (+10 créditos com 3 amigos, +20 com 5).
-                </p>
-              </div>
-              <span className="inline-flex shrink-0 px-2.5 py-1 rounded-full bg-violet-600/10 text-violet-800 dark:text-[#C4B5FD] text-xs font-semibold">
-                {data.waitlistSummary.waiting} aguardando
-              </span>
-            </div>
-            <div className="flex flex-wrap items-end gap-3">
-              <div>
-                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">
-                  Fila
-                </label>
-                <select
-                  value={releaseFeatureFilter}
-                  onChange={(e) =>
-                    setReleaseFeatureFilter(e.target.value as 'all' | 'generation' | 'payments')
-                  }
-                  className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {INITIAL_PLANS.map((basePlan) => {
+              const effective = getEffectivePlanDefinition(
+                basePlan,
+                libraryState.planOverrides[basePlan.id]
+              );
+              const draft = planDrafts[basePlan.id];
+              return (
+                <div
+                  key={basePlan.id}
+                  className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none"
                 >
-                  <option value="all">Todas as filas</option>
-                  <option value="generation">Geração (Leadpage / Criar)</option>
-                  <option value="payments">Pagamentos (Home / Planos)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs text-slate-700 dark:text-[#A1A1AA] mb-1">
-                  Quantidade
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={500}
-                  value={releaseLimit}
-                  onChange={(e) => setReleaseLimit(e.target.value)}
-                  className="w-24 px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
-                />
-              </div>
-              <button
-                type="button"
-                disabled={releasingBatch}
-                onClick={() => void handleReleaseBatch()}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white disabled:opacity-60"
-              >
-                {releasingBatch && <ButtonSpinner size="sm" />}
-                <span>{releasingBatch ? 'Liberando...' : 'Liberar próximo lote'}</span>
-              </button>
-              {lastReleased.length > 0 && (
-                <button
-                  type="button"
-                  onClick={exportReleasedCsv}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white"
-                >
-                  Exportar CSV dos liberados ({lastReleased.length})
-                </button>
-              )}
-            </div>
-            <div className="rounded-xl border border-violet-200/70 bg-white/80 dark:border-white/10 dark:bg-[#17171F]/70 p-4">
-              <p className="text-xs font-semibold text-slate-950 dark:text-white">
-                Quem entra neste lote
-              </p>
-              {loadingPreview ? (
-                <p className="mt-2 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                  Carregando prévia…
-                </p>
-              ) : releasePreview.length === 0 ? (
-                <p className="mt-2 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                  Ninguém aguardando nesta fila.
-                </p>
-              ) : (
-                <ul className="mt-2 space-y-1.5">
-                  {releasePreview.map((r) => (
-                    <li
-                      key={`${r.email}|${r.feature}`}
-                      className="flex flex-wrap items-center justify-between gap-2 text-sm"
-                    >
-                      <span className="text-slate-950 dark:text-white">{r.email}</span>
-                      <span className="flex items-center gap-2 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                        <span>
-                          #{r.queuePosition ?? '—'} · {r.priorityScore} pts
-                        </span>
-                        <WaitlistOriginCell row={r} />
-                      </span>
-                    </li>
-                  ))}
-                  {releaseLimitNumber > releasePreview.length && (
-                    <li className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-                      + {releaseLimitNumber - releasePreview.length}{' '}
-                      {releaseLimitNumber - releasePreview.length === 1
-                        ? 'pessoa neste lote'
-                        : 'pessoas neste lote'}
-                    </li>
-                  )}
-                </ul>
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-5 shadow-sm dark:shadow-none">
-            <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
-              Origens e conversão
-            </h2>
-            {data.waitlistSummary.byOrigin.length === 0 ? (
-              <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-                Nenhuma inscrição com origem registrada ainda.
-              </p>
-            ) : (
-              <div className="space-y-4">
-                {data.waitlistSummary.byOrigin.map((o) => {
-                  const total = o.waiting + o.invited + o.activated + o.expired;
-                  const released = o.invited + o.activated + o.expired;
-                  const conversion =
-                    released > 0 ? Math.round((o.activated / released) * 100) : 0;
-                  const max = Math.max(total, 1);
-                  return (
-                    <div key={o.origin} className="space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                        <span className="flex items-center gap-2">
-                          <span
-                            className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${waitlistOriginBadge(o.origin)}`}
-                          >
-                            {waitlistOriginLabel(o.origin)}
-                          </span>
-                          <strong className="text-slate-950 dark:text-white">
-                            {total} {total === 1 ? 'pessoa' : 'pessoas'}
-                          </strong>
-                        </span>
-                        <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-                          {conversion}% dos liberados ativaram
-                        </span>
-                      </div>
-                      <div
-                        className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10"
-                        role="img"
-                        aria-label={`${o.waiting} aguardando, ${o.invited} convidados, ${o.activated} ativados, ${o.expired} expirados`}
-                      >
-                        <div
-                          className="bg-amber-400"
-                          style={{ width: `${(o.waiting / max) * 100}%` }}
-                        />
-                        <div
-                          className="bg-sky-400"
-                          style={{ width: `${(o.invited / max) * 100}%` }}
-                        />
-                        <div
-                          className="bg-emerald-500"
-                          style={{ width: `${(o.activated / max) * 100}%` }}
-                        />
-                        <div
-                          className="bg-slate-400"
-                          style={{ width: `${(o.expired / max) * 100}%` }}
-                        />
-                      </div>
-                      <p className="text-[11px] text-slate-700 dark:text-[#A1A1AA]">
-                        {o.waiting} aguardando · {o.invited} convidados · {o.activated} ativados
-                        {' · '}
-                        {o.expired} expirados
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+                        {basePlan.name}
+                      </h3>
+                      <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+                        {basePlan.audience}
                       </p>
                     </div>
-                  );
-                })}
-                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-700 dark:text-[#A1A1AA]">
-                  <span className="flex items-center gap-1.5">
-                    <span className="inline-block w-2.5 h-2.5 rounded-full bg-amber-400" />
-                    Aguardando
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="inline-block w-2.5 h-2.5 rounded-full bg-sky-400" />
-                    Convidados
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                    Ativados
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="inline-block w-2.5 h-2.5 rounded-full bg-slate-400" />
-                    Expirados
-                  </span>
+                    {basePlan.badge && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-violet-100 text-violet-900 dark:bg-[#7C3AED]/20 dark:text-[#C4B5FD] text-[11px] font-semibold">
+                        <Crown className="w-3 h-3" />
+                        <span>{basePlan.badge}</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 dark:bg-[#0B0B10] border border-slate-200 dark:border-white/10 p-3 space-y-1 text-xs text-slate-700 dark:text-[#A1A1AA] font-mono-num">
+                    <p>
+                      Mensal:{' '}
+                      <strong className="text-slate-950 dark:text-white">
+                        {effective.priceFormatted}
+                      </strong>
+                    </p>
+                    <p>
+                      Trimestral: R$ {effective.quarterlyPriceBrl.toFixed(2).replace('.', ',')} (
+                      {Math.round(Number(draft.quarterlyDiscountPercent || 0))}% OFF)
+                    </p>
+                    <p>
+                      Anual: R$ {effective.yearlyPriceBrl.toFixed(2).replace('.', ',')} (
+                      {Math.round(Number(draft.yearlyDiscountPercent || 0))}% OFF)
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-700 dark:text-[#A1A1AA] mb-1">
+                        Valor mensal (R$)
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.monthlyPriceBrl}
+                        onChange={(e) =>
+                          setPlanDrafts((prev) => ({
+                            ...prev,
+                            [basePlan.id]: {
+                              ...prev[basePlan.id],
+                              monthlyPriceBrl: e.target.value,
+                            },
+                          }))
+                        }
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-700 dark:text-[#A1A1AA] mb-1">
+                          Desc. trimestral (%)
+                        </label>
+                        <input
+                          type="text"
+                          value={draft.quarterlyDiscountPercent}
+                          onChange={(e) =>
+                            setPlanDrafts((prev) => ({
+                              ...prev,
+                              [basePlan.id]: {
+                                ...prev[basePlan.id],
+                                quarterlyDiscountPercent: e.target.value,
+                              },
+                            }))
+                          }
+                          className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-slate-700 dark:text-[#A1A1AA] mb-1">
+                          Desc. anual (%)
+                        </label>
+                        <input
+                          type="text"
+                          value={draft.yearlyDiscountPercent}
+                          onChange={(e) =>
+                            setPlanDrafts((prev) => ({
+                              ...prev,
+                              [basePlan.id]: {
+                                ...prev[basePlan.id],
+                                yearlyDiscountPercent: e.target.value,
+                              },
+                            }))
+                          }
+                          className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSavePlanPricing(basePlan.id)}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>Salvar plano {basePlan.name}</span>
+                  </button>
                 </div>
-              </div>
-            )}
-
-            <div className="border-t border-slate-200 dark:border-white/10 pt-4">
-              <h3 className="text-sm font-semibold text-slate-950 dark:text-white">
-                Origens que mais trazem gente
-              </h3>
-              {data.waitlistSummary.topSources.length === 0 ? (
-                <p className="mt-2 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                  Nenhuma inscrição com origem registrada ainda.
-                </p>
-              ) : (
-                <ul className="mt-3 space-y-2 text-sm">
-                  {data.waitlistSummary.topSources.map((t) => {
-                    const max = Math.max(
-                      ...data.waitlistSummary.topSources.map((s) => s.count),
-                      1
-                    );
-                    return (
-                      <li key={t.source} className="space-y-1">
-                        <span className="flex items-center justify-between gap-3 text-slate-950 dark:text-white">
-                          <span>{t.source}</span>
-                          <span className="font-mono-num text-xs text-slate-700 dark:text-[#A1A1AA]">
-                            {t.count}
-                          </span>
-                        </span>
-                        <span className="block h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
-                          <span
-                            className="block h-full rounded-full bg-gradient-to-r from-[#A855F7] to-[#EC4899]"
-                            style={{ width: `${(t.count / max) * 100}%` }}
-                          />
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-slate-200 dark:border-white/10 pt-4 text-center">
-              {[
-                {
-                  label: 'e-mails "entrou na fila" enviados',
-                  val: data.waitlistSummary.emailStats.joinedSent,
-                },
-                {
-                  label: 'e-mails de liberação enviados',
-                  val: data.waitlistSummary.emailStats.invitedSent,
-                },
-                {
-                  label: 'sem e-mail de entrada',
-                  val: data.waitlistSummary.emailStats.joinedPending,
-                },
-                {
-                  label: 'convidados sem e-mail de liberação',
-                  val: data.waitlistSummary.emailStats.invitedPending,
-                },
-              ].map((s) => (
-                <div key={s.label}>
-                  <p className="font-display text-xl font-bold text-slate-950 dark:text-white">
-                    {s.val}
-                  </p>
-                  <p className="mt-0.5 text-[11px] leading-tight text-slate-700 dark:text-[#A1A1AA]">
-                    {s.label}
-                  </p>
-                </div>
-              ))}
-            </div>
+              );
+            })}
           </div>
 
-          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-5 shadow-sm dark:shadow-none">
-            <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
-              Controles gerais
-            </h2>
-            <div className="space-y-3">
-              <h3 className="text-sm font-semibold text-slate-950 dark:text-white">
-                Leadpage na raiz (/)
+          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none">
+            <div>
+              <h3 className="font-display text-base font-bold text-slate-950 dark:text-white">
+                Pacotes avulsos de créditos (Criar prompt)
               </h3>
-              <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-                Quando ligada, visitantes deslogados veem a Leadpage de pré-lançamento na raiz
-                em vez da Home completa. Desligue no dia do lançamento oficial — sem mexer no código.
-              </p>
-              <label className="flex items-center gap-3 text-sm text-slate-950 dark:text-white cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={leadpageEnabled}
-                  disabled={savingLeadpage}
-                  onChange={(e) => void handleToggleLeadpage(e.target.checked)}
-                  className="w-5 h-5 accent-[#7C3AED]"
-                />
-                <span>{leadpageEnabled ? 'Leadpage ativa' : 'Leadpage desligada'}</span>
-                {savingLeadpage && <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">Salvando...</span>}
-              </label>
-              <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-                A chave já está salva no banco; ela passa a valer quando o modo Leadpage estiver
-                no código do site (ainda não chegou no GitHub).
+              <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                Planos da biblioteca não incluem créditos mensais. Assinantes PREMIUM recebem 10% de desconto automático na exibição desses pacotes.
               </p>
             </div>
-            <div className="space-y-3 border-t border-slate-200 dark:border-white/10 pt-5">
-              <h3 className="text-sm font-semibold text-slate-950 dark:text-white">
-                Cadastro só para convidados
-              </h3>
-              <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-                Enquanto ligado, só e-mails liberados na fila (status convidado, dentro das
-                48h) conseguem criar conta — o resto vê o aviso no /login. Desligue no
-                lançamento oficial para abrir o cadastro para todos.
-              </p>
-              <label className="flex items-center gap-3 text-sm text-slate-950 dark:text-white cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={signupGated}
-                  disabled={savingSignupGate}
-                  onChange={(e) => void handleToggleSignupGate(e.target.checked)}
-                  className="w-5 h-5 accent-[#7C3AED]"
-                />
-                <span>{signupGated ? 'Cadastro travado (só convidados)' : 'Cadastro aberto'}</span>
-                {savingSignupGate && <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">Salvando...</span>}
-              </label>
-            </div>
-            <div className="space-y-3 border-t border-slate-200 dark:border-white/10 pt-5">
-              <h3 className="text-sm font-semibold text-slate-950 dark:text-white">
-                Grupo de WhatsApp da fila
-              </h3>
-              <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-                Link de convite do grupo fechado “PromptFace | Acesso VIP”. Ele aparece no painel
-                pessoal, no card da fila e no e-mail de entrada — para a pessoa escolher ser
-                avisada por lá em vez de só por e-mail. Vazio esconde o botão em todos os lugares.
-              </p>
-              <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="url"
-                  value={groupUrl}
-                  onChange={(e) => setGroupUrl(e.target.value)}
-                  placeholder="https://chat.whatsapp.com/..."
-                  aria-label="Link do grupo de WhatsApp"
-                  className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs text-slate-800 dark:border-white/15 dark:bg-[#08080C] dark:text-[#E4E4E7]"
-                />
-                <button
-                  type="button"
-                  disabled={savingGroupUrl}
-                  onClick={() => void handleSaveGroupUrl()}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#7C3AED] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#6D28D9] disabled:opacity-60 whitespace-nowrap transition-colors"
-                >
-                  {savingGroupUrl ? 'Salvando...' : 'Salvar link'}
-                </button>
-              </div>
-              {config.whatsappGroupUrl && (
-                <a
-                  href={config.whatsappGroupUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block text-xs font-semibold text-violet-700 hover:underline dark:text-[#A855F7]"
-                >
-                  Abrir grupo ↗
-                </a>
-              )}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {CREDIT_PACKS.map((pack) => {
+                const effectivePack = getEffectiveCreditPack(
+                  pack,
+                  libraryState.creditPackOverrides[pack.id]
+                );
+                return (
+                  <div
+                    key={pack.id}
+                    className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0B0B10] p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-display text-base font-bold text-slate-950 dark:text-white">
+                        {pack.credits} créditos
+                      </span>
+                      <span className="font-mono-num text-sm font-semibold text-violet-700 dark:text-[#C4B5FD]">
+                        {effectivePack.priceFormatted}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+                      {pack.description}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        aria-label={`Preço do pacote de ${pack.credits} créditos`}
+                        value={packDrafts[pack.id] ?? String(pack.priceBrl)}
+                        onChange={(e) =>
+                          setPackDrafts((prev) => ({
+                            ...prev,
+                            [pack.id]: e.target.value,
+                          }))
+                        }
+                        className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 dark:bg-[#17171F] dark:border-white/15 dark:text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleSavePackPrice(pack.id)}
+                        className="px-3.5 py-2 rounded-xl border border-violet-600 text-xs font-semibold text-violet-800 hover:bg-violet-50 dark:border-[#8B5CF6]/50 dark:text-[#C4B5FD] dark:hover:bg-[#7C3AED]/20 dark:hover:text-white"
+                      >
+                        Salvar
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
-
-          <UtmLinkBuilder />
-
-              <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
-                Pessoas na fila
-              </h2>
-              <button
-                type="button"
-                disabled={exportingFullCsv || waitlistTotal === 0}
-                onClick={() => void exportFullWaitlistCsv()}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white disabled:opacity-60"
-              >
-                {exportingFullCsv
-                  ? 'Exportando…'
-                  : `Exportar CSV completo (${waitlistTotal})`}
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <input
-                type="search"
-                value={waitlistSearch}
-                onChange={(e) => {
-                  setWaitlistSearch(e.target.value);
-                  setWaitlistPage(0);
-                }}
-                placeholder="Buscar por e-mail…"
-                aria-label="Buscar por e-mail"
-                className="min-w-52 flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 placeholder:text-slate-400 dark:bg-[#08080C] dark:border-white/15 dark:text-white dark:placeholder:text-[#71717A]"
-              />
-              <select
-                value={waitlistStatusFilter}
-                onChange={(e) => {
-                  setWaitlistStatusFilter(
-                    e.target.value as 'all' | 'waiting' | 'invited' | 'activated' | 'expired'
-                  );
-                  setWaitlistPage(0);
-                }}
-                aria-label="Filtrar por status"
-                className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
-              >
-                <option value="all">Todos os status</option>
-                <option value="waiting">Aguardando</option>
-                <option value="invited">Convidados</option>
-                <option value="activated">Ativados</option>
-                <option value="expired">Expirados</option>
-              </select>
-              <select
-                value={waitlistFeatureFilter}
-                onChange={(e) => {
-                  setWaitlistFeatureFilter(
-                    e.target.value as 'all' | 'generation' | 'payments' | 'general'
-                  );
-                  setWaitlistPage(0);
-                }}
-                aria-label="Filtrar por fila"
-                className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
-              >
-                <option value="all">Todas as filas</option>
-                <option value="generation">Geração</option>
-                <option value="payments">Pagamentos</option>
-                <option value="general">Geral</option>
-              </select>
-              <select
-                value={waitlistSourceFilter}
-                onChange={(e) => {
-                  setWaitlistSourceFilter(
-                    e.target.value as 'all' | 'whatsapp' | 'invite' | 'utm' | 'direct'
-                  );
-                  setWaitlistPage(0);
-                }}
-                aria-label="Filtrar por origem"
-                className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"
-              >
-                <option value="all">Todas as origens</option>
-                <option value="whatsapp">WhatsApp</option>
-                <option value="invite">Convite</option>
-                <option value="utm">UTM / campanha</option>
-                <option value="direct">Direto</option>
-              </select>
-            </div>
-            <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-              {loadingWaitlist
-                ? 'Carregando…'
-                : `${waitlistTotal} ${waitlistTotal === 1 ? 'pessoa' : 'pessoas'} · página ${waitlistPage + 1} de ${Math.max(1, Math.ceil(waitlistTotal / WAITLIST_PAGE_SIZE))}`}
-            </p>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[1080px] text-left text-sm">
-                <thead className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                  <tr>
-                    <th className="py-3 px-4 whitespace-nowrap">E-mail</th>
-                    <th className="py-3 px-4 whitespace-nowrap">Pos.</th>
-                    <th className="py-3 px-4 whitespace-nowrap">Pontos</th>
-                    <th className="py-3 px-4 whitespace-nowrap">Status</th>
-                    <th className="py-3 px-4 whitespace-nowrap">Fila</th>
-                    <th className="py-3 px-4 whitespace-nowrap">Origem</th>
-                    <th className="py-3 px-4 whitespace-nowrap">Indicado por</th>
-                    <th className="py-3 px-4 whitespace-nowrap">Objetivo</th>
-                    <th className="py-3 px-4 whitespace-nowrap">WhatsApp</th>
-                    <th className="py-3 px-4 whitespace-nowrap">E-mails</th>
-                    <th className="py-3 px-4 whitespace-nowrap">Expira em</th>
-                    <th className="py-3 px-4 whitespace-nowrap">Ações</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-white/5">
-                  {loadingWaitlist ? (
-                    <tr>
-                      <td colSpan={12} className="py-6 px-4 text-center text-xs text-slate-700 dark:text-[#A1A1AA]">
-                        Carregando pessoas da fila…
-                      </td>
-                    </tr>
-                  ) : waitlistRows.length === 0 ? (
-                    <tr>
-                      <td colSpan={12} className="py-6 px-4 text-center text-xs text-slate-700 dark:text-[#A1A1AA]">
-                        Ninguém na fila com esses filtros.
-                      </td>
-                    </tr>
-                  ) : (
-                    waitlistRows.map((row) => {
-                      const rowKey = `${row.email}|${row.feature}`;
-                      const expired =
-                        row.status === 'invited' &&
-                        row.inviteExpiresAt !== null &&
-                        new Date(row.inviteExpiresAt).getTime() < Date.now();
-                      return (
-                        <tr key={rowKey}>
-                          <td className="py-2.5 px-4 text-slate-950 dark:text-white">
-                            <span
-                              className="block max-w-[190px] truncate"
-                              title={row.email}
-                            >
-                              {row.email}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-4 text-xs text-slate-950 dark:text-white">
-                            {row.queuePosition ?? '—'}
-                          </td>
-                          <td className="py-2.5 px-4 text-xs text-slate-950 dark:text-white">
-                            {row.priorityScore}
-                          </td>
-                          <td className="py-2.5 px-4">
-                            <span
-                              className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${waitlistStatusBadge(row.status)}`}
-                            >
-                              {waitlistStatusLabel(row.status)}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                            {waitlistFeatureLabel(row.feature)}
-                          </td>
-                          <td className="py-2.5 px-4">
-                            <WaitlistOriginCell row={row} />
-                          </td>
-                          <td className="py-2.5 px-4 text-xs font-mono-num text-slate-700 dark:text-[#A1A1AA]">
-                            {row.referredByCode ?? '—'}
-                          </td>
-                          <td className="py-2.5 px-4 text-xs whitespace-nowrap text-slate-700 dark:text-[#A1A1AA]">
-                            {waitlistGoalLabel(row.goal)}
-                          </td>
-                          <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                            <span className="flex flex-col gap-0.5">
-                              <span className="whitespace-nowrap">{row.whatsapp ?? '—'}</span>
-                              {row.notifyWhatsapp && (
-                                <span className="inline-flex w-fit px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-300 text-[11px] font-semibold">
-                                  Aviso autorizado
-                                </span>
-                              )}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-4 text-[11px] leading-relaxed">
-                            <span className="flex flex-col gap-0.5">
-                              <span
-                                className={
-                                  row.joinedEmailSentAt
-                                    ? 'whitespace-nowrap text-emerald-700 dark:text-emerald-300'
-                                    : 'whitespace-nowrap text-slate-500 dark:text-[#A1A1AA]'
-                                }
-                              >
-                                {row.joinedEmailSentAt ? '✓ Entrada enviada' : '○ Entrada pendente'}
-                              </span>
-                              <span
-                                className={
-                                  row.invitedEmailSentAt
-                                    ? 'whitespace-nowrap text-emerald-700 dark:text-emerald-300'
-                                    : 'whitespace-nowrap text-slate-500 dark:text-[#A1A1AA]'
-                                }
-                              >
-                                {row.invitedEmailSentAt
-                                  ? '✓ Liberação enviada'
-                                  : row.status === 'invited'
-                                    ? '○ Liberação pendente'
-                                    : '—'}
-                              </span>
-                            </span>
-                          </td>
-                          <td
-                            className={`py-2.5 px-4 text-xs whitespace-nowrap ${
-                              expired
-                                ? 'font-semibold text-red-600 dark:text-red-400'
-                                : 'text-slate-700 dark:text-[#A1A1AA]'
-                            }`}
-                          >
-                            {row.status === 'invited'
-                              ? `${expired ? 'Expirou em ' : ''}${formatWaitlistDate(row.inviteExpiresAt)}`
-                              : '—'}
-                          </td>
-                          <td className="py-2.5 px-4">
-                            <span className="flex min-w-[136px] flex-col items-stretch gap-1.5">
-                              {row.status === 'waiting' && (
-                                <button
-                                  type="button"
-                                  disabled={pendingRowKey !== null}
-                                  onClick={() => void handleReleaseOne(row)}
-                                  className="inline-flex items-center justify-center whitespace-nowrap rounded-lg bg-violet-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
-                                >
-                                  {pendingRowKey === `${rowKey}|release`
-                                    ? 'Liberando…'
-                                    : 'Liberar'}
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                disabled={pendingRowKey !== null}
-                                onClick={() => void handleResendWaitlistEmail(row, 'joined')}
-                                className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-slate-400 hover:text-slate-950 disabled:opacity-50 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:border-white/30 dark:hover:text-white"
-                              >
-                                {pendingRowKey === `${rowKey}|resend-joined`
-                                  ? 'Enviando…'
-                                  : 'Reenviar e-mail 1'}
-                              </button>
-                              {row.status === 'invited' && (
-                                <>
-                                  <button
-                                    type="button"
-                                    disabled={pendingRowKey !== null}
-                                    onClick={() => void handleResendWaitlistEmail(row, 'invited')}
-                                    className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-slate-400 hover:text-slate-950 disabled:opacity-50 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:border-white/30 dark:hover:text-white"
-                                  >
-                                    {pendingRowKey === `${rowKey}|resend-invited`
-                                      ? 'Enviando…'
-                                      : 'Reenviar e-mail 2'}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={pendingRowKey !== null}
-                                    onClick={() => void handleExtendInvite(row)}
-                                    className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-slate-400 hover:text-slate-950 disabled:opacity-50 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:border-white/30 dark:hover:text-white"
-                                  >
-                                    {pendingRowKey === `${rowKey}|extend`
-                                      ? 'Prorrogando…'
-                                      : '+48h'}
-                                  </button>
-                                </>
-                              )}
-                              {confirmRemoveKey === rowKey ? (
-                                <span className="flex items-center gap-2">
-                                  <button
-                                    type="button"
-                                    disabled={pendingRowKey !== null}
-                                    onClick={() => void handleRemoveWaitlist(row)}
-                                    className="inline-flex items-center justify-center whitespace-nowrap rounded-lg bg-red-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-red-700 disabled:opacity-50"
-                                  >
-                                    Confirmar
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmRemoveKey(null)}
-                                    className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-slate-300 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-slate-400 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:border-white/30 dark:hover:text-white"
-                                  >
-                                    Cancelar
-                                  </button>
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={pendingRowKey !== null}
-                                  onClick={() => setConfirmRemoveKey(rowKey)}
-                                  className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-red-300 px-2.5 py-1.5 text-[11px] font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-red-500/40 dark:text-red-400 dark:hover:bg-red-500/10"
-                                >
-                                  Remover
-                                </button>
-                              )}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <button
-                type="button"
-                disabled={waitlistPage === 0 || loadingWaitlist}
-                onClick={() => setWaitlistPage((p) => Math.max(0, p - 1))}
-                className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white disabled:opacity-50"
-              >
-                ← Anterior
-              </button>
-              <span className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-                Página {waitlistPage + 1} de{' '}
-                {Math.max(1, Math.ceil(waitlistTotal / WAITLIST_PAGE_SIZE))}
-              </span>
-              <button
-                type="button"
-                disabled={
-                  loadingWaitlist ||
-                  waitlistPage + 1 >= Math.ceil(waitlistTotal / WAITLIST_PAGE_SIZE)
-                }
-                onClick={() => setWaitlistPage((p) => p + 1)}
-                className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white disabled:opacity-50"
-              >
-                Próxima →
-              </button>
-            </div>
-          </div>
-
-          {lastReleased.length > 0 && (
-            <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] overflow-x-auto shadow-sm dark:shadow-none">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 dark:border-white/10 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                  <tr>
-                    <th className="py-3 px-4">E-mail</th>
-                    <th className="py-3 px-4">Fila</th>
-                    <th className="py-3 px-4">Código</th>
-                    <th className="py-3 px-4">Indicações</th>
-                    <th className="py-3 px-4">Objetivo</th>
-                    <th className="py-3 px-4">WhatsApp</th>
-                    <th className="py-3 px-4">Expira em</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-white/5">
-                  {lastReleased.map((r) => (
-                    <tr key={r.email}>
-                      <td className="py-2.5 px-4 text-slate-950 dark:text-white">{r.email}</td>
-                      <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                        {r.feature === 'generation' ? 'Geração' : r.feature === 'payments' ? 'Pagamentos' : r.feature}
-                      </td>
-                      <td className="py-2.5 px-4 text-xs font-mono-num text-slate-700 dark:text-[#A1A1AA]">
-                        {r.referralCode}
-                      </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-950 dark:text-white">
-                        {r.referralsCount}
-                      </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                        {r.goal ?? '—'}
-                      </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                        {r.notifyWhatsapp ? (
-                          <span className="inline-flex px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold">
-                            Aviso autorizado
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                      <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                        {r.inviteExpiresAt
-                          ? new Date(r.inviteExpiresAt).toLocaleString('pt-BR')
-                          : '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      )}
-
-      {tab === 'planos' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {data.plans.map((p) => (
-            <div key={p.id} className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none">
-              <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">{p.name}</h2>
-              <div className="space-y-1 text-sm text-slate-700 dark:text-[#A1A1AA] font-mono-num">
-                <p>Mensal: {p.priceFormatted}</p>
-                <p>Trimestral: R$ {p.quarterlyPriceBrl.toFixed(2).replace('.', ',')}</p>
-                <p>Anual: R$ {p.yearlyPriceBrl.toFixed(2).replace('.', ',')}</p>
-                <p className="pt-1 text-slate-950 dark:text-white">
-                  Créditos: {p.creditsMonthly}/mês ({p.maxPhotosMonthly} fotos)
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={updatingPlanKey === `${p.id}:50`}
-                  onClick={() => updatePlan(p, p.priceBrl, p.creditsMonthly + 50, 50)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-violet-700 text-xs font-medium text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 disabled:opacity-60"
-                >
-                  {updatingPlanKey === `${p.id}:50` && <ButtonSpinner size="xs" />}
-                  <span>+50 créditos mensais</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={updatingPlanKey === `${p.id}:-50`}
-                  onClick={() => updatePlan(p, p.priceBrl, Math.max(50, p.creditsMonthly - 50), -50)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white disabled:opacity-60"
-                >
-                  {updatingPlanKey === `${p.id}:-50` && <ButtonSpinner size="xs" />}
-                  <span>-50 créditos mensais</span>
-                </button>
-              </div>
-            </div>
-          ))}
         </div>
       )}
 
@@ -3261,6 +2711,38 @@ export function AdminPage() {
               </div>
             ))}
           </div>
+
+          <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none">
+            <div className="flex items-center gap-2">
+              <MessageCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+                Grupo VIP no WhatsApp
+              </h2>
+            </div>
+            <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+              Link do grupo fechado exibido na área logada, rodapé e Meu Espaço para os membros acompanharem novos prompts. Deixe vazio para ocultar.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="url"
+                value={groupUrl}
+                onChange={(e) => setGroupUrl(e.target.value)}
+                placeholder="https://chat.whatsapp.com/..."
+                aria-label="Link do grupo de WhatsApp VIP"
+                className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs text-slate-800 dark:border-white/15 dark:bg-[#08080C] dark:text-[#E4E4E7]"
+              />
+              <button
+                type="button"
+                disabled={savingGroupUrl}
+                onClick={() => void handleSaveGroupUrl()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#7C3AED] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#6D28D9] disabled:opacity-60 whitespace-nowrap transition-colors"
+              >
+                {savingGroupUrl ? 'Salvando...' : 'Salvar link'}
+              </button>
+            </div>
+          </div>
+
+          <UtmLinkBuilder />
         </div>
       )}
 

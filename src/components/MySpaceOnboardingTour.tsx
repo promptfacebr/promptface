@@ -21,37 +21,37 @@ export const MYSPACE_TOUR_STEPS: TourStepDefinition[] = [
     id: 'folders',
     shortLabel: 'Pastas',
     target: '[data-myspace-tour="folders"]',
-    title: 'Organize em pastas e exporte em PDF',
+    title: 'Organize seus prompts em pastas',
     description:
-      'Clique aqui para criar pastas por tema ou evento, filtrar criações e exportar álbuns inteiros em PDF ou ZIP.',
-    tip: 'Use "Selecionar pasta" no painel de álbuns para marcar todas as fotos de uma pasta de uma vez.',
+      'Crie pastas temáticas como "Perfil & Carreira", "Redes Sociais" ou "Viagens" e filtre suas coleções com um toque.',
+    tip: 'Assinantes Essencial, PRO e PREMIUM podem criar coleções personalizadas ilimitadas.',
   },
   {
     id: 'batch',
-    shortLabel: 'Lote',
+    shortLabel: 'PDF',
     target: '[data-myspace-tour="batch"], [data-myspace-tour="folders"]',
-    title: 'Seleção múltipla e barra flutuante',
+    title: 'Exporte seus prompts em PDF',
     description:
-      'Ative a seleção em lote neste botão para aplicar o mesmo filtro artístico, mover para álbuns ou baixar em ZIP.',
-    tip: 'Você também pode marcar duas ou mais fotos diretamente pelo canto superior esquerdo de cada card.',
+      'No plano PRO ou PREMIUM você pode baixar toda a sua lista de prompts favoritos e personalizados em PDF formatado.',
+    tip: 'Ideal para guardar seu caderno de prompts ou consultar offline.',
   },
   {
     id: 'search',
     shortLabel: 'Busca',
     target: '[data-myspace-tour="search"]',
-    title: 'Busca por título, prompt ou pasta',
+    title: 'Busca rápida por título ou tema',
     description:
-      'Encontre qualquer fotografia digitando o nome do cenário, palavras-chave do prompt original ou o nome da pasta.',
-    tip: 'Combine a busca com o filtro de data e favoritas para localizar ensaios específicos.',
+      'Encontre qualquer prompt digitando palavras-chave da cena, categoria ou tag, sem precisar rolar a lista inteira.',
+    tip: 'Combine a busca com os filtros de pasta para achar variações instantaneamente.',
   },
   {
     id: 'prompts',
-    shortLabel: 'Prompts',
+    shortLabel: 'Versões',
     target: '[data-myspace-tour="prompts"]',
-    title: 'Histórico de prompts e tela cheia',
+    title: 'Histórico do chatbot e planos',
     description:
-      'Acesse a aba "Histórico de prompts" para copiar ou reutilizar estilos que você gostou direto no Criador.',
-    tip: 'Clicando em qualquer foto você também abre em tela cheia para baixar nos formatos de Stories e Feed.',
+      'Acesse suas versões editadas pelo chatbot, acompanhe seu plano, seus créditos guardados e seus links de convite.',
+    tip: 'Usuários PREMIUM também podem solicitar 1 prompt exclusivo sob encomenda por mês.',
   },
 ];
 

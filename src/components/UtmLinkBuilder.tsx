@@ -26,15 +26,11 @@ import {
 } from '../shared/shortLinks';
 
 /**
- * Criador de links com UTM (aba Lista de espera do /admin).
+ * Criador de links com UTM (aba Novidades e Avisos do /admin).
  * A JR escolhe destino, origem (Facebook/Instagram/WhatsApp...), meio e
- * campanha; o link sai pronto para copiar. Quem entrar na fila por ele
- * aparece no admin com a origem (ex.: Instagram · reels ·
- * lancamento-dezembro) e no funil por origem.
- *
- * O histórico fica só no navegador dela (localStorage) — não é dado do
- * site, é rascunho de divulgação. O link NÃO inclui código de convite
- * (ver utmLinks.ts): UTM é só medição.
+ * campanha; o link sai pronto para copiar e medir cliques e origens de
+ * divulgação. O link NÃO inclui código de convite (ver utmLinks.ts):
+ * UTM é só medição.
  *
  * Link curto (opcional, migração 28): com o interruptor ligado, o
  * botão cria um link curto no banco (promptface.com.br/r/CODIGO) que
@@ -230,9 +226,8 @@ export function UtmLinkBuilder() {
         </h2>
       </div>
       <p className="text-xs text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
-        Monte um link diferente para cada lugar de divulgação. Quem entrar na fila por ele aparece
-        no admin com a origem — por exemplo, Instagram · reels · lancamento-dezembro — e no funil
-        por origem. Só conta quem entrar na fila: clique sem cadastro não aparece. Com o link curto
+        Monte um link diferente para cada lugar de divulgação (por exemplo, Instagram · reels ·
+        lancamento-biblioteca) para acompanhar qual canal traz mais visitantes. Com o link curto
         ligado, cada clique também é contado na lista de links curtos abaixo.
       </p>
 
