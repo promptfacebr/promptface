@@ -2007,6 +2007,13 @@ function scenarioFromRow(row: Row): ScenarioItem {
     defaultPose: asString(row.default_pose),
     defaultLighting: asString(row.default_lighting),
     defaultStyle: asString(row.default_style),
+    titleEn: asString(row.title_en) || undefined,
+    descriptionEn: asString(row.description_en) || undefined,
+    defaultOutfitEn: asString(row.default_outfit_en) || undefined,
+    defaultEnvironmentEn: asString(row.default_environment_en) || undefined,
+    defaultPoseEn: asString(row.default_pose_en) || undefined,
+    defaultLightingEn: asString(row.default_lighting_en) || undefined,
+    defaultStyleEn: asString(row.default_style_en) || undefined,
     popular: row.popular === true,
     active: row.active !== false,
   };

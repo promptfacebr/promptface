@@ -25,6 +25,7 @@ import { useAuth } from '../context/AuthContext';
 import {
   applyPromptChatbotEdit,
   buildScenarioFullPrompt,
+  buildScenarioFullPromptEn,
   canAccessScenarioPrompt,
   canExportPromptsPdf,
   canUseFoldersAndCollections,
@@ -113,10 +114,13 @@ export function PromptDetailModal({
   const [copiedLink, setCopiedLink] = useState(false);
   // Prompt grande começa recolhido (sanfona) para não ocupar a tela toda.
   const [promptExpanded, setPromptExpanded] = useState(false);
+  // Idioma do prompt exibido: português ou inglês (versão completa com negativo).
+  const [promptLang, setPromptLang] = useState<'pt' | 'en'>('pt');
 
   useEffect(() => {
     setSelectedVersionIdx(versions.length - 1);
     setPromptExpanded(false);
+    setPromptLang('pt');
   }, [scenario.id, versions.length]);
 
   useEffect(() => {
@@ -128,6 +132,16 @@ export function PromptDetailModal({
   }, [onClose]);
 
   const activeVersion = versions[selectedVersionIdx] ?? versions[versions.length - 1];
+  // Versão em inglês do prompt original (v1), montada dos campos em inglês
+  // do cenário. Versões editadas pelo chatbot mostram o texto editado
+  // (em português) nos dois idiomas, pois a edição é texto do usuário.
+  const originalPromptEn = useMemo(
+    () => buildScenarioFullPromptEn(scenario),
+    [scenario]
+  );
+  const isOriginalVersion = activeVersion.version === 1;
+  const displayPrompt =
+    promptLang === 'en' && isOriginalVersion ? originalPromptEn : activeVersion.prompt;
   const isFavorited = libraryState.favoriteIds.includes(scenario.id);
   const currentFolder = libraryState.folderByPromptId[scenario.id] ?? '';
 
@@ -503,7 +517,7 @@ export function PromptDetailModal({
         <div className="p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
           {/* Left column: Image + Meta + Actions */}
           <div className="lg:col-span-5 space-y-4">
-            <div className="relative aspect-[4/5] max-h-[340px] w-full rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-900">
+            <div className="relative aspect-[4/5] w-full rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-900">
               <ImageWithFallback
                 src={scenario.image}
                 alt={scenario.title}
@@ -786,9 +800,42 @@ export function PromptDetailModal({
                         {activeVersion.label}
                       </span>
                     </div>
-                    <span className="text-[11px] font-mono-num text-slate-600 dark:text-[#A1A1AA]">
-                      copiado {totalCopies} vezes
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {/* Idioma do prompt: português ou inglês (com prompt negativo). */}
+                      <div
+                        role="group"
+                        aria-label="Idioma do prompt"
+                        className="inline-flex rounded-lg border border-slate-300 dark:border-white/15 overflow-hidden"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setPromptLang('pt')}
+                          aria-pressed={promptLang === 'pt'}
+                          className={`px-2.5 py-1 text-[11px] font-bold ${
+                            promptLang === 'pt'
+                              ? 'bg-violet-700 text-white'
+                              : 'bg-transparent text-slate-600 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:bg-white/10'
+                          }`}
+                        >
+                          PT
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPromptLang('en')}
+                          aria-pressed={promptLang === 'en'}
+                          className={`px-2.5 py-1 text-[11px] font-bold ${
+                            promptLang === 'en'
+                              ? 'bg-violet-700 text-white'
+                              : 'bg-transparent text-slate-600 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:bg-white/10'
+                          }`}
+                        >
+                          EN
+                        </button>
+                      </div>
+                      <span className="text-[11px] font-mono-num text-slate-600 dark:text-[#A1A1AA]">
+                        copiado {totalCopies} vezes
+                      </span>
+                    </div>
                   </div>
 
                   <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#13121C] p-4">
@@ -798,7 +845,7 @@ export function PromptDetailModal({
                         promptExpanded ? '' : 'line-clamp-3'
                       }`}
                     >
-                      {activeVersion.prompt}
+                      {displayPrompt}
                     </p>
                   </div>
 
@@ -826,7 +873,7 @@ export function PromptDetailModal({
                       type="button"
                       data-testid="modal-copy-prompt-btn"
                       onClick={() =>
-                        void handleCopyPrompt(activeVersion.prompt, activeVersion.id)
+                        void handleCopyPrompt(displayPrompt, activeVersion.id)
                       }
                       className="flex-1 min-w-[180px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-md shadow-[#7C3AED]/25 hover:brightness-110 transition-all"
                     >
@@ -845,7 +892,7 @@ export function PromptDetailModal({
 
                     <Link
                       to={`/criar?cenario=${scenario.id}`}
-                      onClick={() => void handleCopyPrompt(activeVersion.prompt, activeVersion.id)}
+                      onClick={() => void handleCopyPrompt(displayPrompt, activeVersion.id)}
                       className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-violet-700 text-xs font-semibold text-violet-950 hover:bg-violet-100 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 transition-colors"
                     >
                       <span>Usar este prompt</span>

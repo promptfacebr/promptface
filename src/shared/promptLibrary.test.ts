@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CREDIT_PACKS, INITIAL_PLANS, INITIAL_SCENARIOS } from './catalog';
+import { CREDIT_PACKS, INITIAL_PLANS, INITIAL_SCENARIOS, type ScenarioItem } from './catalog';
 import {
   applyPromptChatbotEdit,
   buildScenarioFullPrompt,
+  buildScenarioFullPromptEn,
   canAccessScenarioPrompt,
   filterAndSortPromptCatalog,
   generateProVariations,
@@ -75,6 +76,33 @@ test('chatbot edit preserves base prompt structure and PRO variations generate 3
     ['Mais ousado', 'Mais elegante', 'Mais casual']
   );
   assert.equal(new Set(variations.map((v) => v.prompt)).size, 3);
+});
+
+test('prompt completo tem versão PT e EN com prompt negativo', () => {
+  const sample = INITIAL_SCENARIOS[0];
+  const pt = buildScenarioFullPrompt(sample);
+  const en = buildScenarioFullPromptEn(sample);
+  // PT: estrutura completa com negativo
+  assert.match(pt, /CENA:/);
+  assert.match(pt, /POSE:/);
+  assert.match(pt, /REALISMO FOTOGRÁFICO:/);
+  assert.match(pt, /PROMPT NEGATIVO:/);
+  assert.match(pt, /rosto de IA/);
+  // EN: mesma estrutura, com negativo em inglês
+  assert.match(en, /SCENE:/);
+  assert.match(en, /POSE:/);
+  assert.match(en, /PHOTOGRAPHIC REALISM:/);
+  assert.match(en, /NEGATIVE PROMPT:/);
+  assert.match(en, /AI face/);
+  // EN usa os campos em inglês quando existem
+  const withEn: ScenarioItem = {
+    ...sample,
+    descriptionEn: 'A vibrant night scene.',
+    defaultOutfitEn: 'Black hoodie.',
+  };
+  const en2 = buildScenarioFullPromptEn(withEn);
+  assert.match(en2, /A vibrant night scene\./);
+  assert.match(en2, /Black hoodie\./);
 });
 
 test('credit pack applies 10% discount exclusively for PREMIUM and plan override updates quarterly/yearly cycle', () => {

@@ -153,18 +153,64 @@ export function buildScenarioSummaryPrompt(scenario: ScenarioItem): string {
   return `${scenario.defaultStyle}. ${scenario.defaultEnvironment}, ${scenario.defaultLighting}.`;
 }
 
+/** Prompt negativo completo (português) — acompanha todo prompt da biblioteca. */
+export const NEGATIVE_PROMPT_PT =
+  'rosto diferente, identidade alterada, rosto de IA, pele plástica, músculos irreais, retoque excessivo, CGI, render 3D, aparência de videogame, comercial profissional, iluminação artificial, flare de lente falso, carro distorcido, design de carro incorreto, rodas deformadas, objetos flutuantes, dedos extras, pessoas duplicadas, anatomia não natural, ambiente vazio, árvores falsas, reflexos artificiais, marca d\'água, texto.';
+
+/** Prompt negativo completo (inglês) — acompanha todo prompt da biblioteca. */
+export const NEGATIVE_PROMPT_EN =
+  'different face, altered identity, AI face, plastic skin, unrealistic muscles, excessive retouching, CGI, 3D render, video game appearance, professional commercial, artificial lighting, fake lens flare, distorted car, incorrect car design, malformed wheels, floating objects, extra fingers, duplicated people, unnatural anatomy, empty environment, fake trees, artificial reflections, watermark, text.';
+
+function scenarioEnField(scenario: ScenarioItem, pt: string, en?: string): string {
+  return (en ?? '').trim() || pt;
+}
+
+/**
+ * Prompt completo em português, estruturado como o modelo do JR: referência
+ * de identidade, cena, pose, realismo fotográfico e prompt negativo.
+ */
 export function buildScenarioFullPrompt(scenario: ScenarioItem): string {
   const parts = [
-    `Cenário: ${scenario.title}.`,
-    `Descrição da cena: ${scenario.description}`,
-    scenario.defaultOutfit ? `Roupa e estilo: ${scenario.defaultOutfit}.` : '',
-    scenario.defaultEnvironment ? `Ambiente e fundo: ${scenario.defaultEnvironment}.` : '',
-    scenario.defaultPose ? `Pose e expressão: ${scenario.defaultPose}.` : '',
-    scenario.defaultLighting ? `Iluminação: ${scenario.defaultLighting}.` : '',
-    scenario.defaultStyle ? `Estilo fotográfico e lente: ${scenario.defaultStyle}.` : '',
-    'Fidelidade facial e realismo: preservar exatamente os traços do meu rosto da foto de referência, pele com textura natural e poro real, fotografia autêntica sem aparência artificial ou CGI.',
-  ].filter(Boolean);
-  return parts.join(' ');
+    'Use a foto de referência anexa como referência exata de identidade do homem. Mantenha a identidade facial real dele com máxima precisão. Não mude a estrutura facial, o penteado, o tom de pele, os olhos, o nariz ou os lábios.',
+    '',
+    'Crie uma fotografia completamente realista de iPhone 16 Pro Max em São Paulo, Brasil.',
+    '',
+    `CENA: ${scenario.description} ${scenario.defaultEnvironment}`,
+    '',
+    `POSE: ${scenario.defaultPose} ${scenario.defaultOutfit}`,
+    '',
+    `REALISMO FOTOGRÁFICO: ${scenario.defaultLighting} ${scenario.defaultStyle} Foto feita por um amigo com iPhone 16 Pro Max, composição natural de mão, exposição real, sombras realistas, HDR autêntico de smartphone, poros naturais da pele, granulado sutil, reflexos realistas e luz ambiente. Sem estética de fotografia comercial.`,
+    '',
+    `PROMPT NEGATIVO: ${NEGATIVE_PROMPT_PT}`,
+  ];
+  return parts.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/**
+ * Prompt completo em inglês, mesma estrutura do português. Usa os campos
+ * em inglês do cenário quando existem; senão, usa o campo em português.
+ */
+export function buildScenarioFullPromptEn(scenario: ScenarioItem): string {
+  const description = scenarioEnField(scenario, scenario.description, scenario.descriptionEn);
+  const environment = scenarioEnField(scenario, scenario.defaultEnvironment, scenario.defaultEnvironmentEn);
+  const pose = scenarioEnField(scenario, scenario.defaultPose, scenario.defaultPoseEn);
+  const outfit = scenarioEnField(scenario, scenario.defaultOutfit, scenario.defaultOutfitEn);
+  const lighting = scenarioEnField(scenario, scenario.defaultLighting, scenario.defaultLightingEn);
+  const style = scenarioEnField(scenario, scenario.defaultStyle, scenario.defaultStyleEn);
+  const parts = [
+    'Use the attached reference photo as the exact identity reference for the man. Maintain his real facial identity with maximum accuracy. Do not change his facial structure, hairstyle, skin tone, eyes, nose or lips.',
+    '',
+    'Create a completely realistic iPhone 16 Pro Max photograph in São Paulo, Brazil.',
+    '',
+    `SCENE: ${description} ${environment}`,
+    '',
+    `POSE: ${pose} ${outfit}`,
+    '',
+    `PHOTOGRAPHIC REALISM: ${lighting} ${style} Shot by a friend using an iPhone 16 Pro Max, natural handheld composition, real exposure, realistic shadows, authentic smartphone HDR, natural skin pores, subtle grain, realistic reflections and ambient light. No commercial photography aesthetic.`,
+    '',
+    `NEGATIVE PROMPT: ${NEGATIVE_PROMPT_EN}`,
+  ];
+  return parts.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 export function applyScenarioOverrides(

@@ -21,6 +21,15 @@ export interface ScenarioItem {
   defaultPose: string;
   defaultLighting: string;
   defaultStyle: string;
+  // Versão em inglês dos campos (para o prompt em inglês). Quando ausente,
+  // o prompt em inglês usa o campo em português como fallback.
+  titleEn?: string;
+  descriptionEn?: string;
+  defaultOutfitEn?: string;
+  defaultEnvironmentEn?: string;
+  defaultPoseEn?: string;
+  defaultLightingEn?: string;
+  defaultStyleEn?: string;
   popular?: boolean;
   active: boolean;
   isFree?: boolean;
