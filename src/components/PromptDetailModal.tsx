@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Bot,
@@ -112,6 +112,10 @@ export function PromptDetailModal({
   const [showNewFolderInput, setShowNewFolderInput] = useState(false);
   const [copiedVersionId, setCopiedVersionId] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  // Estado mais recente da biblioteca, para corrigir o contador de cópias
+  // quando a RPC responder sem sobrescrever mudanças feitas no meio-tempo.
+  const libraryStateRef = useRef(libraryState);
+  libraryStateRef.current = libraryState;
   // Prompt grande começa recolhido (sanfona) para não ocupar a tela toda.
   const [promptExpanded, setPromptExpanded] = useState(false);
   // Idioma do prompt exibido: português ou inglês (versão completa com negativo).
@@ -192,6 +196,9 @@ export function PromptDetailModal({
       return;
     }
     if (!unlocked) return;
+    // Trava anti-flood: enquanto o botão mostra "Copiado!", novos cliques
+    // não copiam de novo nem contam outra vez (o botão também desabilita).
+    if (copiedVersionId === versionId) return;
     try {
       await navigator.clipboard.writeText(promptText);
     } catch {
@@ -202,16 +209,35 @@ export function PromptDetailModal({
       setCopiedVersionId((prev) => (prev === versionId ? null : prev));
     }, 2200);
 
+    // 1 cópia por conta por prompt: localmente, o delta deste prompt sobe
+    // no máximo para 1 acima do que já estava salvo neste navegador.
+    const prevDelta = libraryState.copyDeltaByPromptId[scenario.id] ?? 0;
     persistState({
       ...libraryState,
       copyDeltaByPromptId: {
         ...libraryState.copyDeltaByPromptId,
-        [scenario.id]: (libraryState.copyDeltaByPromptId[scenario.id] ?? 0) + 1,
+        [scenario.id]: Math.max(prevDelta, 1),
       },
     });
-    // Contador global de cópias do cenário no servidor (RPC da migração 29).
-    void registerPromptCopyOnServer(scenario.id);
     addToast({ variant: 'success', title: 'Prompt copiado para a área de transferência!' });
+
+    // Contador global no servidor (RPC register_prompt_copy): conta 1 por
+    // conta e devolve a contagem atual, que manda no número exibido.
+    // Best-effort: se falhar, o delta local acima continua valendo.
+    const serverCount = await registerPromptCopyOnServer(scenario.id);
+    if (serverCount != null) {
+      const latest = libraryStateRef.current;
+      const syncedDelta = Math.max(0, serverCount - (scenario.copyCount ?? 0));
+      if ((latest.copyDeltaByPromptId[scenario.id] ?? 0) !== syncedDelta) {
+        persistState({
+          ...latest,
+          copyDeltaByPromptId: {
+            ...latest.copyDeltaByPromptId,
+            [scenario.id]: syncedDelta,
+          },
+        });
+      }
+    }
   };
 
   const handleToggleFavorite = () => {
@@ -872,10 +898,11 @@ export function PromptDetailModal({
                     <button
                       type="button"
                       data-testid="modal-copy-prompt-btn"
+                      disabled={copiedVersionId === activeVersion.id}
                       onClick={() =>
                         void handleCopyPrompt(displayPrompt, activeVersion.id)
                       }
-                      className="flex-1 inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-md shadow-[#7C3AED]/25 hover:brightness-110 transition-all"
+                      className="flex-1 inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-md shadow-[#7C3AED]/25 hover:brightness-110 transition-all disabled:opacity-80 disabled:cursor-not-allowed"
                     >
                       {copiedVersionId === activeVersion.id ? (
                         <>
@@ -1034,9 +1061,10 @@ export function PromptDetailModal({
                               )}
                               <button
                                 type="button"
+                                disabled={copiedVersionId === ver.id}
                                 onClick={() => void handleCopyPrompt(ver.prompt, ver.id)}
                                 aria-label={`Copiar versão v${ver.version}`}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-[#151420] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white"
+                                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-[#151420] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white disabled:opacity-70 disabled:cursor-not-allowed"
                               >
                                 <Copy className="w-3 h-3" aria-hidden="true" />
                                 <span>{copiedVersionId === ver.id ? 'OK' : 'Copiar'}</span>

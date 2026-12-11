@@ -1000,13 +1000,26 @@ export async function syncPromptLibraryStateToSupabase(
   }
 }
 
-/** Conta 1 cópia do prompt no servidor (RPC da migração 29). Best-effort. */
-export async function registerPromptCopyOnServer(scenarioId: string): Promise<void> {
+/**
+ * Conta a cópia do prompt no servidor (RPC register_prompt_copy).
+ * 1 cópia por conta por prompt: clicar várias vezes não infla o contador.
+ * Devolve a contagem atual do servidor para o front sincronizar o número
+ * exibido, ou null quando não deu para contar (RPC fora do ar, migração
+ * ainda não aplicada, cenário só no seed). Best-effort: nunca lança —
+ * copiar para a área de transferência não depende disto.
+ */
+export async function registerPromptCopyOnServer(
+  scenarioId: string
+): Promise<number | null> {
   try {
     const supabase = getSupabase();
-    await supabase.rpc('register_prompt_copy', { p_scenario_id: scenarioId });
+    const { data, error } = await supabase.rpc('register_prompt_copy', {
+      p_scenario_id: scenarioId,
+    });
+    if (error || typeof data !== 'number') return null;
+    return data;
   } catch {
-    // O contador local continua valendo.
+    return null;
   }
 }
 
@@ -1021,10 +1034,14 @@ export function formatPromptCreationDatePtBr(iso?: string): string {
   });
 }
 
-export function isScenarioNew(iso?: string, referenceDate = new Date()): boolean {
+export function isScenarioNew(
+  iso?: string,
+  referenceDate = new Date(),
+  maxDays = 14
+): boolean {
   if (!iso) return false;
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return false;
   const diffDays = (referenceDate.getTime() - parsed.getTime()) / (1000 * 60 * 60 * 24);
-  return diffDays >= 0 && diffDays <= 14;
+  return diffDays >= 0 && diffDays <= maxDays;
 }

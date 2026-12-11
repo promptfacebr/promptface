@@ -338,7 +338,6 @@ function userFromRow(r: Row): AuthUser {
     subscriptionStatus:
       (r.subscription_status as AuthUser['subscriptionStatus']) ?? 'inactive',
     currentPeriodEnd: (r.current_period_end as string | null) ?? undefined,
-    planExpiresAt: (r.plan_expires_at as string | null) ?? undefined,
     nextMonthlyCreditGrantAt:
       (r.next_monthly_credit_grant_at as string | null) ?? undefined,
     preferredModel: normalizePreferredAiModel(r.preferred_model),
@@ -2017,6 +2016,10 @@ function scenarioFromRow(row: Row): ScenarioItem {
     defaultStyleEn: asString(row.default_style_en) || undefined,
     popular: row.popular === true,
     active: row.active !== false,
+    // Contador de cópias e data de criação (migração 29): sem mapear aqui,
+    // o card da biblioteca mostrava sempre "0 cópias" e nunca o selo Novo.
+    copyCount: asNumber(row.copy_count, 0),
+    createdAt: asString(row.created_at) || undefined,
   };
 }
 

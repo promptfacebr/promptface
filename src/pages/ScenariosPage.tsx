@@ -33,9 +33,11 @@ import {
   canExportPromptsPdf,
   filterAndSortPromptCatalog,
   getPromptOfTheDay,
+  isScenarioNew,
   loadPromptLibraryState,
   loadPromptLibraryStateFromSupabase,
   mergeServerLibrarySnapshot,
+  registerPromptCopyOnServer,
   savePromptLibraryState,
   setActivePromptLibraryUser,
   type PromptSortBy,
@@ -55,6 +57,10 @@ export function ScenariosPage() {
   const { addToast } = useToast();
   const { categories, scenarios, catalogLoading } = useCatalog();
   const [libraryState, setLibraryState] = useState(() => loadPromptLibraryState(user?.id ?? null));
+  // Estado mais recente da biblioteca, para corrigir o contador de cópias
+  // quando a RPC responder sem sobrescrever mudanças feitas no meio-tempo.
+  const libraryStateRef = useRef(libraryState);
+  libraryStateRef.current = libraryState;
   const [activeTab, setActiveTab] = useState<'catalog' | 'saved'>(initialTab);
   const [selectedCategory, setSelectedCategory] = useState(initialCat);
   const [query, setQuery] = useState('');
@@ -287,6 +293,9 @@ export function ScenariosPage() {
       navigate('/login?modo=cadastro', { state: { from: '/prompts' } });
       return;
     }
+    // Trava anti-flood: enquanto o botão mostra "Copiado!", novos cliques
+    // não copiam de novo nem contam outra vez (o botão também desabilita).
+    if (copiedPotd) return;
     const text = buildScenarioFullPrompt(promptOfTheDay);
     try {
       await navigator.clipboard.writeText(text);
@@ -295,17 +304,39 @@ export function ScenariosPage() {
     }
     setCopiedPotd(true);
     window.setTimeout(() => setCopiedPotd(false), 2000);
+    // 1 cópia por conta por prompt: localmente, o delta sobe no máximo
+    // para 1 acima do que já estava salvo neste navegador.
+    const prevDelta = libraryState.copyDeltaByPromptId[promptOfTheDay.id] ?? 0;
     const next = {
       ...libraryState,
       copyDeltaByPromptId: {
         ...libraryState.copyDeltaByPromptId,
-        [promptOfTheDay.id]:
-          (libraryState.copyDeltaByPromptId[promptOfTheDay.id] ?? 0) + 1,
+        [promptOfTheDay.id]: Math.max(prevDelta, 1),
       },
     };
     setLibraryState(next);
     savePromptLibraryState(next);
     addToast({ variant: 'success', title: 'Prompt do dia copiado!' });
+
+    // Contador global no servidor (RPC register_prompt_copy): conta 1 por
+    // conta e devolve a contagem atual, que manda no número exibido.
+    // Best-effort: se falhar, o delta local acima continua valendo.
+    const serverCount = await registerPromptCopyOnServer(promptOfTheDay.id);
+    if (serverCount != null) {
+      const latest = libraryStateRef.current;
+      const syncedDelta = Math.max(0, serverCount - (promptOfTheDay.copyCount ?? 0));
+      if ((latest.copyDeltaByPromptId[promptOfTheDay.id] ?? 0) !== syncedDelta) {
+        const corrected = {
+          ...latest,
+          copyDeltaByPromptId: {
+            ...latest.copyDeltaByPromptId,
+            [promptOfTheDay.id]: syncedDelta,
+          },
+        };
+        setLibraryState(corrected);
+        savePromptLibraryState(corrected);
+      }
+    }
   };
 
   const handleToggleFavorite = (scenarioId: string) => {
@@ -456,8 +487,9 @@ export function ScenariosPage() {
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <button
                 type="button"
+                disabled={copiedPotd}
                 onClick={() => void handleCopyPromptOfTheDay()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:brightness-110 transition-all"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:brightness-110 transition-all disabled:opacity-80 disabled:cursor-not-allowed"
               >
                 {copiedPotd ? (
                   <>
@@ -901,7 +933,13 @@ export function ScenariosPage() {
 
                       <div className="absolute inset-x-0 bottom-0 p-3.5 flex items-center justify-between gap-2 text-[11px] text-[#E4E4E7]">
                         <span className="truncate">{scenario.categoryName}</span>
-                        <span className="font-mono-num shrink-0">{copies} cópias</span>
+                        {copies >= 5 ? (
+                          <span className="font-mono-num shrink-0">{copies} cópias</span>
+                        ) : isScenarioNew(scenario.createdAt, undefined, 7) ? (
+                          <span className="shrink-0 rounded-md bg-[#7C3AED] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-white">
+                            Novo
+                          </span>
+                        ) : null}
                       </div>
                     </div>
 
