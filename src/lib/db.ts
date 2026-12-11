@@ -2225,6 +2225,14 @@ export interface AdminScenarioInput {
   defaultStyle: string;
   popular: boolean;
   active: boolean;
+  /** Campos em inglês (migração 30). Quando ausentes, o site usa o PT. */
+  titleEn?: string;
+  descriptionEn?: string;
+  defaultOutfitEn?: string;
+  defaultEnvironmentEn?: string;
+  defaultPoseEn?: string;
+  defaultLightingEn?: string;
+  defaultStyleEn?: string;
 }
 
 function requireText(value: string, label: string): string {
@@ -2374,7 +2382,7 @@ export async function adminCreateScenario(input: AdminScenarioInput): Promise<Sc
     n += 1;
     scenarioId = `${categoryId}-${n}`;
   }
-  const row = {
+  const row: Record<string, unknown> = {
     id: scenarioId,
     category_id: categoryId,
     category_name: categoryName,
@@ -2390,6 +2398,21 @@ export async function adminCreateScenario(input: AdminScenarioInput): Promise<Sc
     active: input.active !== false,
     sort_order: await nextSortOrder('scenarios'),
   };
+  // Campos em inglês (migração 30): só vão quando informados; senão o
+  // site usa o campo em português (fallback em scenarioFromRow/build).
+  const enFields: Array<[string, string | undefined]> = [
+    ['title_en', input.titleEn],
+    ['description_en', input.descriptionEn],
+    ['default_outfit_en', input.defaultOutfitEn],
+    ['default_environment_en', input.defaultEnvironmentEn],
+    ['default_pose_en', input.defaultPoseEn],
+    ['default_lighting_en', input.defaultLightingEn],
+    ['default_style_en', input.defaultStyleEn],
+  ];
+  for (const [column, value] of enFields) {
+    const text = (value ?? '').trim();
+    if (text) row[column] = text;
+  }
   const { data, error } = await supabase.from('scenarios').insert(row).select('*').single();
   if (error) throw toError(error, 'Não foi possível criar o cenário.');
   invalidateCatalogCache();
@@ -2427,6 +2450,16 @@ export async function adminUpdateScenario(
   if (patch.defaultPose !== undefined) update.default_pose = patch.defaultPose.trim();
   if (patch.defaultLighting !== undefined) update.default_lighting = patch.defaultLighting.trim();
   if (patch.defaultStyle !== undefined) update.default_style = patch.defaultStyle.trim();
+  // Campos em inglês (migração 30).
+  if (patch.titleEn !== undefined) update.title_en = patch.titleEn.trim();
+  if (patch.descriptionEn !== undefined) update.description_en = patch.descriptionEn.trim();
+  if (patch.defaultOutfitEn !== undefined) update.default_outfit_en = patch.defaultOutfitEn.trim();
+  if (patch.defaultEnvironmentEn !== undefined) {
+    update.default_environment_en = patch.defaultEnvironmentEn.trim();
+  }
+  if (patch.defaultPoseEn !== undefined) update.default_pose_en = patch.defaultPoseEn.trim();
+  if (patch.defaultLightingEn !== undefined) update.default_lighting_en = patch.defaultLightingEn.trim();
+  if (patch.defaultStyleEn !== undefined) update.default_style_en = patch.defaultStyleEn.trim();
   if (patch.popular !== undefined) update.popular = patch.popular === true;
   if (patch.active !== undefined) update.active = patch.active !== false;
   if (Object.keys(update).length === 0) throw new Error('Nada para atualizar.');

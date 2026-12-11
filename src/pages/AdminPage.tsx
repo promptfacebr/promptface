@@ -266,6 +266,79 @@ export function AdminPage() {
     (d) => d.status === 'pronto' || d.status === 'erro',
   ).length;
 
+  // Importar lote de prompts (JSON) — prompts prontos com foto, sem a IA
+  // redescrever nada: o JSON já traz título, categoria, os 5 campos em PT
+  // e EN e o nome da foto; aqui só sobe a foto e cria o cenário com o
+  // texto exato do lote. O título é a chave de idempotência: item com
+  // título já existente no site é pulado (não duplica).
+  type LoteImportStatus = 'pendente' | 'enviando' | 'ok' | 'existe' | 'erro';
+  interface LoteImportItem {
+    numero: number;
+    titulo: string;
+    tituloEn?: string;
+    categoria: string;
+    categoriaId?: string;
+    lugar: string;
+    formato: string;
+    foto: string;
+    descricao: string;
+    descricaoEn: string;
+    ambiente: string;
+    ambienteEn: string;
+    pose: string;
+    poseEn: string;
+    roupa: string;
+    roupaEn: string;
+    iluminacao: string;
+    iluminacaoEn: string;
+    estilo: string;
+    estiloEn: string;
+  }
+  const LOTE_CATEGORY_BY_NAME: Record<string, string> = {
+    Luxo: 'luxo',
+    Viagem: 'viagens',
+    Praia: 'praia',
+    Noite: 'festas',
+    Urbano: 'lifestyle',
+    'Negócios': 'profissoes',
+    Gastronomia: 'lifestyle',
+    Moda: 'moda',
+    Esporte: 'academia',
+    Editorial: 'fotografia',
+    Festa: 'festas',
+    Natureza: 'praia',
+  };
+  const [loteItems, setLoteItems] = useState<LoteImportItem[]>([]);
+  const [lotePhotos, setLotePhotos] = useState<File[]>([]);
+  const [loteStatus, setLoteStatus] = useState<
+    Record<number, { status: LoteImportStatus; message?: string }>
+  >({});
+  const [loteImporting, setLoteImporting] = useState(false);
+  const [loteProgress, setLoteProgress] = useState('');
+  const [loteFileName, setLoteFileName] = useState('');
+  const lotePhotoByName = (name: string) => lotePhotos.find((f) => f.name === name);
+  const loteStatusLabel: Record<LoteImportStatus, string> = {
+    pendente: 'Pendente',
+    enviando: 'Importando…',
+    ok: 'No site',
+    existe: 'Já existe',
+    erro: 'Erro',
+  };
+
+  // URLs de prévia das fotos do lote (miniaturas na lista de conferência).
+  const loteThumbUrls = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const f of lotePhotos) {
+      if (!map.has(f.name)) map.set(f.name, URL.createObjectURL(f));
+    }
+    return map;
+  }, [lotePhotos]);
+  useEffect(() => {
+    return () => {
+      for (const url of loteThumbUrls.values()) URL.revokeObjectURL(url);
+    };
+  }, [loteThumbUrls]);
+
   // Categorias — formulário criar/editar
   const [categoryForm, setCategoryForm] = useState({ name: '', description: '', image: '' });
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
@@ -783,6 +856,207 @@ export function AdminPage() {
     } finally {
       setBulkSaving(false);
       setBulkSaveProgress('');
+    }
+  };
+
+  // --- Importar lote de prompts (JSON) ---
+  const handleLoteJsonFile = async (file: File) => {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as
+        | { itens?: unknown; items?: unknown }
+        | unknown[];
+      const rawItems = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed.itens)
+          ? parsed.itens
+          : Array.isArray(parsed.items)
+            ? parsed.items
+            : [];
+      const required = [
+        'titulo',
+        'categoria',
+        'foto',
+        'descricao',
+        'ambiente',
+        'pose',
+        'roupa',
+        'iluminacao',
+        'estilo',
+      ] as const;
+      const items: LoteImportItem[] = [];
+      for (const raw of rawItems as Array<Record<string, unknown>>) {
+        if (!raw || typeof raw !== 'object') continue;
+        const missing = required.filter(
+          (key) => typeof raw[key] !== 'string' || (raw[key] as string).trim() === '',
+        );
+        if (missing.length > 0) continue;
+        const numero =
+          typeof raw.numero === 'number'
+            ? raw.numero
+            : items.length + 1;
+        items.push({
+          numero,
+          titulo: (raw.titulo as string).trim(),
+          tituloEn:
+            typeof raw.tituloEn === 'string' && (raw.tituloEn as string).trim() !== ''
+              ? (raw.tituloEn as string).trim()
+              : (raw.titulo as string).trim(),
+          categoria: (raw.categoria as string).trim(),
+          categoriaId:
+            typeof raw.categoriaId === 'string' && (raw.categoriaId as string).trim() !== ''
+              ? (raw.categoriaId as string).trim()
+              : undefined,
+          lugar: typeof raw.lugar === 'string' ? (raw.lugar as string).trim() : '',
+          formato: typeof raw.formato === 'string' ? (raw.formato as string).trim() : '9:16',
+          foto: (raw.foto as string).trim(),
+          descricao: (raw.descricao as string).trim(),
+          descricaoEn:
+            typeof raw.descricaoEn === 'string' ? (raw.descricaoEn as string).trim() : '',
+          ambiente: (raw.ambiente as string).trim(),
+          ambienteEn:
+            typeof raw.ambienteEn === 'string' ? (raw.ambienteEn as string).trim() : '',
+          pose: (raw.pose as string).trim(),
+          poseEn: typeof raw.poseEn === 'string' ? (raw.poseEn as string).trim() : '',
+          roupa: (raw.roupa as string).trim(),
+          roupaEn: typeof raw.roupaEn === 'string' ? (raw.roupaEn as string).trim() : '',
+          iluminacao: (raw.iluminacao as string).trim(),
+          iluminacaoEn:
+            typeof raw.iluminacaoEn === 'string' ? (raw.iluminacaoEn as string).trim() : '',
+          estilo: (raw.estilo as string).trim(),
+          estiloEn: typeof raw.estiloEn === 'string' ? (raw.estiloEn as string).trim() : '',
+        });
+      }
+      if (items.length === 0) {
+        addToast({
+          title: 'JSON sem itens válidos',
+          description:
+            'O arquivo precisa ter uma lista de itens com título, categoria, foto, descrição, ambiente, pose, roupa, iluminação e estilo.',
+          variant: 'error',
+        });
+        return;
+      }
+      setLoteItems(items);
+      setLoteStatus({});
+      setLoteFileName(file.name);
+      setFeedback(`${items.length} ${items.length === 1 ? 'item lido' : 'itens lidos'} do lote — agora escolha as fotos.`);
+    } catch {
+      addToast({
+        title: 'Não foi possível ler o JSON',
+        description: 'Confira se o arquivo é um JSON válido no formato do lote.',
+        variant: 'error',
+      });
+    }
+  };
+
+  const handleLotePhotos = (files: File[]) => {
+    if (files.length === 0) return;
+    setLotePhotos((prev) => {
+      const byName = new Map(prev.map((f) => [f.name, f]));
+      for (const f of files) byName.set(f.name, f);
+      return [...byName.values()];
+    });
+  };
+
+  const clearLoteImport = () => {
+    setLoteItems([]);
+    setLotePhotos([]);
+    setLoteStatus({});
+    setLoteProgress('');
+    setLoteFileName('');
+  };
+
+  const runLoteImport = async () => {
+    if (loteItems.length === 0 || loteImporting) return;
+    const normalizeTitle = (t: string) => t.trim().toLowerCase();
+    const existingTitles = new Set(
+      (data?.scenarios ?? []).map((s) => normalizeTitle(s.title)),
+    );
+    const categoryIds = new Set((data?.categories ?? []).map((c) => c.id));
+    const fallbackCategoryId = data?.categories[0]?.id ?? 'lifestyle';
+    setLoteImporting(true);
+    let created = 0;
+    let skippedExisting = 0;
+    let skippedNoPhoto = 0;
+    const failed: string[] = [];
+    try {
+      for (let i = 0; i < loteItems.length; i += 1) {
+        const item = loteItems[i]!;
+        if (existingTitles.has(normalizeTitle(item.titulo))) {
+          skippedExisting += 1;
+          setLoteStatus((prev) => ({
+            ...prev,
+            [item.numero]: { status: 'existe', message: 'Título já existe no site' },
+          }));
+          continue;
+        }
+        const file = lotePhotoByName(item.foto);
+        if (!file) {
+          skippedNoPhoto += 1;
+          setLoteStatus((prev) => ({
+            ...prev,
+            [item.numero]: { status: 'erro', message: `Foto não enviada: ${item.foto}` },
+          }));
+          continue;
+        }
+        setLoteProgress(`Importando ${i + 1}/${loteItems.length}…`);
+        setLoteStatus((prev) => ({
+          ...prev,
+          [item.numero]: { status: 'enviando' },
+        }));
+        try {
+          const imageUrl = await uploadSiteImage(file, item.titulo);
+          const wantedCategoryId =
+            item.categoriaId ?? LOTE_CATEGORY_BY_NAME[item.categoria] ?? 'lifestyle';
+          const categoryId = categoryIds.has(wantedCategoryId)
+            ? wantedCategoryId
+            : fallbackCategoryId;
+          await adminCreateScenario({
+            categoryId,
+            title: item.titulo,
+            titleEn: item.tituloEn ?? item.titulo,
+            description: item.descricao,
+            descriptionEn: item.descricaoEn || item.descricao,
+            image: imageUrl,
+            defaultOutfit: item.roupa,
+            defaultOutfitEn: item.roupaEn || item.roupa,
+            defaultEnvironment: item.ambiente,
+            defaultEnvironmentEn: item.ambienteEn || item.ambiente,
+            defaultPose: item.pose,
+            defaultPoseEn: item.poseEn || item.pose,
+            defaultLighting: item.iluminacao,
+            defaultLightingEn: item.iluminacaoEn || item.iluminacao,
+            defaultStyle: item.estilo,
+            defaultStyleEn: item.estiloEn || item.estilo,
+            popular: false,
+            active: true,
+          });
+          existingTitles.add(normalizeTitle(item.titulo));
+          created += 1;
+          setLoteStatus((prev) => ({
+            ...prev,
+            [item.numero]: { status: 'ok' },
+          }));
+        } catch (err) {
+          failed.push(item.titulo);
+          setLoteStatus((prev) => ({
+            ...prev,
+            [item.numero]: {
+              status: 'erro',
+              message: err instanceof Error ? err.message : 'Não foi possível importar.',
+            },
+          }));
+        }
+      }
+      const parts = [`${created} ${created === 1 ? 'prompt importado' : 'prompts importados'}.`];
+      if (skippedExisting > 0) parts.push(`${skippedExisting} já ${skippedExisting === 1 ? 'existia' : 'existiam'} no site.`);
+      if (skippedNoPhoto > 0) parts.push(`${skippedNoPhoto} sem foto enviada.`);
+      if (failed.length > 0) parts.push(`Falharam ${failed.length}: ${failed.join(', ')}.`);
+      setFeedback(parts.join(' '));
+      await loadAdmin();
+    } finally {
+      setLoteImporting(false);
+      setLoteProgress('');
     }
   };
 
@@ -1827,6 +2101,149 @@ export function AdminPage() {
                           Descrevendo as fotos, 2 por vez…
                         </span>
                       )}
+                    </div>
+                  </>
+                )}
+              </div>
+              {/* Importar lote de prompts (JSON) — sem a IA redescrever nada */}
+              <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-4 shadow-sm dark:shadow-none">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="flex-1 space-y-1">
+                    <h2 className="font-display text-lg font-bold text-slate-950 dark:text-white">
+                      Importar lote de prompts (JSON)
+                    </h2>
+                    <p className="text-xs text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
+                      Para os lotes de 100 prompts/dia: escolha o arquivo JSON do lote e as
+                      fotos. Cada prompt casa com a foto pelo nome exato do arquivo (ex.:
+                      01-lamborghini-...jpg) — não é pela ordem, então não mistura. O
+                      importador sobe cada foto e cria o cenário com o prompt exato do lote,
+                      em PT e EN, sem a IA redescrever nada. Confira a miniatura ao lado de
+                      cada título antes de importar. Itens com o título já existente no site
+                      são pulados, então dá para importar o mesmo lote de novo sem duplicar.
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-2 shrink-0">
+                    <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#7C3AED] text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#6D28D9] cursor-pointer whitespace-nowrap disabled:opacity-60">
+                      <span>{loteFileName !== '' ? 'Trocar JSON' : 'Escolher JSON do lote'}</span>
+                      <input
+                        type="file"
+                        accept="application/json,.json"
+                        className="hidden"
+                        disabled={loteImporting}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (file) void handleLoteJsonFile(file);
+                        }}
+                      />
+                    </label>
+                    <label className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold uppercase tracking-wider text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white cursor-pointer whitespace-nowrap disabled:opacity-60">
+                      <span>Escolher fotos ({lotePhotos.length})</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        className="hidden"
+                        disabled={loteImporting}
+                        onChange={(e) => {
+                          const files = Array.from(e.target.files ?? []);
+                          e.target.value = '';
+                          if (files.length > 0) handleLotePhotos(files);
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {loteItems.length > 0 && (
+                  <>
+                    <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
+                      {loteFileName !== '' && <span className="font-medium">{loteFileName} · </span>}
+                      {loteItems.length} {loteItems.length === 1 ? 'item' : 'itens'} ·{' '}
+                      {loteItems.filter((it) => lotePhotoByName(it.foto)).length} com foto
+                      encontrada
+                    </p>
+                    {loteImporting && loteProgress !== '' && (
+                      <p className="text-xs font-medium text-violet-700 dark:text-[#C4B5FD]">
+                        {loteProgress}
+                      </p>
+                    )}
+                    <ul className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                      {loteItems.map((item) => {
+                        const photo = lotePhotoByName(item.foto);
+                        const thumb = photo ? loteThumbUrls.get(photo.name) : undefined;
+                        const st = loteStatus[item.numero];
+                        return (
+                          <li
+                            key={item.numero}
+                            className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/60 dark:border-white/10 dark:bg-[#101018] p-2.5"
+                          >
+                            {thumb ? (
+                              <img
+                                src={thumb}
+                                alt=""
+                                className="w-10 h-14 shrink-0 object-cover rounded-lg border border-slate-300 dark:border-white/15"
+                              />
+                            ) : (
+                              <div className="w-10 h-14 shrink-0 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-300 dark:border-white/10 flex items-center justify-center text-[10px] text-slate-400">
+                                sem foto
+                              </div>
+                            )}
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium text-slate-950 dark:text-white truncate">
+                                {String(item.numero).padStart(2, '0')} · {item.titulo}
+                              </p>
+                              <p className="text-[11px] text-slate-500 dark:text-[#A1A1AA] truncate">
+                                {item.categoria} · {item.foto}
+                                {st?.message ? ` · ${st.message}` : ''}
+                              </p>
+                            </div>
+                            <span
+                              className={`shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                                st?.status === 'ok'
+                                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                                  : st?.status === 'existe'
+                                    ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
+                                    : st?.status === 'erro'
+                                      ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300'
+                                      : st?.status === 'enviando'
+                                        ? 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300 animate-pulse'
+                                        : photo
+                                          ? 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-[#A1A1AA]'
+                                          : 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300'
+                              }`}
+                            >
+                              {st ? loteStatusLabel[st.status] : photo ? 'Foto ok' : 'Falta foto'}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={
+                          loteImporting ||
+                          loteItems.filter((it) => lotePhotoByName(it.foto)).length === 0
+                        }
+                        onClick={() => void runLoteImport()}
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white disabled:opacity-60"
+                      >
+                        {loteImporting && <ButtonSpinner size="sm" />}
+                        <span>
+                          {loteImporting
+                            ? loteProgress || 'Importando…'
+                            : `Importar lote (${loteItems.filter((it) => lotePhotoByName(it.foto)).length})`}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={loteImporting}
+                        onClick={clearLoteImport}
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white disabled:opacity-60"
+                      >
+                        Limpar lote
+                      </button>
                     </div>
                   </>
                 )}
