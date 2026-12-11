@@ -103,7 +103,7 @@ function addMonths(date: Date, months: number): Date {
 serve(async (req: Request) => {
   if (req.method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
 
-  const secret = Deno.env.get('CAKTO_WEBHOOK_SECRET') ?? '';
+  const secret = (Deno.env.get('CAKTO_WEBHOOK_SECRET') ?? '').trim();
   if (!secret) return jsonResponse({ error: 'webhook_secret_not_configured' }, 500);
 
   const rawBody = await req.text();
@@ -115,6 +115,17 @@ serve(async (req: Request) => {
   }
 
   if (!(await isValidDelivery(req, rawBody, parsed, secret))) {
+    // Diagnóstico sem vazar segredo: só presença/tamanhos.
+    console.log('cakto-webhook invalid_signature', {
+      hasTimestamp: Boolean(req.headers.get('x-cakto-timestamp')),
+      timestamp: req.headers.get('x-cakto-timestamp'),
+      hasSignature: Boolean(req.headers.get('x-cakto-signature')),
+      signatureLength: (req.headers.get('x-cakto-signature') ?? '').length,
+      bodySecretLength: asText(parsed.secret).length,
+      envSecretLength: secret.length,
+      event: asText(parsed.event),
+      dataIsArray: Array.isArray(parsed.data),
+    });
     return jsonResponse({ error: 'invalid_signature' }, 401);
   }
 
