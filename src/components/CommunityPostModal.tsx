@@ -16,7 +16,7 @@ import {
   getAuthorInitials,
   type CommunityPost,
 } from '../shared/communityFeed';
-import { ImageWithFallback } from './ImageWithFallback';
+import { BlurredContainImage } from './BlurredContainImage';
 
 interface CommunityPostModalProps {
   post: CommunityPost;
@@ -99,12 +99,11 @@ export function CommunityPostModal({
         </button>
 
         {/* Foto em destaque */}
-        <div className="lg:w-[58%] bg-slate-950 flex items-center justify-center overflow-hidden max-h-[45vh] lg:max-h-none">
-          <ImageWithFallback
+        <div className="relative h-[45vh] lg:h-auto lg:w-[58%] bg-slate-950 overflow-hidden">
+          <BlurredContainImage
             src={post.imageUrl}
             alt={`Foto "${post.title}" por ${post.authorName}`}
-            referrerPolicy="no-referrer"
-            className="w-full h-full max-h-[45vh] lg:max-h-[92vh] object-contain"
+            fill
           />
         </div>
 

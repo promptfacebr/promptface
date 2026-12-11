@@ -17,7 +17,7 @@ import {
   type CommunityPost,
 } from '../shared/communityFeed';
 import { ButtonSpinner } from './ButtonSpinner';
-import { ImageWithFallback } from './ImageWithFallback';
+import { BlurredContainImage } from './BlurredContainImage';
 
 interface CommunityFeedCardProps {
   post: CommunityPost;
@@ -196,12 +196,9 @@ export function CommunityFeedCard({
         aria-label={`Ampliar publicação "${post.title}"`}
         className="block w-full bg-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#8B5CF6] group overflow-hidden"
       >
-        <ImageWithFallback
+        <BlurredContainImage
           src={post.imageUrl}
           alt={`Criação "${post.title}" publicada por ${post.authorName}`}
-          referrerPolicy="no-referrer"
-          showSkeleton
-          className="w-full max-h-[540px] object-cover object-top transition-transform duration-300 group-hover:scale-[1.015]"
         />
       </button>
 
