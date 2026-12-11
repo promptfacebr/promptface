@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowUpDown,
@@ -62,9 +62,19 @@ export function ScenariosPage() {
   // Semente nova a cada visita: o catálogo abre embaralhado, mas a ordem
   // não muda enquanto a pessoa filtra/busca na mesma visita.
   const [randomSeed] = useState(() => Math.floor(Math.random() * 1_000_000_000));
+  // Limite por tela: mostra uma leva por vez e carrega mais ao rolar,
+  // tudo na mesma página (sem paginação numerada).
+  const PAGE_SIZE = 24;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const [freeOnly, setFreeOnly] = useState(false);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+
+  // Trocar filtro/busca/ordem volta para a primeira leva.
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [selectedCategory, query, freeOnly, favoritesOnly, sortBy]);
   const [selectedScenario, setSelectedScenario] = useState<ScenarioItem | null>(null);
   const [copiedPotd, setCopiedPotd] = useState(false);
 
@@ -174,6 +184,22 @@ export function ScenariosPage() {
       randomSeed,
     ]
   );
+
+  // Carrega a próxima leva sozinho ao chegar perto do fim da lista.
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || visibleCount >= filtered.length) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleCount((count) => count + PAGE_SIZE);
+        }
+      },
+      { rootMargin: '600px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [visibleCount, filtered.length]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -815,7 +841,7 @@ export function ScenariosPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-              {filtered.map((scenario, idx) => {
+              {filtered.slice(0, visibleCount).map((scenario, idx) => {
                 const unlocked = canAccessScenarioPrompt(effectivePlanId, scenario);
                 const isFav = libraryState.favoriteIds.includes(scenario.id);
                 const copies =
@@ -923,6 +949,21 @@ export function ScenariosPage() {
                   </article>
                 );
               })}
+            </div>
+          )}
+
+          {filtered.length > visibleCount && (
+            <div ref={loadMoreRef} className="flex flex-col items-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:opacity-90 transition-opacity"
+              >
+                Mostrar mais prompts
+              </button>
+              <span className="text-xs text-slate-600 dark:text-[#A1A1AA]">
+                Mostrando {Math.min(visibleCount, filtered.length)} de {filtered.length}
+              </span>
             </div>
           )}
         </>
