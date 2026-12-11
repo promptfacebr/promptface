@@ -133,7 +133,16 @@ function AppShell() {
 
   const routesElement = (
     <Routes>
-      <Route path="/" element={<HomePage />} />
+      <Route
+        path="/"
+        element={
+          user ? (
+            <Navigate to={`/prompts${location.search}`} replace />
+          ) : loading && hasStoredAuthSessionHint() ? null : (
+            <HomePage />
+          )
+        }
+      />
       <Route path="/lista-de-espera" element={<Navigate to="/" replace />} />
       <Route path="/minha-fila/:token" element={<Navigate to="/" replace />} />
       <Route path="/minha-fila" element={<Navigate to="/" replace />} />
