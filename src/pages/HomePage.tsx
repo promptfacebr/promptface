@@ -171,6 +171,23 @@ export function HomePage() {
     });
   };
 
+  // Capa de cada categoria: foto real de um prompt da própria categoria
+  // (popular primeiro, depois mais copiado) — nada de imagem genérica.
+  const categoryCoverImages = useMemo(() => {
+    const covers: Record<string, string> = {};
+    const ranked = [...activeScenarios]
+      .filter((s) => s.image)
+      .sort(
+        (a, b) =>
+          Number(b.popular ?? false) - Number(a.popular ?? false) ||
+          (b.copyCount ?? 0) - (a.copyCount ?? 0)
+      );
+    for (const sc of ranked) {
+      if (!covers[sc.categoryId]) covers[sc.categoryId] = sc.image;
+    }
+    return covers;
+  }, [activeScenarios]);
+
   const categoryScenarioCounts = activeScenarios.reduce<Record<string, number>>((acc, s) => {
     acc[s.categoryId] = (acc[s.categoryId] || 0) + 1;
     return acc;
@@ -539,7 +556,12 @@ export function HomePage() {
               Explore por categoria
             </p>
             <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
-              {categories.length} categorias de cenários prontos
+              {
+                categories.filter(
+                  (cat) => catalogLoading || (categoryScenarioCounts[cat.id] || 0) > 0
+                ).length
+              }{' '}
+              categorias de cenários prontos
             </h2>
           </div>
           <Link
@@ -552,7 +574,9 @@ export function HomePage() {
         </div>
 
         <div className="mt-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
-          {categories.map((cat) => {
+          {categories
+            .filter((cat) => catalogLoading || (categoryScenarioCounts[cat.id] || 0) > 0)
+            .map((cat) => {
             const catCount = categoryScenarioCounts[cat.id] || 0;
             return (
               <Link
@@ -561,7 +585,7 @@ export function HomePage() {
                 className="group relative aspect-[4/3] rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-900 dark:bg-[#17171F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] transition-shadow hover:shadow-lg hover:shadow-[#7C3AED]/10"
               >
                 <ImageWithFallback
-                  src={cat.image}
+                  src={categoryCoverImages[cat.id] || cat.image}
                   alt={cat.name}
                   showSkeleton
                   loading="lazy"
@@ -571,7 +595,9 @@ export function HomePage() {
                 <div className="absolute inset-0 bg-gradient-to-t from-[#08080C]/95 via-[#08080C]/55 to-[#08080C]/15" />
                 <div className="absolute inset-x-0 bottom-0 p-3">
                   <p className="text-[10px] text-[#C4B5FD]">
-                    {catalogLoading ? 'Categoria' : `${catCount} prompts`}
+                    {catalogLoading
+                      ? 'Categoria'
+                      : `${catCount} prompt${catCount === 1 ? '' : 's'}`}
                   </p>
                   <h3 className="mt-0.5 font-display text-xs sm:text-sm font-semibold text-white leading-tight">
                     {cat.name}
