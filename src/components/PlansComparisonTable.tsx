@@ -75,14 +75,14 @@ export function PlansComparisonTable({
     },
     {
       label: 'Prompts prontos desbloqueados',
-      free: '5 prompts + Prompt do dia',
+      free: '10 prompts/semana + Prompt do dia',
       essencial: `Todos os ${activeScenarioCount} prompts`,
       pro: `Todos os ${activeScenarioCount} + exclusivos PRO`,
       premium: `Todos os ${activeScenarioCount} + exclusivos PRO`,
     },
     {
       label: 'Copiar prompts em qualquer IA',
-      free: 'Nos 5 prompts e Prompt do dia',
+      free: 'Nos 10 da semana e Prompt do dia',
       essencial: 'Ilimitado',
       pro: 'Ilimitado',
       premium: 'Ilimitado',

@@ -205,7 +205,7 @@ export function PlansPage() {
               {catalogLoading
                 ? 'Catálogo atualizado de prompts profissionais.'
                 : `${formatPromptCounterText(activeScenarioCount)}.`}{' '}
-              Comece no plano Gratuito com 5 prompts e o Prompt do dia — ou assine no Trimestral (-10%) e Anual (-20%) para desbloquear tudo, editar no chatbot e criar prompts a partir de fotos.
+              Comece no plano Gratuito com 10 prompts novos toda semana e o Prompt do dia — ou assine no Trimestral (-10%) e Anual (-20%) para desbloquear tudo, editar no chatbot e criar prompts a partir de fotos.
             </p>
           </div>
 

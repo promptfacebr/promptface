@@ -22,7 +22,7 @@ const GOAL_OPTIONS: Array<{
   {
     id: 'explore',
     title: 'Só conhecer a biblioteca',
-    subtitle: 'Copiar os 5 prompts gratuitos e o Prompt do dia.',
+    subtitle: 'Copiar os 10 prompts grátis da semana e o Prompt do dia.',
     recommendedTier: 'free',
   },
   {
@@ -142,7 +142,7 @@ export function PlansUsageSimulator({
             <p className="text-xs text-slate-600 dark:text-[#A1A1AA] leading-relaxed">
               {targetPlan
                 ? targetPlan.description
-                : 'Ideal para testar os 5 prompts liberados e o Prompt do dia gratuitamente antes de assinar.'}
+                : 'Ideal para testar os 10 prompts grátis da semana e o Prompt do dia gratuitamente antes de assinar.'}
             </p>
 
             {targetPlan ? (

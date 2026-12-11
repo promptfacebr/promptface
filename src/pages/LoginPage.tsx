@@ -299,7 +299,7 @@ export function LoginPage() {
                   </h1>
                   <p className="mt-2 text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
                     {mode === 'register'
-                      ? 'Cadastro aberto: acesse 5 prompts completos + o Prompt do dia gratuitamente, sem cartão de crédito.'
+                      ? 'Cadastro aberto: acesse 10 prompts completos toda semana + o Prompt do dia gratuitamente, sem cartão de crédito.'
                       : 'Seus prompts favoritos, pastas, versões editadas no chatbot e convites ficam salvos na sua conta.'}
                   </p>
                 </motion.div>
@@ -681,7 +681,7 @@ export function LoginPage() {
                     Planos da biblioteca de prompts
                   </h2>
                   <p className="text-xs sm:text-sm text-slate-700 dark:text-[#A1A1AA]">
-                    Comece no <strong className="text-slate-950 dark:text-white">{FREE_PLAN_DEFINITION.name} (R$ 0)</strong> com 5 prompts + Prompt do dia:
+                    Comece no <strong className="text-slate-950 dark:text-white">{FREE_PLAN_DEFINITION.name} (R$ 0)</strong> com 10 prompts por semana + Prompt do dia:
                   </p>
                 </div>
                 <Link

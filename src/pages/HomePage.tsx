@@ -228,7 +228,7 @@ export function HomePage() {
             </div>
 
             <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-              5 prompts gratuitos liberados + Prompt do dia renovado diariamente · Sem cartão para começar
+              10 prompts grátis toda semana + Prompt do dia renovado diariamente · Sem cartão para começar
             </p>
           </motion.div>
 
@@ -826,7 +826,7 @@ export function HomePage() {
             <span>Acesso imediato à biblioteca</span>
           </div>
           <h2 className="font-display text-2xl sm:text-4xl font-bold text-slate-950 dark:text-white text-balance">
-            Comece grátis com 5 prompts
+            Comece grátis com 10 prompts por semana
           </h2>
           <p className="mx-auto max-w-xl text-sm sm:text-base text-slate-700 dark:text-[#A1A1AA]">
             Entre agora, teste os 5 cenários liberados e o Prompt do dia, e personalize o estilo pelo chatbot quando quiser evoluir.
@@ -836,7 +836,7 @@ export function HomePage() {
               to={user ? '/prompts' : '/login?modo=cadastro'}
               className="inline-flex items-center justify-center gap-2 px-7 py-4 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs sm:text-sm font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 transition-all"
             >
-              <span>Comece grátis com 5 prompts</span>
+              <span>Comece grátis com 10 prompts por semana</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
             {config.whatsappGroupUrl && (

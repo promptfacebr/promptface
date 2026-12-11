@@ -2297,6 +2297,7 @@ function scenarioFromRow(row: Row): ScenarioItem {
     // Contador de cópias e data de criação (migração 29): sem mapear aqui,
     // o card da biblioteca mostrava sempre "0 cópias" e nunca o selo Novo.
     copyCount: asNumber(row.copy_count, 0),
+    isProExclusive: row.is_pro_exclusive === true,
     createdAt: asString(row.created_at) || undefined,
   };
 }
@@ -3378,4 +3379,37 @@ export async function adminDeleteNotice(id: string): Promise<void> {
   const supabase = getSupabase();
   const { error } = await supabase.from('notices').delete().eq('id', id);
   if (error) throw toError(error, 'Não foi possível excluir o aviso.');
+}
+
+
+export interface FreeWeekPrompts {
+  weekStart: string;
+  nextChangeAt: string;
+  scenarioIds: string[];
+}
+
+/**
+ * Os 10 prompts grátis da semana (migração 33): mesmos para todo mundo,
+ * trocam toda segunda 00h (Brasília) e nunca repetem. A RPC garante a
+ * rotação da semana atual. Retorna null se a RPC ainda não existe/falhar
+ * — aí o front mantém o comportamento antigo (isFree dos seeds).
+ */
+export async function fetchFreeWeekPrompts(): Promise<FreeWeekPrompts | null> {
+  try {
+    const supabase = getSupabase();
+    const { data, error } = await supabase.rpc('get_free_week_prompts');
+    if (error || !data || typeof data !== 'object') return null;
+    const row = data as Record<string, unknown>;
+    const ids = Array.isArray(row.scenario_ids)
+      ? row.scenario_ids.filter((v): v is string => typeof v === 'string')
+      : [];
+    if (ids.length === 0) return null;
+    return {
+      weekStart: asString(row.week_start),
+      nextChangeAt: asString(row.next_change_at),
+      scenarioIds: ids,
+    };
+  } catch {
+    return null;
+  }
 }

@@ -29,7 +29,7 @@ export interface PlanOverrideOption {
 }
 
 export const PLAN_OVERRIDE_OPTIONS: PlanOverrideOption[] = [
-  { id: 'free_trial', label: 'Gratuito', hint: '5 prompts liberados' },
+  { id: 'free_trial', label: 'Gratuito', hint: '10 prompts/semana' },
   { id: 'essencial', label: 'Essencial', hint: 'R$ 19,90/mês · biblioteca completa' },
   { id: 'pro', label: 'PRO', hint: 'R$ 39,90/mês · variações e exportar em PDF' },
   { id: 'premium', label: 'PREMIUM', hint: 'R$ 79,90/mês · pedido personalizado e votos' },

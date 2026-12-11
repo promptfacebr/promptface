@@ -20,7 +20,9 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
   deleteUserScenario,
+  fetchFreeWeekPrompts,
   listUserScenarios,
+  type FreeWeekPrompts,
   type UserScenarioItem,
 } from '../lib/db';
 import type { ScenarioItem } from '../shared/catalog';
@@ -88,13 +90,37 @@ export function ScenariosPage() {
   const [loadingSaved, setLoadingSaved] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const mergedScenarios = useMemo(
-    () =>
-      applyScenarioOverrides(scenarios, libraryState.scenarioOverrides).filter(
-        (s) => s.active !== false && s.status !== 'rascunho'
-      ),
-    [scenarios, libraryState.scenarioOverrides]
-  );
+  // 10 prompts grátis da semana (rotação no servidor, migração 33).
+  const [freeWeek, setFreeWeek] = useState<FreeWeekPrompts | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void fetchFreeWeekPrompts().then((result) => {
+      if (alive && result) setFreeWeek(result);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const mergedScenarios = useMemo(() => {
+    const base = applyScenarioOverrides(
+      scenarios,
+      libraryState.scenarioOverrides
+    ).filter((s) => s.active !== false && s.status !== 'rascunho');
+    if (!freeWeek) return base;
+    const freeIds = new Set(freeWeek.scenarioIds);
+    return base.map((s) => ({ ...s, isFree: freeIds.has(s.id) }));
+  }, [scenarios, libraryState.scenarioOverrides, freeWeek]);
+
+  const freeWeekDaysLeft = useMemo(() => {
+    if (!freeWeek?.nextChangeAt) return null;
+    const ms = new Date(freeWeek.nextChangeAt).getTime() - Date.now();
+    if (!Number.isFinite(ms) || ms <= 0) return null;
+    return Math.max(1, Math.ceil(ms / 86_400_000));
+  }, [freeWeek]);
+  const showFreeWeekBanner =
+    Boolean(freeWeek) &&
+    (!user || effectivePlanId === 'free_trial');
 
   const promptOfTheDay = useMemo(
     () => getPromptOfTheDay(mergedScenarios),
@@ -451,6 +477,34 @@ export function ScenariosPage() {
           )}
         </div>
       </div>
+
+      {/* GRÁTIS ESTA SEMANA: 10 prompts liberados, trocam segunda 00h */}
+      {activeTab === 'catalog' && !catalogLoading && showFreeWeekBanner && (
+        <section
+          aria-label="Prompts grátis desta semana"
+          className="rounded-2xl border border-emerald-600/35 bg-gradient-to-br from-emerald-50 via-white to-teal-50/70 dark:border-emerald-500/30 dark:from-[#0C1F18] dark:via-[#12141C] dark:to-[#0E1B22] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5 shadow-sm"
+        >
+          <div className="flex-1 space-y-1">
+            <p className="text-sm font-bold text-slate-950 dark:text-white">
+              Grátis esta semana: 10 prompts liberados
+            </p>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-[#A1A1AA] leading-relaxed">
+              Copie os 10 prompts com selo verde sem assinar.
+              {freeWeekDaysLeft !== null &&
+                (freeWeekDaysLeft === 1
+                  ? ' Último dia — amanhã eles travam e entram 10 novos.'
+                  : ` Eles trocam em ${freeWeekDaysLeft} dias (segunda-feira) e travam de novo.`)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFreeOnly((v) => !v)}
+            className="shrink-0 inline-flex min-h-[40px] items-center justify-center rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors"
+          >
+            {freeOnly ? 'Mostrar todos' : 'Ver os 10 grátis'}
+          </button>
+        </section>
+      )}
 
       {/* PROMPT DO DIA SPOTLIGHT (copiar exige conta — deslogado vai para o cadastro) */}
       {activeTab === 'catalog' && !catalogLoading && promptOfTheDay && (
@@ -906,7 +960,7 @@ export function ScenariosPage() {
                         )}
                         {scenario.isFree && !scenario.isPromptOfTheDay && (
                           <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-semibold uppercase text-white">
-                            Grátis
+                            Grátis esta semana
                           </span>
                         )}
                         {!unlocked && (

@@ -17,7 +17,7 @@ const INVITE_FAQ_ITEMS = [
   },
   {
     q: 'O que o meu amigo convidado ganha ao entrar pelo link?',
-    a: `Seu amigo entra grátis com acesso imediato aos 5 prompts liberados e ao Prompt do dia, ganha mais ${INVITE_MILESTONE_REWARD_CREDITS} créditos bônus ao configurar o Perfil Visual e recebe +${INVITE_SUBSCRIPTION_FRIEND_BONUS} créditos extras caso assine um plano.`,
+    a: `Seu amigo entra grátis com acesso imediato aos 10 prompts grátis da semana e ao Prompt do dia, ganha mais ${INVITE_MILESTONE_REWARD_CREDITS} créditos bônus ao configurar o Perfil Visual e recebe +${INVITE_SUBSCRIPTION_FRIEND_BONUS} créditos extras caso assine um plano.`,
   },
   {
     q: 'Como os créditos acumulados nos convites são usados?',

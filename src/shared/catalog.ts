@@ -1320,7 +1320,7 @@ export const FREE_PLAN_DEFINITION: FreePlanDefinition = {
   description:
     'Experimente a biblioteca de prompts sem cartão e copie os cenários liberados gratuitamente.',
   features: [
-    '5 prompts liberados para conhecer o padrão',
+    '10 prompts liberados toda semana (trocam segunda-feira)',
     'Prompt do dia liberado (1 por dia)',
     'Copiar os prompts liberados com 1 clique',
     'Favoritar os seus prompts preferidos',
@@ -1443,7 +1443,7 @@ export const FAQ_ITEMS = [
   },
   {
     q: 'O que vem no plano Gratuito?',
-    a: 'No plano Gratuito você já acessa 5 prompts completos da biblioteca e o Prompt do dia (liberado 1 vez por dia para todos), podendo copiar e favoritar sem cadastrar cartão.',
+    a: 'No plano Gratuito você já acessa 10 prompts completos da biblioteca toda semana (trocam segunda-feira) e o Prompt do dia (liberado 1 vez por dia para todos), podendo copiar e favoritar sem cadastrar cartão.',
   },
   {
     q: 'Como funciona o chatbot de edição e o Criar prompt por foto?',
