@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useMemo } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -12,7 +12,12 @@ import { AdminMaintenanceBanner, MaintenanceView } from './components/Maintenanc
 import { NeonBackdrop } from './components/NeonBackdrop';
 import { HomePage } from './pages/HomePage';
 import { normalizeInviteCode } from './shared/invites';
-import { shouldUseStudioShell } from './shared/studioShell';
+import { setActivePromptLibraryUser } from './shared/promptLibrary';
+import {
+  hasStoredAuthSessionHint,
+  shouldHoldStudioShellChrome,
+  shouldUseStudioShell,
+} from './shared/studioShell';
 
 const ADMIN_ACCESS_PATH = '/256987456';
 
@@ -113,7 +118,18 @@ function AppShell() {
     location.pathname !== ADMIN_ACCESS_PATH;
 
   const isShortLinkRoute = location.pathname.startsWith('/r/');
+  useMemo(() => {
+    setActivePromptLibraryUser(user?.id ?? null);
+  }, [user?.id]);
+
   const useStudioShell = shouldUseStudioShell(location.pathname, Boolean(user));
+  const holdShellChrome = shouldHoldStudioShellChrome({
+    pathname: location.pathname,
+    search: location.search,
+    authLoading: loading,
+    isAuthenticated: Boolean(user),
+    hasSessionHint: hasStoredAuthSessionHint(),
+  });
 
   const routesElement = (
     <Routes>
@@ -180,6 +196,13 @@ function AppShell() {
                 maintenance={config.maintenance}
                 onRefreshStatus={refreshConfig}
               />
+            </main>
+          </>
+        ) : holdShellChrome ? (
+          <>
+            <Toaster />
+            <main className="flex-1 flex items-center justify-center">
+              <RouteLoadingFallback />
             </main>
           </>
         ) : (

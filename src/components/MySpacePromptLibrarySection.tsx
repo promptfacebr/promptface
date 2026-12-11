@@ -37,6 +37,7 @@ import {
   loadPromptLibraryStateFromSupabase,
   mergeServerLibrarySnapshot,
   savePromptLibraryState,
+  setActivePromptLibraryUser,
   type CustomPromptRequestItem,
   type PromptLibraryStoreState,
 } from '../shared/promptLibrary';
@@ -46,6 +47,7 @@ import {
 } from '../shared/mySpaceLayout';
 import { collectExportablePrompts, exportPromptsToPdf } from '../utils/exportPromptsPdf';
 import { useToast } from '../context/ToastContext';
+import { PromptLibrarySkeleton } from './CardSkeleton';
 import { ImageWithFallback } from './ImageWithFallback';
 import { PromptDetailModal } from './PromptDetailModal';
 
@@ -63,10 +65,11 @@ export function MySpacePromptLibrarySection({
   onDeleteUserScenario,
 }: MySpacePromptLibrarySectionProps) {
   const { addToast } = useToast();
-  const { scenarios } = useCatalog();
+  const { scenarios, catalogLoading } = useCatalog();
   const [libraryState, setLibraryState] = useState<PromptLibraryStoreState>(() =>
-    loadPromptLibraryState()
+    loadPromptLibraryState(user?.id ?? null)
   );
+  const [serverHydrated, setServerHydrated] = useState<boolean>(() => !user?.id);
 
   const effectivePlanId = planId ?? user?.planId;
   const canUseFolders = canUseFoldersAndCollections(effectivePlanId);
@@ -97,20 +100,33 @@ export function MySpacePromptLibrarySection({
 
   const persistState = (next: PromptLibraryStoreState) => {
     setLibraryState(next);
-    savePromptLibraryState(next);
+    savePromptLibraryState(next, user?.id ?? null);
   };
 
   useEffect(() => {
+    setActivePromptLibraryUser(user?.id ?? null);
+    setLibraryState(loadPromptLibraryState(user?.id ?? null));
+    userPickedSubTabRef.current = false;
+
+    if (!user?.id) {
+      setServerHydrated(true);
+      return;
+    }
+
     let alive = true;
-    void (async () => {
-      const server = await loadPromptLibraryStateFromSupabase();
-      if (!alive || !server) return;
-      setLibraryState((prev) => mergeServerLibrarySnapshot(prev, server));
-    })();
+    setServerHydrated(false);
+    void loadPromptLibraryStateFromSupabase()
+      .then((server) => {
+        if (!alive || !server) return;
+        setLibraryState((prev) => mergeServerLibrarySnapshot(prev, server));
+      })
+      .finally(() => {
+        if (alive) setServerHydrated(true);
+      });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [user?.id]);
 
   const mergedScenarios = useMemo(
     () =>
@@ -217,14 +233,14 @@ export function MySpacePromptLibrarySection({
 
   // Seleciona automaticamente "Criados por foto" quando não há salvos mas existem criados por foto
   useEffect(() => {
-    if (userPickedSubTabRef.current) return;
+    if (catalogLoading || !serverHydrated || userPickedSubTabRef.current) return;
     setSubTab(
       resolveDefaultPromptSubTab({
         savedCount: allSavedCatalogCount,
         createdCount: allCreatedPromptsList.length,
       })
     );
-  }, [allSavedCatalogCount, allCreatedPromptsList.length]);
+  }, [catalogLoading, serverHydrated, allSavedCatalogCount, allCreatedPromptsList.length]);
 
   const totalChatbotVersions = useMemo(
     () =>
@@ -444,6 +460,10 @@ export function MySpacePromptLibrarySection({
       // best-effort: o voto local já foi salvo.
     }
   };
+
+  if (catalogLoading || !serverHydrated) {
+    return <PromptLibrarySkeleton count={4} />;
+  }
 
   return (
     <div className="space-y-4">

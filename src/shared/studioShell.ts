@@ -36,6 +36,55 @@ export function shouldUseStudioShell(pathname: string, isAuthenticated: boolean)
   return true;
 }
 
+export function isProtectedStudioRoute(pathname: string, search = ''): boolean {
+  if (
+    pathname === '/meu-espaco' ||
+    pathname === '/perfil-visual' ||
+    pathname === '/admin'
+  ) {
+    return true;
+  }
+  if (pathname === '/criar') {
+    const modo = new URLSearchParams(search).get('modo');
+    return modo === 'copiar' || modo === 'copy';
+  }
+  return false;
+}
+
+export function hasStoredAuthSessionHint(storage?: Pick<Storage, 'length' | 'key'> | null): boolean {
+  try {
+    const target =
+      storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+    if (!target) return false;
+    for (let i = 0; i < target.length; i++) {
+      const k = target.key(i);
+      if (k && /^sb-.*-auth-token/.test(k)) {
+        return true;
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function shouldHoldStudioShellChrome(options: {
+  pathname: string;
+  search?: string;
+  authLoading: boolean;
+  isAuthenticated: boolean;
+  hasSessionHint: boolean;
+}): boolean {
+  if (!options.authLoading || options.isAuthenticated) return false;
+  if (STANDALONE_AUTH_PATHS.has(options.pathname)) return false;
+  if (options.pathname.startsWith('/minha-fila/')) return false;
+  if (options.pathname.startsWith('/convite/')) return false;
+  return (
+    isProtectedStudioRoute(options.pathname, options.search) ||
+    options.hasSessionHint
+  );
+}
+
 export function getActiveFolderForPath(pathname: string): StudioFolderId | null {
   if (
     pathname === '/criar' ||

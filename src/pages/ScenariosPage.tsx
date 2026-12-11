@@ -34,10 +34,14 @@ import {
   filterAndSortPromptCatalog,
   getPromptOfTheDay,
   loadPromptLibraryState,
+  loadPromptLibraryStateFromSupabase,
+  mergeServerLibrarySnapshot,
   savePromptLibraryState,
+  setActivePromptLibraryUser,
   type PromptSortBy,
 } from '../shared/promptLibrary';
 import { collectExportablePrompts, exportPromptsToPdf } from '../utils/exportPromptsPdf';
+import { MediaCardSkeletonGrid } from '../components/CardSkeleton';
 import { ImageWithFallback } from '../components/ImageWithFallback';
 import { PromptDetailModal } from '../components/PromptDetailModal';
 
@@ -49,8 +53,8 @@ export function ScenariosPage() {
   const { user, effectivePlanId } = useAuth();
   const navigate = useNavigate();
   const { addToast } = useToast();
-  const { categories, scenarios } = useCatalog();
-  const [libraryState, setLibraryState] = useState(() => loadPromptLibraryState());
+  const { categories, scenarios, catalogLoading } = useCatalog();
+  const [libraryState, setLibraryState] = useState(() => loadPromptLibraryState(user?.id ?? null));
   const [activeTab, setActiveTab] = useState<'catalog' | 'saved'>(initialTab);
   const [selectedCategory, setSelectedCategory] = useState(initialCat);
   const [query, setQuery] = useState('');
@@ -93,6 +97,20 @@ export function ScenariosPage() {
       if (match) setSelectedScenario(match);
     }
   }, [searchParams, user, mergedScenarios]);
+
+  useEffect(() => {
+    setActivePromptLibraryUser(user?.id ?? null);
+    setLibraryState(loadPromptLibraryState(user?.id ?? null));
+    if (!user?.id) return;
+    let alive = true;
+    void loadPromptLibraryStateFromSupabase().then((server) => {
+      if (!alive || !server) return;
+      setLibraryState((prev) => mergeServerLibrarySnapshot(prev, server));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user) {
@@ -325,7 +343,9 @@ export function ScenariosPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#C4B5FD]">
-            {formatPromptCounterText(mergedScenarios.length)}
+            {catalogLoading
+              ? 'Biblioteca de prompts atualizada'
+              : formatPromptCounterText(mergedScenarios.length)}
           </p>
           <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-slate-950 dark:text-white">
             Biblioteca de Prompts
@@ -337,33 +357,41 @@ export function ScenariosPage() {
             <button
               type="button"
               onClick={handleExportAllFavoritesPdf}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-[#17171F] dark:text-white dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-[#17171F] dark:text-white dark:hover:bg-white/10 dark:hover:text-white transition-colors"
             >
               <FileDown className="w-4 h-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
-              <span>Exportar meus prompts em PDF</span>
+              <span>Exportar prompts em PDF</span>
             </button>
           ) : !user ? (
             <Link
               to="/login?modo=cadastro"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-600/35 bg-violet-50 px-3.5 py-2 text-xs font-semibold text-violet-800 hover:bg-violet-100 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/15 dark:text-[#C4B5FD] dark:hover:bg-[#7C3AED]/25 transition-colors"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-violet-600/35 bg-violet-50 px-3.5 py-2 text-xs font-semibold text-violet-800 hover:bg-violet-100 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/15 dark:text-[#C4B5FD] dark:hover:bg-[#7C3AED]/25 transition-colors"
             >
               <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Entrar para liberar todos ({mergedScenarios.length})</span>
+              <span>
+                {catalogLoading
+                  ? 'Entrar para liberar todos'
+                  : `Entrar para liberar todos (${mergedScenarios.length})`}
+              </span>
             </Link>
           ) : (
             <Link
               to="/planos"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-violet-600/35 bg-violet-50 px-3.5 py-2 text-xs font-semibold text-violet-800 hover:bg-violet-100 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/15 dark:text-[#C4B5FD] dark:hover:bg-[#7C3AED]/25 transition-colors"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-violet-600/35 bg-violet-50 px-3.5 py-2 text-xs font-semibold text-violet-800 hover:bg-violet-100 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/15 dark:text-[#C4B5FD] dark:hover:bg-[#7C3AED]/25 transition-colors"
             >
               <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Assinar para liberar todos ({mergedScenarios.length})</span>
+              <span>
+                {catalogLoading
+                  ? 'Assinar para liberar todos'
+                  : `Assinar para liberar todos (${mergedScenarios.length})`}
+              </span>
             </Link>
           )}
         </div>
       </div>
 
       {/* PROMPT DO DIA SPOTLIGHT (copiar exige conta — deslogado vai para o cadastro) */}
-      {activeTab === 'catalog' && promptOfTheDay && (
+      {activeTab === 'catalog' && !catalogLoading && promptOfTheDay && (
         <section
           aria-label="Prompt do dia liberado"
           className="rounded-2xl border border-violet-600/35 bg-gradient-to-br from-violet-100/80 via-white to-fuchsia-50/70 dark:border-[#8B5CF6]/40 dark:from-[#1B1330] dark:via-[#14141E] dark:to-[#1F1028] p-4 sm:p-5 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-center shadow-sm"
@@ -442,40 +470,40 @@ export function ScenariosPage() {
 
       {/* Tabs + Search */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
           {user && (
             <div
               role="tablist"
               aria-label="Tipo de biblioteca"
-              className="inline-flex rounded-xl border border-slate-300 bg-slate-100 p-1 dark:border-white/10 dark:bg-white/[0.04]"
+              className="grid grid-cols-2 sm:inline-flex rounded-xl border border-slate-300 bg-slate-100 p-1 dark:border-white/10 dark:bg-white/[0.04] w-full sm:w-auto"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeTab === 'catalog'}
                 onClick={() => handleTabSwitch('catalog')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                   activeTab === 'catalog'
                     ? 'bg-white text-slate-950 shadow-xs dark:bg-[#7C3AED] dark:text-white'
                     : 'text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
                 }`}
               >
-                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Catálogo ({mergedScenarios.length})</span>
+                <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{catalogLoading ? 'Catálogo' : `Catálogo (${mergedScenarios.length})`}</span>
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={activeTab === 'saved'}
                 onClick={() => handleTabSwitch('saved')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                   activeTab === 'saved'
                     ? 'bg-white text-slate-950 shadow-xs dark:bg-[#7C3AED] dark:text-white'
                     : 'text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
                 }`}
               >
-                <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Meus cenários salvos ({myScenarios.length})</span>
+                <Bookmark className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Criados por foto ({myScenarios.length})</span>
               </button>
             </div>
           )}
@@ -484,8 +512,10 @@ export function ScenariosPage() {
             <span>
               {activeTab === 'saved'
                 ? `Exibindo ${filteredSavedScenarios.length} ${
-                    filteredSavedScenarios.length === 1 ? 'cenário salvo' : 'cenários salvos'
+                    filteredSavedScenarios.length === 1 ? 'prompt criado' : 'prompts criados'
                   }`
+                : catalogLoading
+                ? 'Carregando prompts...'
                 : `Exibindo ${filtered.length} prompts`}
             </span>
             {((activeTab === 'catalog' &&
@@ -517,7 +547,7 @@ export function ScenariosPage() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
               activeTab === 'saved'
-                ? 'Buscar nos meus cenários salvos...'
+                ? 'Buscar nos prompts criados por foto...'
                 : 'Buscar prompt (ex.: Dubai, CEO, Paris)'
             }
             className="w-full min-h-[40px] pl-10 pr-9 py-2 rounded-xl bg-white border border-slate-300 text-sm text-slate-950 placeholder:text-slate-500 dark:bg-[#17171F] dark:border-white/15 dark:text-white dark:placeholder:text-[#A1A1AA]/70 focus:outline-none focus:border-[#8B5CF6] focus:ring-2 focus:ring-[#8B5CF6]/30"
@@ -537,26 +567,26 @@ export function ScenariosPage() {
 
       {activeTab === 'saved' && user ? (
         loadingSaved ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-            {Array.from({ length: 3 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="h-80 rounded-2xl border border-slate-200 bg-slate-100 animate-pulse dark:border-white/10 dark:bg-white/[0.04]"
-              />
-            ))}
-          </div>
+          <MediaCardSkeletonGrid
+            count={4}
+            aspectClassName="aspect-[5/6]"
+            columnsClassName="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
+            showFooterLines
+            showActionBar
+            testId="saved-prompts-skeleton"
+          />
         ) : filteredSavedScenarios.length === 0 ? (
           <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-10 sm:p-12 text-center space-y-4">
             <Bookmark className="h-8 w-8 mx-auto text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
             <h2 className="font-display text-lg font-semibold text-slate-950 dark:text-white">
               {myScenarios.length === 0
-                ? 'Você ainda não salvou cenários personalizados'
-                : 'Nenhum cenário salvo encontrado'}
+                ? 'Você ainda não criou prompts a partir de fotos'
+                : 'Nenhum prompt criado por foto encontrado'}
             </h2>
             <p className="text-sm text-slate-700 dark:text-[#A1A1AA] max-w-md mx-auto">
               {myScenarios.length === 0
                 ? 'No modo Criar prompt você pode analisar qualquer foto de referência e salvar o prompt aqui para reutilizar quando quiser.'
-                : 'Limpe a busca para visualizar todos os seus cenários salvos.'}
+                : 'Limpe a busca para visualizar todos os seus prompts criados por foto.'}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3">
               {query && (
@@ -744,7 +774,16 @@ export function ScenariosPage() {
           </div>
 
           {/* Grid */}
-          {filtered.length === 0 ? (
+          {catalogLoading ? (
+            <MediaCardSkeletonGrid
+              count={8}
+              aspectClassName="aspect-[5/6]"
+              columnsClassName="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
+              showFooterLines
+              showActionBar
+              testId="prompts-catalog-skeleton"
+            />
+          ) : filtered.length === 0 ? (
             <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-12 text-center space-y-4">
               <h2 className="font-display text-lg font-semibold text-slate-950 dark:text-white">
                 Nenhum prompt encontrado

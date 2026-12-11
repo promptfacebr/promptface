@@ -42,6 +42,7 @@ import {
   loadPromptLibraryStateFromSupabase,
   mergeServerLibrarySnapshot,
   savePromptLibraryState,
+  setActivePromptLibraryUser,
   type CreatedPromptEntry,
 } from '../shared/promptLibrary';
 import type { ScenarioItem } from '../shared/catalog';
@@ -93,7 +94,7 @@ export function CreatePage() {
   };
 
   // --- Biblioteca & cota mensal de Criar prompt (a partir de foto) ---
-  const [libraryState, setLibraryState] = useState(() => loadPromptLibraryState());
+  const [libraryState, setLibraryState] = useState(() => loadPromptLibraryState(user?.id ?? null));
   const [chatbotScenarioModal, setChatbotScenarioModal] = useState<ScenarioItem | null>(null);
   const [activeCreatedPromptId, setActiveCreatedPromptId] = useState<string | null>(null);
 
@@ -122,9 +123,11 @@ export function CreatePage() {
         : 'Disponível nos planos PRO (10/mês) e PREMIUM (ilimitado)';
 
   // Hidrata favoritos, pastas, versões do chatbot, votos e pedidos com os
-  // dados do servidor (migração 29) na montagem. Junção por união, sem
-  // perder o que só existe no local.
+  // dados do servidor (migração 29) na montagem ou troca de conta.
   useEffect(() => {
+    setActivePromptLibraryUser(user?.id ?? null);
+    setLibraryState(loadPromptLibraryState(user?.id ?? null));
+    if (!user?.id) return;
     let alive = true;
     void (async () => {
       const server = await loadPromptLibraryStateFromSupabase();
@@ -134,7 +137,7 @@ export function CreatePage() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [user?.id]);
 
   // Quantos prompts de foto o usuário já salvou neste mês no servidor
   // (user_scenarios). Vale entre aparelhos — o contador local sozinho não

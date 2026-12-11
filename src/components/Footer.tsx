@@ -7,7 +7,7 @@ import { formatPromptCounterText } from '../shared/promptCounter';
 
 export function Footer() {
   const { config } = useAuth();
-  const { scenarios } = useCatalog();
+  const { scenarios, catalogLoading } = useCatalog();
   const activeScenarioCount = scenarios.filter((s) => s.active !== false).length;
 
   return (
@@ -33,7 +33,7 @@ export function Footer() {
             <ul className="space-y-2 text-sm text-slate-700 dark:text-[#A1A1AA]">
               <li>
                 <Link to="/prompts" className="hover:text-slate-950 dark:hover:text-white transition-colors">
-                  {formatPromptCounterText(activeScenarioCount)}
+                  {catalogLoading ? 'Biblioteca de prompts' : formatPromptCounterText(activeScenarioCount)}
                 </Link>
               </li>
               <li>
@@ -43,7 +43,7 @@ export function Footer() {
               </li>
               <li>
                 <Link to="/planos" className="hover:text-slate-950 dark:hover:text-white transition-colors">
-                  Planos e pacotes de créditos
+                  Planos da biblioteca
                 </Link>
               </li>
               <li>

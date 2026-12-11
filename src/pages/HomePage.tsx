@@ -36,10 +36,14 @@ import {
   getMonthlySavingsHeadlineForInterval,
   getPromptOfTheDay,
   loadPromptLibraryState,
+  loadPromptLibraryStateFromSupabase,
+  mergeServerLibrarySnapshot,
   savePromptLibraryState,
+  setActivePromptLibraryUser,
 } from '../shared/promptLibrary';
 import { saveInviteCode } from '../shared/invites';
 import { ImageWithFallback } from '../components/ImageWithFallback';
+import { MediaCardSkeletonGrid } from '../components/CardSkeleton';
 import { PlanSavingsBadge } from '../components/PlanSavingsBadge';
 import { HomeInvitePromoBanner } from '../components/HomeInvitePromoBanner';
 import { InviteFaqAccordion } from '../components/InviteFaqAccordion';
@@ -73,12 +77,26 @@ export function HomePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const { categories, scenarios } = useCatalog();
-  const [libraryState, setLibraryState] = useState(() => loadPromptLibraryState());
+  const { categories, scenarios, catalogLoading } = useCatalog();
+  const [libraryState, setLibraryState] = useState(() => loadPromptLibraryState(user?.id ?? null));
   const [plans] = useState<PlanDefinition[]>(INITIAL_PLANS);
   const [billingInterval, setBillingInterval] = useState<BillingInterval>('quarterly');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setActivePromptLibraryUser(user?.id ?? null);
+    setLibraryState(loadPromptLibraryState(user?.id ?? null));
+    if (!user?.id) return;
+    let alive = true;
+    void loadPromptLibraryStateFromSupabase().then((server) => {
+      if (!alive || !server) return;
+      setLibraryState((prev) => mergeServerLibrarySnapshot(prev, server));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [user?.id]);
 
   const mergedScenarios = useMemo(
     () => applyScenarioOverrides(scenarios, libraryState.scenarioOverrides),
@@ -159,7 +177,9 @@ export function HomePage() {
   }, {});
 
   const cycleSummary = getMonthlySavingsHeadlineForInterval(plans, billingInterval);
-  const promptCounterText = formatPromptCounterText(activeScenarios.length);
+  const promptCounterText = catalogLoading
+    ? 'Biblioteca atualizada de prompts'
+    : formatPromptCounterText(activeScenarios.length);
 
   return (
     <div className="relative overflow-x-clip">
@@ -283,7 +303,9 @@ export function HomePage() {
           {[
             {
               step: '01. Escolha um cenário',
-              desc: `Navegue por ${categories.length} categorias com ${activeScenarios.length} cenários organizados por estilo, luz e dificuldade.`,
+              desc: catalogLoading
+                ? `Navegue por ${categories.length} categorias de cenários organizados por estilo, luz e dificuldade.`
+                : `Navegue por ${categories.length} categorias com ${activeScenarios.length} cenários organizados por estilo, luz e dificuldade.`,
             },
             {
               step: '02. Copie ou personalize no chatbot',
@@ -324,11 +346,27 @@ export function HomePage() {
             to="/prompts"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-violet-700 hover:text-slate-950 dark:text-[#C4B5FD] dark:hover:text-white transition-colors whitespace-nowrap"
           >
-            <span>Explorar todos os {activeScenarios.length} prompts</span>
+            <span>
+              {catalogLoading
+                ? 'Explorar todos os prompts'
+                : `Explorar todos os ${activeScenarios.length} prompts`}
+            </span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </Link>
         </div>
 
+        {catalogLoading ? (
+          <div className="mt-10">
+            <MediaCardSkeletonGrid
+              count={6}
+              aspectClassName="aspect-[5/4]"
+              columnsClassName="grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
+              showFooterLines
+              showActionBar
+              testId="home-showcase-skeleton"
+            />
+          </div>
+        ) : (
         <div className="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {showcasePrompts.map((scenario) => {
             const unlocked = canAccessScenarioPrompt(effectivePlanId, scenario);
@@ -438,6 +476,7 @@ export function HomePage() {
             );
           })}
         </div>
+        )}
       </section>
 
       {/* POR QUE O PROMPTFACE */}
@@ -532,7 +571,7 @@ export function HomePage() {
                 <div className="absolute inset-0 bg-gradient-to-t from-[#08080C]/95 via-[#08080C]/55 to-[#08080C]/15" />
                 <div className="absolute inset-x-0 bottom-0 p-3">
                   <p className="text-[10px] text-[#C4B5FD]">
-                    {catCount} prompts
+                    {catalogLoading ? 'Categoria' : `${catCount} prompts`}
                   </p>
                   <h3 className="mt-0.5 font-display text-xs sm:text-sm font-semibold text-white leading-tight">
                     {cat.name}
@@ -559,7 +598,7 @@ export function HomePage() {
             to="/planos"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-violet-700 hover:text-slate-950 dark:text-[#C4B5FD] dark:hover:text-white whitespace-nowrap"
           >
-            Comparar planos e pacotes de créditos
+            Comparar planos da biblioteca
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </Link>
         </div>

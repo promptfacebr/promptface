@@ -8,6 +8,8 @@ import {
   getDesktopNavIconClasses,
   getDesktopNavItemClasses,
   getInitialOpenFolders,
+  isProtectedStudioRoute,
+  shouldHoldStudioShellChrome,
   shouldUseStudioShell,
 } from './studioShell';
 
@@ -75,15 +77,75 @@ test('getActiveFolderForPath maps routes to their sidebar sub-folders', () => {
   assert.equal(getActiveFolderForPath('/studio'), 'criacao');
   assert.equal(getActiveFolderForPath('/meu-espaco'), 'espaco');
   assert.equal(getActiveFolderForPath('/perfil-visual'), 'espaco');
-  assert.equal(getActiveFolderForPath('/galeria'), 'espaco');
+  assert.equal(getActiveFolderForPath('/galeria'), 'comunidade');
   assert.equal(getActiveFolderForPath('/convites'), 'espaco');
   assert.equal(getActiveFolderForPath('/planos'), 'espaco');
 });
 
 test('getInitialOpenFolders opens only the active folder by default to keep sidebar compact', () => {
-  assert.deepEqual(getInitialOpenFolders('criacao'), { criacao: true, espaco: false });
-  assert.deepEqual(getInitialOpenFolders('espaco'), { criacao: false, espaco: true });
-  assert.deepEqual(getInitialOpenFolders(null), { criacao: true, espaco: false });
+  assert.deepEqual(getInitialOpenFolders('criacao'), {
+    criacao: true,
+    espaco: false,
+    comunidade: false,
+  });
+  assert.deepEqual(getInitialOpenFolders('espaco'), {
+    criacao: false,
+    espaco: true,
+    comunidade: false,
+  });
+  assert.deepEqual(getInitialOpenFolders('comunidade'), {
+    criacao: false,
+    espaco: false,
+    comunidade: true,
+  });
+  assert.deepEqual(getInitialOpenFolders(null), {
+    criacao: true,
+    espaco: false,
+    comunidade: false,
+  });
+});
+
+test('shouldHoldStudioShellChrome prevents public navbar flash while logged-in session restores', () => {
+  assert.equal(isProtectedStudioRoute('/meu-espaco'), true);
+  assert.equal(isProtectedStudioRoute('/criar', '?modo=copiar'), true);
+  assert.equal(isProtectedStudioRoute('/prompts'), false);
+
+  assert.equal(
+    shouldHoldStudioShellChrome({
+      pathname: '/meu-espaco',
+      authLoading: true,
+      isAuthenticated: false,
+      hasSessionHint: false,
+    }),
+    true
+  );
+  assert.equal(
+    shouldHoldStudioShellChrome({
+      pathname: '/prompts',
+      authLoading: true,
+      isAuthenticated: false,
+      hasSessionHint: true,
+    }),
+    true
+  );
+  assert.equal(
+    shouldHoldStudioShellChrome({
+      pathname: '/prompts',
+      authLoading: true,
+      isAuthenticated: false,
+      hasSessionHint: false,
+    }),
+    false
+  );
+  assert.equal(
+    shouldHoldStudioShellChrome({
+      pathname: '/login',
+      authLoading: true,
+      isAuthenticated: false,
+      hasSessionHint: true,
+    }),
+    false
+  );
 });
 
 

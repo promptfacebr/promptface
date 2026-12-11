@@ -128,7 +128,7 @@ function DesktopFloatingSidebar({
 }) {
   const { user, logout, planOverride, isPlanOverrideActive, effectivePlanId } = useAuth();
   const { theme, isDark, toggleTheme } = useTheme();
-  const { scenarios } = useCatalog();
+  const { scenarios, catalogLoading } = useCatalog();
   const location = useLocation();
   const navigate = useNavigate();
   const [tooltip, setTooltip] = useState<CollapsedTooltipState | null>(null);
@@ -323,7 +323,7 @@ function DesktopFloatingSidebar({
                               <span className="min-w-0 flex-1 truncate whitespace-nowrap">
                                 {item.label}
                               </span>
-                              {item.badge === 'count' && (
+                              {item.badge === 'count' && !catalogLoading && (
                                 <span className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono-num text-[10px] font-medium text-[#A1A1AA]">
                                   {activeScenarioCount}
                                 </span>
@@ -855,7 +855,7 @@ function DesktopFloatingSidebar({
 function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout, planOverride, isPlanOverrideActive, effectivePlanId } = useAuth();
   const { theme, isDark, toggleTheme } = useTheme();
-  const { scenarios } = useCatalog();
+  const { scenarios, catalogLoading } = useCatalog();
   const location = useLocation();
   const navigate = useNavigate();
   const activeFolder = getActiveFolderForPath(location.pathname);
@@ -978,7 +978,7 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
                           aria-hidden="true"
                         />
                         <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                        {item.badge === 'count' && (
+                        {item.badge === 'count' && !catalogLoading && (
                           <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono-num text-[11px] font-medium text-slate-600 dark:bg-white/[0.06] dark:text-[#A1A1AA]">
                             {activeScenarioCount}
                           </span>

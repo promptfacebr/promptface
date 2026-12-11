@@ -7,26 +7,80 @@ import {
 } from './catalog';
 import { loadCatalog } from '../lib/db';
 
+interface CatalogSnapshot {
+  categories: CategoryItem[];
+  scenarios: ScenarioItem[];
+}
+
+const FALLBACK_CATALOG: CatalogSnapshot = {
+  categories: CATEGORIES,
+  scenarios: INITIAL_SCENARIOS,
+};
+
+let resolvedCatalogCache: CatalogSnapshot | null = null;
+let inFlightCatalogPromise: Promise<CatalogSnapshot> | null = null;
+
+function fetchAndCacheCatalog(): Promise<CatalogSnapshot> {
+  if (resolvedCatalogCache) {
+    return Promise.resolve(resolvedCatalogCache);
+  }
+  if (!inFlightCatalogPromise) {
+    inFlightCatalogPromise = loadCatalog()
+      .then((loaded) => {
+        const snapshot = loaded ?? FALLBACK_CATALOG;
+        resolvedCatalogCache = snapshot;
+        return snapshot;
+      })
+      .catch(() => {
+        resolvedCatalogCache = FALLBACK_CATALOG;
+        return FALLBACK_CATALOG;
+      })
+      .finally(() => {
+        inFlightCatalogPromise = null;
+      });
+  }
+  return inFlightCatalogPromise;
+}
+
 /**
- * Catálogo vivo: nasce com o catálogo do código (CATEGORIES /
- * INITIAL_SCENARIOS) e troca pelos dados do Supabase quando chegam.
- * Se a leitura do banco falhar, o site continua com o catálogo do código.
+ * Catálogo vivo: evita piscar os dados estáticos antes da resposta do Supabase
+ * expondo `catalogLoading` até a primeira leitura assentar, e reaproveita o
+ * resultado em cache entre navegações.
  */
-export function useCatalog(): { categories: CategoryItem[]; scenarios: ScenarioItem[] } {
-  const [catalog, setCatalog] = useState<{ categories: CategoryItem[]; scenarios: ScenarioItem[] }>({
-    categories: CATEGORIES,
-    scenarios: INITIAL_SCENARIOS,
-  });
+export function useCatalog(): {
+  categories: CategoryItem[];
+  scenarios: ScenarioItem[];
+  catalogLoading: boolean;
+} {
+  const [catalog, setCatalog] = useState<CatalogSnapshot>(
+    () => resolvedCatalogCache ?? FALLBACK_CATALOG
+  );
+  const [catalogLoading, setCatalogLoading] = useState<boolean>(
+    () => resolvedCatalogCache === null
+  );
 
   useEffect(() => {
+    if (resolvedCatalogCache) {
+      setCatalog(resolvedCatalogCache);
+      setCatalogLoading(false);
+      return;
+    }
+
     let alive = true;
-    void loadCatalog().then((loaded) => {
-      if (alive && loaded) setCatalog(loaded);
+    void fetchAndCacheCatalog().then((snapshot) => {
+      if (!alive) return;
+      setCatalog(snapshot);
+      setCatalogLoading(false);
     });
+
     return () => {
       alive = false;
     };
   }, []);
 
-  return catalog;
+  return {
+    categories: catalog.categories,
+    scenarios: catalog.scenarios,
+    catalogLoading,
+  };
 }

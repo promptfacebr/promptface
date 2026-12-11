@@ -566,28 +566,28 @@ export function PromptDetailModal({
             </div>
 
             {/* Quick social & collection controls */}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pt-1">
               {!user ? (
                 <button
                   type="button"
                   onClick={goLogin}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+                  className="inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
                 >
-                  <Lock className="w-4 h-4" aria-hidden="true" />
+                  <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Entrar para favoritar</span>
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={handleToggleFavorite}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors ${
+                  className={`inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-colors ${
                     isFavorited
                       ? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
                       : 'border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white'
                   }`}
                 >
                   <Heart
-                    className={`w-4 h-4 ${isFavorited ? 'fill-current' : ''}`}
+                    className={`w-4 h-4 shrink-0 ${isFavorited ? 'fill-current' : ''}`}
                     aria-hidden="true"
                   />
                   <span>{isFavorited ? 'Favoritado' : 'Favoritar'}</span>
@@ -598,26 +598,26 @@ export function PromptDetailModal({
                 <button
                   type="button"
                   onClick={goLogin}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+                  className="inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
                 >
-                  <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                  <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>Entrar para exportar</span>
                 </button>
               ) : canPdf ? (
                 <button
                   type="button"
                   onClick={handleExportPdf}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+                  className="inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
                 >
-                  <FileDown className="w-4 h-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
+                  <FileDown className="w-4 h-4 text-violet-700 dark:text-[#A855F7] shrink-0" aria-hidden="true" />
                   <span>Exportar PDF</span>
                 </button>
               ) : (
                 <Link
                   to="/planos"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+                  className="inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
                 >
-                  <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                  <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>PDF (PRO)</span>
                 </Link>
               )}
@@ -626,9 +626,9 @@ export function PromptDetailModal({
                 <button
                   type="button"
                   onClick={goLogin}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+                  className="col-span-2 sm:col-span-1 inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
                 >
-                  <Lock className="w-4 h-4" aria-hidden="true" />
+                  <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Entrar para compartilhar</span>
                 </button>
               ) : (
@@ -636,12 +636,12 @@ export function PromptDetailModal({
                   <button
                     type="button"
                     onClick={() => void handleCopyShareLink()}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+                    className="inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
                   >
                     {copiedLink ? (
-                      <Check className="w-4 h-4 text-emerald-500" aria-hidden="true" />
+                      <Check className="w-4 h-4 text-emerald-500 shrink-0" aria-hidden="true" />
                     ) : (
-                      <Share2 className="w-4 h-4" aria-hidden="true" />
+                      <Share2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                     )}
                     <span>{copiedLink ? 'Link copiado!' : 'Compartilhar'}</span>
                   </button>
@@ -650,9 +650,9 @@ export function PromptDetailModal({
                     href={whatsappShareHref}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-600/40 bg-emerald-500/10 text-xs font-semibold text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/20 transition-colors"
+                    className="inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 px-3 py-2 rounded-xl border border-emerald-600/40 bg-emerald-500/10 text-xs font-semibold text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/20 transition-colors"
                   >
-                    <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                    <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>WhatsApp</span>
                   </a>
                 </>
@@ -811,10 +811,10 @@ export function PromptDetailModal({
                           type="button"
                           onClick={() => setPromptLang('pt')}
                           aria-pressed={promptLang === 'pt'}
-                          className={`px-2.5 py-1 text-[11px] font-bold ${
+                          className={`min-h-[28px] px-2.5 py-1 text-[11px] font-bold transition-colors ${
                             promptLang === 'pt'
                               ? 'bg-violet-700 text-white'
-                              : 'bg-transparent text-slate-600 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:bg-white/10'
+                              : 'bg-transparent text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:bg-white/10 dark:hover:text-white'
                           }`}
                         >
                           PT
@@ -823,10 +823,10 @@ export function PromptDetailModal({
                           type="button"
                           onClick={() => setPromptLang('en')}
                           aria-pressed={promptLang === 'en'}
-                          className={`px-2.5 py-1 text-[11px] font-bold ${
+                          className={`min-h-[28px] px-2.5 py-1 text-[11px] font-bold transition-colors ${
                             promptLang === 'en'
                               ? 'bg-violet-700 text-white'
-                              : 'bg-transparent text-slate-600 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:bg-white/10'
+                              : 'bg-transparent text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:bg-white/10 dark:hover:text-white'
                           }`}
                         >
                           EN
@@ -868,14 +868,14 @@ export function PromptDetailModal({
                     )}
                   </button>
 
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                     <button
                       type="button"
                       data-testid="modal-copy-prompt-btn"
                       onClick={() =>
                         void handleCopyPrompt(displayPrompt, activeVersion.id)
                       }
-                      className="flex-1 min-w-[180px] inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-md shadow-[#7C3AED]/25 hover:brightness-110 transition-all"
+                      className="flex-1 inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-md shadow-[#7C3AED]/25 hover:brightness-110 transition-all"
                     >
                       {copiedVersionId === activeVersion.id ? (
                         <>
@@ -893,7 +893,7 @@ export function PromptDetailModal({
                     <Link
                       to={`/criar?cenario=${scenario.id}`}
                       onClick={() => void handleCopyPrompt(displayPrompt, activeVersion.id)}
-                      className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-violet-700 text-xs font-semibold text-violet-950 hover:bg-violet-100 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 transition-colors"
+                      className="inline-flex min-h-[44px] items-center justify-center gap-2 px-4 py-3 rounded-xl border border-violet-700 text-xs font-semibold text-violet-950 hover:bg-violet-100 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 transition-colors whitespace-nowrap"
                     >
                       <span>Usar este prompt</span>
                     </Link>

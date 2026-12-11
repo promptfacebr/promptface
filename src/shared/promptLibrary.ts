@@ -1,5 +1,16 @@
 import type { BillingInterval, CreditPackDefinition, PlanDefinition, PromptDifficulty, PromptStatus, ScenarioItem } from './catalog';
 import { getSupabase } from '../lib/supabase';
+import {
+  getActivePromptLibraryUser,
+  getPromptLibraryStorageKey,
+  setActivePromptLibraryUser,
+} from './promptLibraryStorage';
+
+export {
+  getActivePromptLibraryUser,
+  getPromptLibraryStorageKey,
+  setActivePromptLibraryUser,
+};
 
 export type PromptPlanTier = 'free' | 'essencial' | 'pro' | 'premium';
 export type PromptSortBy = 'recent' | 'copied' | 'favorited' | 'az';
@@ -72,8 +83,6 @@ export interface PromptLibraryStoreState {
   planOverrides: Partial<Record<'essencial' | 'pro' | 'premium', AdminPlanPricingOverride>>;
   creditPackOverrides: Record<string, AdminCreditPackOverride>;
 }
-
-const STORAGE_KEY = 'pf_prompt_library_v1';
 
 export const DEFAULT_FOLDERS = ['Perfil & Carreira', 'Redes Sociais', 'Editorial & Viagens'];
 
@@ -618,11 +627,14 @@ export function createDefaultPromptLibraryState(): PromptLibraryStoreState {
 // syncPromptLibraryStateToSupabase, tabelas da migração 29). Enquanto a
 // migração não for aplicada, a sincronização falha em silêncio e só o
 // localStorage vale.
-export function loadPromptLibraryState(): PromptLibraryStoreState {
+export function loadPromptLibraryState(userIdOverride?: string | null): PromptLibraryStoreState {
   const fallback = createDefaultPromptLibraryState();
   if (typeof window === 'undefined') return fallback;
+  const key = getPromptLibraryStorageKey(
+    userIdOverride !== undefined ? userIdOverride : getActivePromptLibraryUser()
+  );
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<PromptLibraryStoreState>;
     return {
@@ -638,10 +650,16 @@ export function loadPromptLibraryState(): PromptLibraryStoreState {
   }
 }
 
-export function savePromptLibraryState(state: PromptLibraryStoreState): void {
+export function savePromptLibraryState(
+  state: PromptLibraryStoreState,
+  userIdOverride?: string | null
+): void {
   if (typeof window === 'undefined') return;
+  const key = getPromptLibraryStorageKey(
+    userIdOverride !== undefined ? userIdOverride : getActivePromptLibraryUser()
+  );
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(key, JSON.stringify(state));
   } catch {
     // ignore storage quota errors
   }
