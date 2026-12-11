@@ -1345,7 +1345,7 @@ export const INITIAL_PLANS: PlanDefinition[] = [
     description:
       'Desbloqueie toda a biblioteca de prompts prontos, organize pastas e edite com o chatbot.',
     features: [
-      'Acesso a todos os 84 prompts prontos',
+      'Acesso a todos os prompts prontos da biblioteca',
       'Copiar prompts ilimitado em qualquer IA',
       'Favoritos ilimitados com pastas e coleções',
       'Compartilhar com seu código de convite',

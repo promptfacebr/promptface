@@ -30,6 +30,7 @@ import {
   setActivePromptLibraryUser,
 } from '../shared/promptLibrary';
 import { useAuth } from '../context/AuthContext';
+import { buildCaktoCheckoutUrl } from '../shared/caktoCheckout';
 import { useToast } from '../context/ToastContext';
 import { ButtonSpinner } from '../components/ButtonSpinner';
 import { PlanSavingsBadge } from '../components/PlanSavingsBadge';
@@ -117,7 +118,10 @@ export function PlansPage() {
     { id: 'yearly', label: 'Anual', badge: `-${yearlyHeadline.discountPercent || 20}%` },
   ];
 
-  // BACKEND_INTEGRATION (Muse): Conectar à Edge Function de criação de sessão Stripe Checkout (assinaturas com ciclo e pacotes avulsos com 10% no PREMIUM)
+  // Assinatura via Cakto (Cartão, Pix Automático e PIX): o botão leva ao
+  // checkout do plano/ciclo escolhido com e-mail e nome pré-preenchidos
+  // e o sck com o id da conta; o webhook cakto-webhook ativa o plano
+  // quando o pagamento aprova. Pacotes de créditos seguem "em breve".
   const handleSubscribe = async (plan: PlanDefinition) => {
     setStatusMsg(null);
     if (!user) {
@@ -125,11 +129,9 @@ export function PlansPage() {
       return;
     }
     setLoadingPlan(plan.id);
-    const msg =
-      'Pagamentos em breve — estamos finalizando a ativação das assinaturas dos planos da biblioteca.';
-    setStatusMsg(msg);
-    addToast({ variant: 'info', title: msg });
-    setLoadingPlan(null);
+    const checkoutUrl = buildCaktoCheckoutUrl(plan.id, billingInterval, user);
+    setStatusMsg('Abrindo o checkout seguro da Cakto…');
+    window.location.href = checkoutUrl;
   };
 
   const handleBuyCreditPack = (pack: CreditPackDefinition) => {

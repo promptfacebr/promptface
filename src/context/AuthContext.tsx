@@ -40,6 +40,8 @@ export interface AuthUser {
   billingInterval?: BillingInterval;
   subscriptionStatus: 'inactive' | 'active' | 'canceled' | 'past_due';
   currentPeriodEnd?: string;
+  /** Vencimento do plano pago (users.plan_expires_at, via webhook Cakto). */
+  planExpiresAt?: string;
   nextMonthlyCreditGrantAt?: string;
   preferredModel?: PreferredAiModelId;
   /** Código de convite do usuário (users.invite_code, 8 letras) — usado

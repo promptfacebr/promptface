@@ -338,6 +338,7 @@ function userFromRow(r: Row): AuthUser {
     subscriptionStatus:
       (r.subscription_status as AuthUser['subscriptionStatus']) ?? 'inactive',
     currentPeriodEnd: (r.current_period_end as string | null) ?? undefined,
+    planExpiresAt: (r.plan_expires_at as string | null) ?? undefined,
     nextMonthlyCreditGrantAt:
       (r.next_monthly_credit_grant_at as string | null) ?? undefined,
     preferredModel: normalizePreferredAiModel(r.preferred_model),

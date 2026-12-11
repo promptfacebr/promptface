@@ -82,9 +82,29 @@ export function writePlanOverride(plan: PlanId | null): void {
  * chave é ignorada — ela nunca eleva o plano de quem não é admin.
  */
 export function resolveEffectivePlanId(
-  user: { role: string; planId: PlanId } | null | undefined,
+  user:
+    | {
+        role: string;
+        planId: PlanId;
+        planExpiresAt?: string;
+        subscriptionStatus?: string;
+      }
+    | null
+    | undefined,
   override: PlanId | null
 ): PlanId {
   if (user?.role === 'admin' && override) return override;
-  return user?.planId ?? 'free_trial';
+  if (!user) return 'free_trial';
+  // Plano pago vencido e sem assinatura ativa (cancelada/atrasada) volta
+  // ao Gratuito na hora, mesmo antes do rebaixamento diário no banco.
+  if (
+    user.planId !== 'free_trial' &&
+    user.role !== 'admin' &&
+    user.planExpiresAt &&
+    user.subscriptionStatus !== 'active' &&
+    new Date(user.planExpiresAt).getTime() < Date.now()
+  ) {
+    return 'free_trial';
+  }
+  return user.planId ?? 'free_trial';
 }
