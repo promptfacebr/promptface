@@ -2298,6 +2298,7 @@ function scenarioFromRow(row: Row): ScenarioItem {
     // o card da biblioteca mostrava sempre "0 cópias" e nunca o selo Novo.
     copyCount: asNumber(row.copy_count, 0),
     isProExclusive: row.is_pro_exclusive === true,
+    isPromptOfTheDay: row.is_prompt_of_the_day === true,
     createdAt: asString(row.created_at) || undefined,
   };
 }
