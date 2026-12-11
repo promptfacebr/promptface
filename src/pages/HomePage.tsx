@@ -193,6 +193,11 @@ export function HomePage() {
     return acc;
   }, {});
 
+  // Só categorias com prompts (as vazias voltam sozinhas quando ganharem).
+  const visibleCategories = categories.filter(
+    (cat) => catalogLoading || (categoryScenarioCounts[cat.id] || 0) > 0
+  );
+
   const cycleSummary = getMonthlySavingsHeadlineForInterval(plans, billingInterval);
   const promptCounterText = catalogLoading
     ? 'Biblioteca atualizada de prompts'
@@ -321,8 +326,8 @@ export function HomePage() {
             {
               step: '01. Escolha um cenário',
               desc: catalogLoading
-                ? `Navegue por ${categories.length} categorias de cenários organizados por estilo, luz e dificuldade.`
-                : `Navegue por ${categories.length} categorias com ${activeScenarios.length} cenários organizados por estilo, luz e dificuldade.`,
+                ? `Navegue por ${visibleCategories.length} categorias de cenários organizados por estilo, luz e dificuldade.`
+                : `Navegue por ${visibleCategories.length} categorias com ${activeScenarios.length} cenários organizados por estilo, luz e dificuldade.`,
             },
             {
               step: '02. Copie ou personalize no chatbot',
@@ -556,11 +561,7 @@ export function HomePage() {
               Explore por categoria
             </p>
             <h2 className="mt-2 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
-              {
-                categories.filter(
-                  (cat) => catalogLoading || (categoryScenarioCounts[cat.id] || 0) > 0
-                ).length
-              }{' '}
+              {visibleCategories.length}{' '}
               categorias de cenários prontos
             </h2>
           </div>
@@ -574,9 +575,7 @@ export function HomePage() {
         </div>
 
         <div className="mt-8 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
-          {categories
-            .filter((cat) => catalogLoading || (categoryScenarioCounts[cat.id] || 0) > 0)
-            .map((cat) => {
+          {visibleCategories.map((cat) => {
             const catCount = categoryScenarioCounts[cat.id] || 0;
             return (
               <Link
