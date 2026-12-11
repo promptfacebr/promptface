@@ -195,7 +195,7 @@ export function ScenariosPage() {
           setVisibleCount((count) => count + PAGE_SIZE);
         }
       },
-      { rootMargin: '600px' }
+      { rootMargin: '200px' }
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
