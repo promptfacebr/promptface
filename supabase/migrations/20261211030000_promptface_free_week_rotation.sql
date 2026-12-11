@@ -57,6 +57,7 @@ begin
   if v_existing >= 10 then
     return v_existing;
   end if;
+  v_slot := v_existing;
 
   -- Candidatos: publicados, ativos, não exclusivos PRO.
   -- Prioridade: nunca foram grátis; depois, os que foram há mais tempo.
