@@ -13,7 +13,7 @@ export {
 };
 
 export type PromptPlanTier = 'free' | 'essencial' | 'pro' | 'premium';
-export type PromptSortBy = 'recent' | 'copied' | 'favorited' | 'az';
+export type PromptSortBy = 'random' | 'recent' | 'copied' | 'favorited' | 'az';
 
 export interface ChatbotVersionEntry {
   id: string;
@@ -261,6 +261,9 @@ export function filterAndSortPromptCatalog(
     favoritesOnly?: boolean;
     favoriteIds?: string[];
     sortBy?: PromptSortBy;
+    // Semente do embaralhamento 'random': mesma semente = mesma ordem
+    // (estável durante a visita); semente nova a cada visita = ordem nova.
+    randomSeed?: number;
     includeDrafts?: boolean;
     copyDeltas?: Record<string, number>;
     favoriteDeltas?: Record<string, number>;
@@ -286,6 +289,24 @@ export function filterAndSortPromptCatalog(
       tagMatch
     );
   });
+
+  if (sortBy === 'random') {
+    // Embaralha de forma determinística pela semente: a ordem fica estável
+    // enquanto a pessoa navega/filtra e muda a cada nova visita.
+    const seed = (options.randomSeed ?? 0) | 0;
+    const rank = new Map<string, number>();
+    for (const item of filtered) {
+      let h = seed;
+      for (let i = 0; i < item.id.length; i++) {
+        h = (Math.imul(h, 31) + item.id.charCodeAt(i)) | 0;
+      }
+      h ^= h >>> 16;
+      h = Math.imul(h, 2246822519);
+      h ^= h >>> 13;
+      rank.set(item.id, h >>> 0);
+    }
+    return [...filtered].sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+  }
 
   return [...filtered].sort((a, b) => {
     if (sortBy === 'az') {

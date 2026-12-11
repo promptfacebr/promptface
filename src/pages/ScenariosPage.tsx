@@ -58,7 +58,10 @@ export function ScenariosPage() {
   const [activeTab, setActiveTab] = useState<'catalog' | 'saved'>(initialTab);
   const [selectedCategory, setSelectedCategory] = useState(initialCat);
   const [query, setQuery] = useState('');
-  const [sortBy, setSortBy] = useState<PromptSortBy>('recent');
+  const [sortBy, setSortBy] = useState<PromptSortBy>('random');
+  // Semente nova a cada visita: o catálogo abre embaralhado, mas a ordem
+  // não muda enquanto a pessoa filtra/busca na mesma visita.
+  const [randomSeed] = useState(() => Math.floor(Math.random() * 1_000_000_000));
   const [freeOnly, setFreeOnly] = useState(false);
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
@@ -154,6 +157,7 @@ export function ScenariosPage() {
         favoritesOnly,
         favoriteIds: libraryState.favoriteIds,
         sortBy,
+        randomSeed,
         copyDeltas: libraryState.copyDeltaByPromptId,
         favoriteDeltas: libraryState.favoriteDeltaByPromptId,
       }),
@@ -167,6 +171,7 @@ export function ScenariosPage() {
       libraryState.copyDeltaByPromptId,
       libraryState.favoriteDeltaByPromptId,
       sortBy,
+      randomSeed,
     ]
   );
 
@@ -331,7 +336,7 @@ export function ScenariosPage() {
     setQuery('');
     setFreeOnly(false);
     setFavoritesOnly(false);
-    setSortBy('recent');
+    setSortBy('random');
     handleCategorySelect('all');
   };
 
@@ -731,6 +736,7 @@ export function ScenariosPage() {
                   onChange={(e) => setSortBy(e.target.value as PromptSortBy)}
                   className="min-h-[38px] pl-3 pr-8 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-medium text-slate-900 dark:bg-[#17171F] dark:border-white/15 dark:text-white appearance-none cursor-pointer"
                 >
+                  <option value="random">Aleatório</option>
                   <option value="recent">Mais recentes</option>
                   <option value="copied">Mais copiados</option>
                   <option value="favorited">Mais favoritados</option>
