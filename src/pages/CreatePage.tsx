@@ -20,6 +20,10 @@ import {
   type UserSceneDescription,
 } from '../lib/db';
 import { saveInviteCode } from '../shared/invites';
+import {
+  consumePendingPhotoForPromptExtraction,
+  imageUrlToFile,
+} from '../shared/communityPhotoHandoff';
 import { getSupabase } from '../lib/supabase';
 import { useToast } from '../context/ToastContext';
 import { CopyScenePanel, type CopyPreGoal, type CopySceneFields } from '../components/CopyScenePanel';
@@ -227,6 +231,61 @@ export function CreatePage() {
     if (searchParams.get('aba') === 'salvos') {
       setCopyActiveTab('saved');
     }
+  }, [searchParams]);
+
+  // Recebe uma foto enviada da Galeria da Comunidade (/galeria -> "Gerar prompt")
+  useEffect(() => {
+    if (searchParams.get('origem') !== 'galeria') return;
+    const pending = consumePendingPhotoForPromptExtraction();
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('origem');
+    if (nextParams.get('modo') !== 'copiar') {
+      nextParams.set('modo', 'copiar');
+    }
+    setSearchParams(nextParams, { replace: true });
+    setMode('copy');
+    setCopyActiveTab('editor');
+
+    if (!pending) return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const file = await imageUrlToFile(pending.imageUrl, pending.title);
+        if (cancelled) return;
+        setCopyPhoto((prev) => {
+          if (prev?.previewUrl.startsWith('blob:')) {
+            URL.revokeObjectURL(prev.previewUrl);
+          }
+          return { file, previewUrl: URL.createObjectURL(file) };
+        });
+        resetCopyDescription();
+        if (pending.title) {
+          setCopyTitle(pending.title);
+        }
+        addToast({
+          variant: 'success',
+          title: 'Foto da galeria carregada!',
+          description:
+            'Clique em "Extrair prompt da foto" para gerar a descrição pronta da cena.',
+        });
+      } catch {
+        if (cancelled) return;
+        setCopyPhoto({ file: null, previewUrl: pending.imageUrl });
+        resetCopyDescription();
+        if (pending.title) {
+          setCopyTitle(pending.title);
+        }
+        setCopyDescribeError(
+          'A prévia foi carregada, mas este servidor bloqueou a leitura direta do arquivo. Se precisar, envie a imagem salva do seu aparelho.'
+        );
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
   const resetCopyDescription = () => {
