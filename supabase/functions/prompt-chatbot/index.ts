@@ -1,18 +1,18 @@
 // prompt-chatbot — Chatbot de personalização de prompts da Biblioteca.
 // Edita o prompt de um cenário seguindo a instrução do usuário, com o
-// Gemini, e grava a nova versão no histórico (prompt_chatbot_versions).
+// Groq (grátis, mesma chave do describe-scene), e grava a nova versão
+// no histórico (prompt_chatbot_versions).
 //
 // Cota mensal aplicada no servidor (via RPCs da migração 29):
 //   Essencial 5 edições/mês, PRO e PREMIUM ilimitado, Gratuito 0.
-// A checagem acontece ANTES de chamar a IA (não gasta Gemini à toa) e a
+// A checagem acontece ANTES de chamar a IA (não gasta cota à toa) e a
 // gravação é atômica na RPC record_chatbot_version (se a cota estourou na
 // corrida, a gravação falha e o erro volta como 429).
 //
-// Segredos necessários (Edge Function Secrets do Supabase):
-//   GEMINI_API_KEY   — chave do Gemini (a mesma já usada pelo describe-scene
-//                       em 28/11; se ela foi removida quando o describe passou
-//                       para o Groq, recriar com o mesmo nome).
-//   GEMINI_API_MODEL — opcional, padrão gemini-2.0-flash.
+// Segredos (Edge Function Secrets do Supabase):
+//   DESCRIBE_API_KEY  — chave do Groq (a mesma do describe-scene).
+//   DESCRIBE_API_BASE_URL — opcional, padrão https://api.groq.com/openai/v1
+//   CHATBOT_API_MODEL — opcional, padrão llama-3.3-70b-versatile (grátis).
 //
 // Corpo esperado: { scenarioId, basePrompt, instruction, label? }
 // Resposta: { prompt, version, used, quota, remaining, usedServer: true }
@@ -50,7 +50,7 @@ function asText(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-// A resposta do Gemini pode vir com cercas de markdown ou texto ao redor.
+// A resposta da IA pode vir com cercas de markdown ou texto ao redor.
 // Extrai o prompt limpo.
 function cleanModelText(text: string): string {
   let cleaned = text.trim();
@@ -62,14 +62,16 @@ function cleanModelText(text: string): string {
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
-    const apiKey = Deno.env.get('GEMINI_API_KEY');
+    const apiKey = Deno.env.get('DESCRIBE_API_KEY');
     if (!apiKey) {
       return jsonResponse(
-        { error: 'GEMINI_API_KEY não configurada no Supabase.' },
+        { error: 'DESCRIBE_API_KEY não configurada no Supabase.' },
         500,
       );
     }
-    const model = Deno.env.get('GEMINI_API_MODEL') || 'gemini-2.0-flash';
+    const baseUrl = (Deno.env.get('DESCRIBE_API_BASE_URL') ||
+      'https://api.groq.com/openai/v1').replace(/\/$/, '');
+    const model = Deno.env.get('CHATBOT_API_MODEL') || 'llama-3.3-70b-versatile';
 
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) return jsonResponse({ error: 'Não autenticado.' }, 401);
@@ -121,40 +123,33 @@ serve(async (req) => {
       );
     }
 
-    // 2. Gemini: edita o prompt.
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-          contents: [
-            {
-              parts: [
-                {
-                  text: `Prompt original:\n${basePrompt}\n\nInstrução do usuário:\n${instruction}`,
-                },
-              ],
-            },
-          ],
-          generationConfig: { temperature: 0.7, maxOutputTokens: 2048 },
-        }),
+    // 2. Groq: edita o prompt (API compatível com OpenAI).
+    const aiRes = await fetch(`${baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
       },
-    );
-    if (!geminiRes.ok) {
+      body: JSON.stringify({
+        model,
+        temperature: 0.7,
+        max_tokens: 2048,
+        messages: [
+          { role: 'system', content: SYSTEM_INSTRUCTION },
+          {
+            role: 'user',
+            content: `Prompt original:\n${basePrompt}\n\nInstrução do usuário:\n${instruction}`,
+          },
+        ],
+      }),
+    });
+    if (!aiRes.ok) {
       return jsonResponse({ error: 'A IA não respondeu. Tente novamente.' }, 502);
     }
-    const geminiJson = (await geminiRes.json().catch(() => null)) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    const aiJson = (await aiRes.json().catch(() => null)) as {
+      choices?: Array<{ message?: { content?: string } }>;
     } | null;
-    const rawText = geminiJson?.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text ?? '')
-      .join('')
-      .trim();
+    const rawText = aiJson?.choices?.[0]?.message?.content?.trim();
     const editedPrompt = rawText ? cleanModelText(rawText) : '';
     if (!editedPrompt) {
       return jsonResponse({ error: 'A IA não devolveu um prompt válido.' }, 502);
