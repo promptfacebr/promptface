@@ -19,14 +19,24 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
-  listCommunityGallery,
-  toggleCommunityLike,
-  type CommunityGalleryItem,
+  addCommunityComment,
+  createCommunityPost,
+  deleteCommunityComment,
+  deleteCommunityPost,
+  incrementCommunityPostShare,
+  listCommunityFeedPosts,
+  toggleCommunityCommentLike,
+  toggleCommunityPostLike,
+  toggleCommunityPostSave,
+  uploadCommunityPostPhoto,
 } from '../lib/db';
 import { CATEGORIES } from '../shared/catalog';
 import { saveInviteCode } from '../shared/invites';
 import { buildWhatsAppShareUrl } from '../shared/socialShare';
-import { savePendingPhotoForPromptExtraction } from '../shared/communityPhotoHandoff';
+import {
+  imageUrlToFile,
+  savePendingPhotoForPromptExtraction,
+} from '../shared/communityPhotoHandoff';
 import {
   buildCommunityPostShareUrl,
   canExtractPromptFromGalleryPhoto,
@@ -58,7 +68,7 @@ export function GalleryPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [serverItems, setServerItems] = useState<CommunityGalleryItem[]>([]);
+  const [feedPosts, setFeedPosts] = useState<CommunityPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [likingIds, setLikingIds] = useState<string[]>([]);
   const [copiedPostId, setCopiedPostId] = useState<string | null>(null);
@@ -88,13 +98,15 @@ export function GalleryPage() {
     setFeedState(loadCommunityFeedState(user?.id ?? null));
   }, [user?.id]);
 
-  // Busca as fotos públicas vindas do servidor (publicadas via Meu Espaço / RPC)
+  // Busca o feed real da comunidade (migração 32). Se o banco ainda não
+  // tiver posts (ou a migração não estiver aplicada), a vitrine local
+  // continua aparecendo como fallback — sem misturar com posts reais.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const list = await listCommunityGallery();
-        if (!cancelled) setServerItems(list);
+        const list = await listCommunityFeedPosts();
+        if (!cancelled) setFeedPosts(list);
       } catch {
         // Fallback silencioso para destaques e publicações locais.
       } finally {
@@ -122,10 +134,22 @@ export function GalleryPage() {
     isPlanOverrideActive
   );
 
-  const allPosts = useMemo(
-    () => mergeCommunityPosts(serverItems, feedState),
-    [serverItems, feedState]
-  );
+  const allPosts = useMemo(() => {
+    const deletedSet = new Set(feedState.deletedPostIds);
+    const serverPosts = feedPosts.filter((post) => !deletedSet.has(post.id));
+    // Posts locais antigos (localStorage) continuam visíveis; a vitrine
+    // (seed) só entra quando ainda não há nenhum post real no banco.
+    const localMerged = mergeCommunityPosts(
+      [],
+      feedState,
+      serverPosts.length === 0 ? undefined : []
+    );
+    const serverIds = new Set(serverPosts.map((post) => post.id));
+    return [
+      ...serverPosts,
+      ...localMerged.filter((post) => !serverIds.has(post.id)),
+    ];
+  }, [feedPosts, feedState]);
 
   const filteredPosts = useMemo(
     () =>
@@ -206,35 +230,25 @@ export function GalleryPage() {
     return undefined;
   };
 
-  const handlePublishPost = (input: NewCommunityPostInput) => {
+  const handlePublishPost = async (input: NewCommunityPostInput) => {
     if (!user) {
       navigate('/login?modo=cadastro', { state: { from: '/galeria' } });
       return;
     }
     const resolvedCat = resolveCategoryByIdOrName(input.categoryId);
-    const newPost: CommunityPost = {
-      id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      authorId: user.id,
-      authorName: user.name?.trim() || user.email.split('@')[0] || 'Membro PromptFace',
-      authorPlanBadge: getAuthorPlanBadge(),
+    // Publicação real: sobe a foto pro bucket e cria o post no banco.
+    // Se falhar, o erro sobe pro composer mostrar (nada fica só local).
+    const file = await imageUrlToFile(input.imageUrl, input.title);
+    const imagePath = await uploadCommunityPostPhoto(file);
+    const created = await createCommunityPost({
       title: input.title,
       caption: input.caption,
       categoryId: resolvedCat.categoryId,
       categoryName: resolvedCat.categoryName,
       aiTool: input.aiTool,
-      imageUrl: input.imageUrl,
-      likesCount: 0,
-      likedByMe: false,
-      sharesCount: 0,
-      comments: [],
-      createdAt: new Date().toISOString(),
-      source: 'local',
-    };
-
-    updateFeedState((prev) => ({
-      ...prev,
-      customPosts: [newPost, ...prev.customPosts],
-    }));
+      imagePath,
+    });
+    setFeedPosts((prev) => [created, ...prev.filter((p) => p.id !== created.id)]);
 
     setSortBy('recent');
     setSelectedCategory('all');
@@ -263,11 +277,23 @@ export function GalleryPage() {
     if (post.source === 'server') {
       if (likingIds.includes(post.id)) return;
       setLikingIds((prev) => [...prev, post.id]);
+      const nextLiked = !post.likedByMe;
+      setFeedPosts((prev) =>
+        prev.map((entry) =>
+          entry.id === post.id
+            ? {
+                ...entry,
+                likedByMe: nextLiked,
+                likesCount: Math.max(0, entry.likesCount + (nextLiked ? 1 : -1)),
+              }
+            : entry
+        )
+      );
       try {
-        const liked = await toggleCommunityLike(post.id);
-        setServerItems((prev) =>
+        const liked = await toggleCommunityPostLike(post.id);
+        setFeedPosts((prev) =>
           prev.map((entry) =>
-            entry.id === post.id
+            entry.id === post.id && entry.likedByMe !== liked
               ? {
                   ...entry,
                   likedByMe: liked,
@@ -277,6 +303,17 @@ export function GalleryPage() {
           )
         );
       } catch (error) {
+        setFeedPosts((prev) =>
+          prev.map((entry) =>
+            entry.id === post.id
+              ? {
+                  ...entry,
+                  likedByMe: post.likedByMe,
+                  likesCount: post.likesCount,
+                }
+              : entry
+          )
+        );
         addToast({
           variant: 'info',
           title: 'Não foi possível curtir agora',
@@ -306,8 +343,48 @@ export function GalleryPage() {
     });
   };
 
-  const handleToggleSave = (post: CommunityPost) => {
+  const handleToggleSave = async (post: CommunityPost) => {
     const isCurrentlySaved = Boolean(post.savedByMe);
+    if (post.source === 'server') {
+      if (!user) {
+        addToast({
+          variant: 'info',
+          title: 'Entre na sua conta para salvar',
+          description: 'Faça login gratuito para guardar publicações da comunidade.',
+        });
+        navigate('/login?modo=cadastro', { state: { from: '/galeria' } });
+        return;
+      }
+      setFeedPosts((prev) =>
+        prev.map((entry) =>
+          entry.id === post.id ? { ...entry, savedByMe: !isCurrentlySaved } : entry
+        )
+      );
+      try {
+        const saved = await toggleCommunityPostSave(post.id);
+        setFeedPosts((prev) =>
+          prev.map((entry) =>
+            entry.id === post.id ? { ...entry, savedByMe: saved } : entry
+          )
+        );
+        addToast({
+          variant: 'info',
+          title: saved ? 'Publicação salva!' : 'Removida dos salvos.',
+        });
+      } catch {
+        setFeedPosts((prev) =>
+          prev.map((entry) =>
+            entry.id === post.id ? { ...entry, savedByMe: isCurrentlySaved } : entry
+          )
+        );
+        addToast({
+          variant: 'info',
+          title: 'Não foi possível salvar agora',
+          description: 'Tente novamente em instantes.',
+        });
+      }
+      return;
+    }
     updateFeedState((prev) => {
       const nextSaved = isCurrentlySaved
         ? prev.savedPostIds.filter((id) => id !== post.id)
@@ -323,7 +400,7 @@ export function GalleryPage() {
     });
   };
 
-  const handleAddComment = (postId: string, text: string) => {
+  const handleAddComment = async (postId: string, text: string) => {
     if (!user) {
       addToast({
         variant: 'info',
@@ -334,7 +411,8 @@ export function GalleryPage() {
       return;
     }
 
-    const newComment: CommunityComment = {
+    const targetPost = allPosts.find((post) => post.id === postId);
+    const optimisticComment: CommunityComment = {
       id: `comment-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       postId,
       authorId: user.id,
@@ -346,11 +424,63 @@ export function GalleryPage() {
       likedByMe: false,
     };
 
+    if (targetPost?.source === 'server') {
+      setFeedPosts((prev) =>
+        prev.map((entry) =>
+          entry.id === postId
+            ? { ...entry, comments: [...entry.comments, optimisticComment] }
+            : entry
+        )
+      );
+      try {
+        const saved = await addCommunityComment(postId, text);
+        setFeedPosts((prev) =>
+          prev.map((entry) =>
+            entry.id === postId
+              ? {
+                  ...entry,
+                  comments: entry.comments.map((comment) =>
+                    comment.id === optimisticComment.id
+                      ? {
+                          ...saved,
+                          authorName: optimisticComment.authorName,
+                          authorPlanBadge: optimisticComment.authorPlanBadge,
+                        }
+                      : comment
+                  ),
+                }
+              : entry
+          )
+        );
+        addToast({ variant: 'success', title: 'Comentário publicado!' });
+      } catch (error) {
+        setFeedPosts((prev) =>
+          prev.map((entry) =>
+            entry.id === postId
+              ? {
+                  ...entry,
+                  comments: entry.comments.filter(
+                    (comment) => comment.id !== optimisticComment.id
+                  ),
+                }
+              : entry
+          )
+        );
+        addToast({
+          variant: 'info',
+          title: 'Não foi possível comentar agora',
+          description:
+            error instanceof Error ? error.message : 'Tente novamente em instantes.',
+        });
+      }
+      return;
+    }
+
     updateFeedState((prev) => ({
       ...prev,
       commentsByPostId: {
         ...prev.commentsByPostId,
-        [postId]: [...(prev.commentsByPostId[postId] ?? []), newComment],
+        [postId]: [...(prev.commentsByPostId[postId] ?? []), optimisticComment],
       },
     }));
 
@@ -360,13 +490,67 @@ export function GalleryPage() {
     });
   };
 
-  const handleToggleCommentLike = (commentId: string) => {
+  const handleToggleCommentLike = async (commentId: string) => {
     if (!user) {
       addToast({
         variant: 'info',
         title: 'Entre na sua conta para curtir comentários',
       });
       navigate('/login?modo=cadastro', { state: { from: '/galeria' } });
+      return;
+    }
+
+    const ownerPost = feedPosts.find((post) =>
+      post.comments.some((comment) => comment.id === commentId)
+    );
+    if (ownerPost) {
+      const current = ownerPost.comments.find(
+        (comment) => comment.id === commentId
+      );
+      const nextLiked = !current?.likedByMe;
+      setFeedPosts((prev) =>
+        prev.map((entry) =>
+          entry.id === ownerPost.id
+            ? {
+                ...entry,
+                comments: entry.comments.map((comment) =>
+                  comment.id === commentId
+                    ? {
+                        ...comment,
+                        likedByMe: nextLiked,
+                        likesCount: Math.max(
+                          0,
+                          comment.likesCount + (nextLiked ? 1 : -1)
+                        ),
+                      }
+                    : comment
+                ),
+              }
+            : entry
+        )
+      );
+      try {
+        await toggleCommunityCommentLike(commentId);
+      } catch {
+        setFeedPosts((prev) =>
+          prev.map((entry) =>
+            entry.id === ownerPost.id
+              ? {
+                  ...entry,
+                  comments: entry.comments.map((comment) =>
+                    comment.id === commentId && current
+                      ? {
+                          ...comment,
+                          likedByMe: current.likedByMe,
+                          likesCount: current.likesCount,
+                        }
+                      : comment
+                  ),
+                }
+              : entry
+          )
+        );
+      }
       return;
     }
 
@@ -381,8 +565,45 @@ export function GalleryPage() {
     });
   };
 
-  const handleDeleteComment = (_postId: string, commentId: string) => {
+  const handleDeleteComment = async (postId: string, commentId: string) => {
     if (!user) return;
+    const ownerPost = feedPosts.find((post) => post.id === postId);
+    if (ownerPost) {
+      const removed = ownerPost.comments.find(
+        (comment) => comment.id === commentId
+      );
+      setFeedPosts((prev) =>
+        prev.map((entry) =>
+          entry.id === postId
+            ? {
+                ...entry,
+                comments: entry.comments.filter(
+                  (comment) => comment.id !== commentId
+                ),
+              }
+            : entry
+        )
+      );
+      try {
+        await deleteCommunityComment(commentId);
+        addToast({ variant: 'info', title: 'Comentário removido.' });
+      } catch {
+        if (removed) {
+          setFeedPosts((prev) =>
+            prev.map((entry) =>
+              entry.id === postId
+                ? { ...entry, comments: [...entry.comments, removed] }
+                : entry
+            )
+          );
+        }
+        addToast({
+          variant: 'info',
+          title: 'Não foi possível excluir o comentário',
+        });
+      }
+      return;
+    }
     updateFeedState((prev) => ({
       ...prev,
       deletedCommentIds: prev.deletedCommentIds.includes(commentId)
@@ -395,9 +616,24 @@ export function GalleryPage() {
     });
   };
 
-  const handleDeletePost = (postId: string) => {
+  const handleDeletePost = async (postId: string) => {
     if (!user) return;
     if (activePostId === postId) closePostModal();
+    const serverPost = feedPosts.find((post) => post.id === postId);
+    if (serverPost) {
+      setFeedPosts((prev) => prev.filter((post) => post.id !== postId));
+      try {
+        await deleteCommunityPost(postId);
+        addToast({ variant: 'info', title: 'Publicação removida.' });
+      } catch {
+        setFeedPosts((prev) => [serverPost, ...prev]);
+        addToast({
+          variant: 'info',
+          title: 'Não foi possível excluir a publicação',
+        });
+      }
+      return;
+    }
     updateFeedState((prev) => ({
       ...prev,
       customPosts: prev.customPosts.filter((p) => p.id !== postId),
@@ -419,13 +655,34 @@ export function GalleryPage() {
     );
     const shareText = `Veja "${post.title}" na Galeria da Comunidade do PromptFace: ${shareUrl}`;
 
-    updateFeedState((prev) => ({
-      ...prev,
-      shareDeltaByPostId: {
-        ...prev.shareDeltaByPostId,
-        [post.id]: (prev.shareDeltaByPostId[post.id] ?? 0) + 1,
-      },
-    }));
+    if (post.source === 'server') {
+      setFeedPosts((prev) =>
+        prev.map((entry) =>
+          entry.id === post.id
+            ? { ...entry, sharesCount: entry.sharesCount + 1 }
+            : entry
+        )
+      );
+      void incrementCommunityPostShare(post.id)
+        .then((total) => {
+          setFeedPosts((prev) =>
+            prev.map((entry) =>
+              entry.id === post.id ? { ...entry, sharesCount: total } : entry
+            )
+          );
+        })
+        .catch(() => {
+          // Contagem de compartilhamento é melhor esforço.
+        });
+    } else {
+      updateFeedState((prev) => ({
+        ...prev,
+        shareDeltaByPostId: {
+          ...prev.shareDeltaByPostId,
+          [post.id]: (prev.shareDeltaByPostId[post.id] ?? 0) + 1,
+        },
+      }));
+    }
 
     if (navigator.share) {
       try {

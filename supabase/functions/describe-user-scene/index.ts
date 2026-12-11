@@ -1,7 +1,9 @@
-// describe-user-scene — "Copiar foto": descreve a foto que o usuário
-// mandou para copiar o cenário. Qualquer usuário logado pode usar
-// (NÃO é só admin); custa 1 crédito por descrição, debitado só quando
-// a descrição sai (via RPC spend_user_credits, atômica).
+// describe-user-scene — "Copiar foto" / "Criar prompt por foto": descreve
+// a foto que o usuário mandou para copiar o cenário. Regra de plano
+// validada NO SERVIDOR (migração 32): free_trial e essencial bloqueados;
+// PRO até 10 descrições/mês (contando user_scenarios salvos no mês);
+// PREMIUM e admin ilimitados. Custa 1 crédito por descrição, debitado só
+// quando a descrição sai (via RPC spend_user_credits, atômica).
 // A IA descreve APENAS a cena (5 campos). Se houver uma pessoa na foto,
 // ela também diz se há pessoa e descreve roupa/pose/estilo DELA em
 // campos separados — nunca o rosto, a identidade ou qualquer traço da
@@ -108,14 +110,56 @@ serve(async (req) => {
       return jsonResponse({ error: 'Imagem muito grande (máximo 6 MB).' }, 400);
     }
 
-    // Pré-cheque de saldo: sem 1 crédito, nem chama a IA.
+    // Plano + pré-cheque de saldo: sem plano liberado ou sem 1 crédito,
+    // nem chama a IA. A regra é a mesma do front
+    // (canExtractPromptFromGalleryPhoto), mas quem manda é o servidor.
     const { data: profile, error: profileError } = await supabase
       .from('users')
-      .select('credits')
+      .select('id, credits, role, plan_id, subscription_status, plan_expires_at')
       .eq('auth_user_id', user.id)
       .maybeSingle();
     if (profileError || !profile) {
       return jsonResponse({ error: 'Não foi possível conferir seus créditos.' }, 500);
+    }
+    const planActive =
+      profile.subscription_status === 'active' ||
+      (profile.plan_expires_at !== null &&
+        new Date(profile.plan_expires_at).getTime() > Date.now());
+    const isAdmin = profile.role === 'admin';
+    const effectivePlan =
+      isAdmin || planActive ? profile.plan_id : 'free_trial';
+    if (!isAdmin && effectivePlan !== 'pro' && effectivePlan !== 'premium') {
+      return jsonResponse(
+        {
+          error:
+            'Criar prompt a partir de foto é um recurso dos planos PRO e PREMIUM.',
+          needsUpgrade: true,
+        },
+        403,
+      );
+    }
+    if (!isAdmin && effectivePlan === 'pro') {
+      const monthStart = new Date();
+      monthStart.setUTCDate(1);
+      monthStart.setUTCHours(0, 0, 0, 0);
+      const { count, error: quotaError } = await supabase
+        .from('user_scenarios')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', profile.id)
+        .gte('created_at', monthStart.toISOString());
+      if (quotaError) {
+        return jsonResponse({ error: 'Não foi possível conferir sua cota mensal.' }, 500);
+      }
+      if ((count ?? 0) >= 10) {
+        return jsonResponse(
+          {
+            error:
+              'Você atingiu o limite de 10 criações por foto deste mês no plano PRO. No PREMIUM é ilimitado.',
+            quotaExceeded: true,
+          },
+          403,
+        );
+      }
     }
     if (typeof profile.credits !== 'number' || profile.credits < DESCRIBE_COST_CREDITS) {
       return jsonResponse(

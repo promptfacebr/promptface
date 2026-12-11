@@ -44,10 +44,16 @@ import { MAX_TAGS_PER_PHOTO, normalizeTagList, normalizeTagName } from '../share
 import { slugify } from '../shared/slugs';
 import { isValidWhatsappGroupUrl } from '../components/waitlistUtils';
 import type { VisualProfileData } from '../shared/rules';
+import type {
+  CommunityAiTool,
+  CommunityComment,
+  CommunityPost,
+} from '../shared/communityFeed';
 
 export const FACE_REFERENCES_BUCKET = 'face-references';
 export const GENERATED_IMAGES_BUCKET = 'generated-images';
 export const SITE_IMAGES_BUCKET = 'site-images';
+export const COMMUNITY_POSTS_BUCKET = 'community-posts';
 
 /** Validade das URLs assinadas de mídia (7 dias). A lista é recarregada a cada visita. */
 const SIGNED_URL_TTL_SECONDS = 60 * 60 * 24 * 7;
@@ -1024,6 +1030,276 @@ export async function setGenerationPublic(
   if (error) throw toError(error, 'Não foi possível atualizar a foto.');
   if (!data) return false;
   return resolveGenerationUrls(data as Row);
+}
+
+// --------------------- feed social da comunidade ---------------------------
+// Back-end da migração 32: bucket público community-posts + tabelas
+// community_posts/likes/comments/saves + RPCs. Autor público é só o
+// primeiro nome + selo do plano (a RPC nunca expõe e-mail).
+
+function communityPostPublicUrl(imagePath: string): string {
+  if (/^https?:\/\//i.test(imagePath)) return imagePath;
+  const supabase = getSupabase();
+  const { data } = supabase.storage
+    .from(COMMUNITY_POSTS_BUCKET)
+    .getPublicUrl(imagePath);
+  return data.publicUrl;
+}
+
+function communityBadgeFromRow(value: unknown): CommunityPost['authorPlanBadge'] {
+  return value === 'PRO' || value === 'PREMIUM' || value === 'Essencial'
+    ? value
+    : undefined;
+}
+
+function communityCommentFromRow(row: Row): CommunityComment {
+  return {
+    id: String(row.id),
+    postId: String(row.post_id),
+    authorId: row.author_id ? String(row.author_id) : null,
+    authorName: asString(row.author_first_name, 'Membro'),
+    authorPlanBadge: communityBadgeFromRow(row.author_plan_badge),
+    text: asString(row.text),
+    createdAt: String(row.created_at ?? ''),
+    likesCount: asNumber(row.likes_count, 0),
+    likedByMe: row.liked_by_me === true,
+  };
+}
+
+function communityPostFromRow(row: Row): CommunityPost {
+  const comments = Array.isArray(row.comments)
+    ? (row.comments as Row[]).map(communityCommentFromRow)
+    : [];
+  const aiTool = asString(row.ai_tool);
+  return {
+    id: String(row.id),
+    authorId: row.author_id ? String(row.author_id) : null,
+    authorName: asString(row.author_first_name, 'Membro'),
+    authorPlanBadge: communityBadgeFromRow(row.author_plan_badge),
+    title: asString(row.title),
+    caption: asString(row.caption),
+    categoryId: asString(row.category_id, 'custom'),
+    categoryName: asString(row.category_name, 'Comunidade'),
+    aiTool: (
+      ['Gemini', 'ChatGPT', 'Midjourney', 'Flux', 'Outra IA'].includes(aiTool)
+        ? aiTool
+        : undefined
+    ) as CommunityAiTool | undefined,
+    imageUrl: communityPostPublicUrl(asString(row.image_path)),
+    likesCount: asNumber(row.likes_count, 0),
+    likedByMe: row.liked_by_me === true,
+    savedByMe: row.saved_by_me === true,
+    sharesCount: asNumber(row.shares_count, 0),
+    comments,
+    createdAt: String(row.created_at ?? ''),
+    source: 'server',
+  };
+}
+
+/**
+ * Sobe a foto de um post para o bucket público community-posts, na pasta
+ * do próprio usuário ({auth.uid()}/... — exigência da policy). Mesmo
+ * tratamento leve das capas: máx. 1024px, WebP q0.85. Devolve o
+ * image_path gravado no post.
+ */
+export async function uploadCommunityPostPhoto(file: File): Promise<string> {
+  if (file.size > MAX_FACE_FILE_BYTES) {
+    throw new Error('Envie uma imagem válida (máximo 6 MB).');
+  }
+  const authUid = await getAuthUid();
+  const prepared = await prepareImageForUpload(file);
+  const supabase = getSupabase();
+  const storagePath = `${authUid}/${crypto.randomUUID()}.${extensionForMime(prepared.mimeType)}`;
+  const { error: uploadError } = await supabase.storage
+    .from(COMMUNITY_POSTS_BUCKET)
+    .upload(storagePath, prepared.blob, {
+      contentType: prepared.mimeType,
+      upsert: false,
+    });
+  if (uploadError) throw toError(uploadError, 'Não foi possível enviar a foto.');
+  return storagePath;
+}
+
+/** Feed real da comunidade (RPC get_community_feed_posts, migração 32). */
+export async function listCommunityFeedPosts(
+  limit = 30,
+  offset = 0
+): Promise<CommunityPost[]> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('get_community_feed_posts', {
+    p_limit: limit,
+    p_offset: offset,
+  });
+  if (error) throw toError(error, 'Não foi possível carregar o feed da comunidade.');
+  const rows = Array.isArray(data) ? (data as Row[]) : [];
+  return rows.map(communityPostFromRow);
+}
+
+export interface CreateCommunityPostInput {
+  title: string;
+  caption: string;
+  categoryId: string;
+  categoryName: string;
+  aiTool?: CommunityAiTool;
+  /** Caminho no bucket community-posts (de uploadCommunityPostPhoto). */
+  imagePath: string;
+}
+
+/** Publica um post no feed. Devolve o post criado já no formato do front. */
+export async function createCommunityPost(
+  input: CreateCommunityPostInput
+): Promise<CommunityPost> {
+  const profileId = await getMyProfileId();
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from('community_posts')
+    .insert({
+      author_id: profileId,
+      title: input.title.trim(),
+      caption: input.caption.trim(),
+      category_id: input.categoryId,
+      category_name: input.categoryName,
+      ai_tool: input.aiTool ?? null,
+      image_path: input.imagePath,
+    })
+    .select('id')
+    .single();
+  if (error) throw toError(error, 'Não foi possível publicar no feed.');
+  // Relê pela RPC para vir com autor/selo/contagens no formato do feed.
+  const feed = await listCommunityFeedPosts(1, 0).catch(() => [] as CommunityPost[]);
+  const created = feed.find((post) => post.id === String((data as Row).id));
+  if (created) return created;
+  return {
+    id: String((data as Row).id),
+    authorId: profileId,
+    authorName: 'Você',
+    title: input.title.trim(),
+    caption: input.caption.trim(),
+    categoryId: input.categoryId,
+    categoryName: input.categoryName,
+    aiTool: input.aiTool,
+    imageUrl: communityPostPublicUrl(input.imagePath),
+    likesCount: 0,
+    likedByMe: false,
+    savedByMe: false,
+    sharesCount: 0,
+    comments: [],
+    createdAt: new Date().toISOString(),
+    source: 'server',
+  };
+}
+
+/**
+ * Exclui um post próprio (ou qualquer um, se admin — RLS decide) e apaga
+ * a foto do bucket em melhor esforço.
+ */
+export async function deleteCommunityPost(postId: string): Promise<boolean> {
+  const supabase = getSupabase();
+  const { data: existing } = await supabase
+    .from('community_posts')
+    .select('image_path')
+    .eq('id', postId)
+    .maybeSingle();
+  const { data, error } = await supabase
+    .from('community_posts')
+    .delete()
+    .eq('id', postId)
+    .select('id');
+  if (error) throw toError(error, 'Não foi possível excluir a publicação.');
+  const deleted = Array.isArray(data) && data.length > 0;
+  const imagePath = existing ? asString((existing as Row).image_path) : '';
+  if (deleted && imagePath && !/^https?:\/\//i.test(imagePath)) {
+    try {
+      await supabase.storage.from(COMMUNITY_POSTS_BUCKET).remove([imagePath]);
+    } catch {
+      // melhor esforço: a foto órfã não quebra o feed
+    }
+  }
+  return deleted;
+}
+
+/** Curte/descurte um post do feed. Retorna o novo estado. Exige login. */
+export async function toggleCommunityPostLike(postId: string): Promise<boolean> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('toggle_community_post_like', {
+    p_post_id: postId,
+  });
+  if (error) throw toError(error, 'Não foi possível curtir a publicação.');
+  return data === true;
+}
+
+/** Salva/remove dos salvos um post do feed. Retorna o novo estado. */
+export async function toggleCommunityPostSave(postId: string): Promise<boolean> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('toggle_community_post_save', {
+    p_post_id: postId,
+  });
+  if (error) throw toError(error, 'Não foi possível salvar a publicação.');
+  return data === true;
+}
+
+/** Comenta num post do feed (máx. 350 caracteres). Devolve o comentário. */
+export async function addCommunityComment(
+  postId: string,
+  text: string
+): Promise<CommunityComment> {
+  const cleanText = text.trim().slice(0, 350);
+  if (!cleanText) throw new Error('Escreva um comentário antes de enviar.');
+  const profileId = await getMyProfileId();
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from('community_comments')
+    .insert({ post_id: postId, author_id: profileId, text: cleanText })
+    .select('id, post_id, author_id, text, created_at')
+    .single();
+  if (error) throw toError(error, 'Não foi possível publicar o comentário.');
+  const row = data as Row;
+  return {
+    id: String(row.id),
+    postId: String(row.post_id),
+    authorId: profileId,
+    authorName: 'Você',
+    text: asString(row.text),
+    createdAt: String(row.created_at ?? new Date().toISOString()),
+    likesCount: 0,
+    likedByMe: false,
+  };
+}
+
+/** Exclui um comentário próprio (ou qualquer um, se admin). */
+export async function deleteCommunityComment(commentId: string): Promise<boolean> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from('community_comments')
+    .delete()
+    .eq('id', commentId)
+    .select('id');
+  if (error) throw toError(error, 'Não foi possível excluir o comentário.');
+  return Array.isArray(data) && data.length > 0;
+}
+
+/** Curte/descurte um comentário do feed. Retorna o novo estado. */
+export async function toggleCommunityCommentLike(
+  commentId: string
+): Promise<boolean> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('toggle_community_comment_like', {
+    p_comment_id: commentId,
+  });
+  if (error) throw toError(error, 'Não foi possível curtir o comentário.');
+  return data === true;
+}
+
+/** Conta um compartilhamento do post. Devolve o novo total. */
+export async function incrementCommunityPostShare(
+  postId: string
+): Promise<number> {
+  const supabase = getSupabase();
+  const { data, error } = await supabase.rpc('increment_community_post_share', {
+    p_post_id: postId,
+  });
+  if (error) throw toError(error, 'Não foi possível registrar o compartilhamento.');
+  return asNumber(data, 0);
 }
 
 export async function moveGenerationToFolder(
