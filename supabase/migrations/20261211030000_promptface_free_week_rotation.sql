@@ -16,6 +16,40 @@
 -- se existir, também roda segunda 03:00 UTC (= 00:00 em Brasília).
 --
 -- Idempotente: pode rodar de novo no SQL Editor sem quebrar.
+--
+-- Pré-requisito embutido (descoberto ao vivo em 11/12/2026): as colunas
+-- da migração 29 NÃO existiam no banco (is_free, is_pro_exclusive,
+-- status, copy_count, created_at) — a 29 nunca foi aplicada por inteiro.
+-- Criamos aqui só as colunas de que a rotação e o front precisam.
+
+alter table public.scenarios
+  add column if not exists is_free boolean not null default false,
+  add column if not exists is_pro_exclusive boolean not null default false,
+  add column if not exists status text not null default 'publicado'
+    check (status in ('publicado', 'rascunho')),
+  add column if not exists copy_count integer not null default 0,
+  add column if not exists favorite_count integer not null default 0,
+  add column if not exists created_at timestamptz not null default now();
+
+-- Cenários antigos não são "novos": data base anterior ao lançamento.
+update public.scenarios
+set created_at = timestamptz '2026-12-01 12:00:00-03'
+where created_at > now() - interval '1 hour';
+
+-- copy_count real a partir do registro anti-flood, se ele existir.
+do $$
+begin
+  if to_regclass('public.prompt_copies') is not null then
+    update public.scenarios s
+    set copy_count = coalesce(c.total, 0)
+    from (
+      select scenario_id, count(*)::integer as total
+      from public.prompt_copies group by scenario_id
+    ) c
+    where c.scenario_id = s.id;
+  end if;
+end;
+$$;
 
 create table if not exists public.free_prompt_rotation (
   week_start date not null,
