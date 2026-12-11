@@ -23,6 +23,7 @@ import { useCatalog } from '../shared/useCatalog';
 import { ButtonSpinner } from '../components/ButtonSpinner';
 import { PlanSavingsBadge } from '../components/PlanSavingsBadge';
 import { ImageWithFallback } from '../components/ImageWithFallback';
+import { TurnstileWidget } from '../components/TurnstileWidget';
 
 type AuthMode = 'login' | 'register' | 'verify' | 'forgot' | 'reset';
 
@@ -59,6 +60,7 @@ export function LoginPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [showcaseIndex, setShowcaseIndex] = useState(0);
+  const [captchaToken, setCaptchaToken] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -110,7 +112,7 @@ export function LoginPage() {
     setInfoMsg(null);
     setSubmitting(true);
     try {
-      const { error } = await signIn(email, password);
+      const { error } = await signIn(email, password, captchaToken);
       if (error) {
         setErrorMsg(error);
         return;
@@ -131,7 +133,8 @@ export function LoginPage() {
         name,
         email,
         password,
-        inviteCode ?? undefined
+        inviteCode ?? undefined,
+        captchaToken
       );
       if (error) {
         setErrorMsg(error);
@@ -153,7 +156,7 @@ export function LoginPage() {
     setErrorMsg(null);
     setSubmitting(true);
     try {
-      const { error } = await resendConfirmation(email);
+      const { error } = await resendConfirmation(email, captchaToken);
       if (error) {
         setErrorMsg(error);
         return;
@@ -169,7 +172,7 @@ export function LoginPage() {
     setErrorMsg(null);
     setSubmitting(true);
     try {
-      const { error } = await resetPassword(email);
+      const { error } = await resetPassword(email, captchaToken);
       if (error) {
         setErrorMsg(error);
         return;
@@ -376,6 +379,7 @@ export function LoginPage() {
                           />
                         </div>
                       </div>
+                      <TurnstileWidget key={mode} onToken={setCaptchaToken} />
                       <motion.button
                         whileHover={{ y: -1 }}
                         whileTap={{ scale: 0.99 }}
@@ -445,7 +449,7 @@ export function LoginPage() {
                             id="reg-password"
                             type="password"
                             required
-                            minLength={6}
+                            minLength={8}
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             placeholder="Crie uma senha segura"
@@ -453,6 +457,7 @@ export function LoginPage() {
                           />
                         </div>
                       </div>
+                      <TurnstileWidget key={mode} onToken={setCaptchaToken} />
                       <motion.button
                         whileHover={{ y: -1 }}
                         whileTap={{ scale: 0.99 }}
@@ -474,6 +479,7 @@ export function LoginPage() {
                         no link para ativar sua conta e acessar sua biblioteca de prompts. Não
                         esqueça de verificar a caixa de spam.
                       </div>
+                      <TurnstileWidget key={mode} onToken={setCaptchaToken} />
                       <button
                         type="button"
                         onClick={handleResendConfirmation}
@@ -512,6 +518,7 @@ export function LoginPage() {
                           className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 focus:outline-none focus:border-violet-700 dark:bg-[#08080C] dark:border-white/15 dark:text-white dark:focus:border-[#8B5CF6]"
                         />
                       </div>
+                      <TurnstileWidget key={mode} onToken={setCaptchaToken} />
                       <button
                         type="submit"
                         disabled={submitting}
@@ -533,7 +540,7 @@ export function LoginPage() {
                           id="reset-pass"
                           type="password"
                           required
-                          minLength={6}
+                          minLength={8}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           className="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 dark:bg-[#08080C] dark:border-white/15 dark:text-white"

@@ -217,8 +217,8 @@ function DesktopFloatingSidebar({
           }`}
         >
           <Link
-            to="/"
-            aria-label="PromptFace — Página inicial"
+            to="/prompts"
+            aria-label="PromptFace — Prompts"
             onMouseEnter={(e) => showTooltip(e.currentTarget, 'PromptFace')}
             onMouseLeave={hideTooltip}
             onFocus={(e) => showTooltip(e.currentTarget, 'PromptFace')}
@@ -912,9 +912,9 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
       {/* Cabeçalho da marca */}
       <div className="flex h-16 shrink-0 items-center border-b border-slate-200/80 px-4 pr-14 dark:border-white/10">
         <Link
-          to="/"
+          to="/prompts"
           onClick={onNavigate}
-          aria-label="PromptFace — Página inicial"
+          aria-label="PromptFace — Prompts"
           className="inline-flex min-w-0 items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6]"
         >
           <BrandLogo size="md" />
@@ -1284,8 +1284,8 @@ export function StudioShell({ children }: { children: ReactNode }) {
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
             <Link
-              to="/"
-              aria-label="PromptFace — Página inicial"
+              to="/prompts"
+              aria-label="PromptFace — Prompts"
               className="inline-flex min-w-0 items-center"
             >
               <BrandLogo size="sm" animateEntrance />

@@ -48,6 +48,8 @@ export interface AuthUser {
    * como ?ref= nos links de compartilhamento da biblioteca de prompts.
    * Ausente quando o perfil ainda não tem código ou a leitura falhou. */
   inviteCode?: string;
+  /** Quando o e-mail de boas-vindas foi enviado (null = ainda não). */
+  welcomeEmailSentAt?: string | null;
   createdAt: string;
 }
 
@@ -96,17 +98,18 @@ interface AuthContextValue {
   isPlanOverrideActive: boolean;
   /** Escolhe o plano de teste do admin; null limpa e volta ao plano real. */
   setPlanOverride: (plan: PlanId | null) => void;
-  signIn: (email: string, password: string) => Promise<{ error?: string }>;
+  signIn: (email: string, password: string, captchaToken?: string) => Promise<{ error?: string }>;
   signUp: (
     name: string,
     email: string,
     password: string,
     /** Código de convite (do link /convite/CODIGO), se a conta veio por indicação. */
-    inviteCode?: string
+    inviteCode?: string,
+    captchaToken?: string
   ) => Promise<{ error?: string; confirmationSent?: boolean }>;
-  resetPassword: (email: string) => Promise<{ error?: string }>;
+  resetPassword: (email: string, captchaToken?: string) => Promise<{ error?: string }>;
   updatePassword: (newPassword: string) => Promise<{ error?: string }>;
-  resendConfirmation: (email: string) => Promise<{ error?: string }>;
+  resendConfirmation: (email: string, captchaToken?: string) => Promise<{ error?: string }>;
   updateCredits: (credits: number) => void;
   refreshUser: () => Promise<void>;
   refreshConfig: () => Promise<void>;
@@ -304,11 +307,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshUser]);
 
-  const signIn = useCallback(
-    async (email: string, password: string) => {
+  // E-mail de boas-vindas: no primeiro login de uma conta nova (perfil
+  // sem welcome_email_sent_at), chama a Edge Function send-welcome-email
+  // uma única vez nesta sessão. A função marca o envio no banco de forma
+  // atômica, então recarregar a página não manda de novo. Contas antigas
+  // foram marcadas como já enviadas na migração.
+  const welcomeEmailAttemptedRef = useRef(false);
+  useEffect(() => {
+    if (!user || user.welcomeEmailSentAt || welcomeEmailAttemptedRef.current) return;
+    welcomeEmailAttemptedRef.current = true;
+    void (async () => {
       try {
         const supabase = getSupabase();
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        await supabase.functions.invoke('send-welcome-email', { body: {} });
+      } catch {
+        // Boas-vindas é cortesia: falha aqui nunca atrapalha o login.
+      }
+    })();
+  }, [user]);
+
+  const signIn = useCallback(
+    async (email: string, password: string, captchaToken?: string) => {
+      try {
+        const supabase = getSupabase();
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+          options: captchaToken ? { captchaToken } : undefined,
+        });
         if (error) {
           return { error: friendlyAuthError(error.message, 'Não foi possível entrar.') };
         }
@@ -325,7 +351,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signUp = useCallback(
-    async (name: string, email: string, password: string, inviteCode?: string) => {
+    async (name: string, email: string, password: string, inviteCode?: string, captchaToken?: string) => {
       try {
         const supabase = getSupabase();
         const { data, error } = await supabase.auth.signUp({
@@ -334,6 +360,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           options: {
             data: { name, ...(inviteCode ? { invite_code: inviteCode } : {}) },
             emailRedirectTo: `${window.location.origin}/login?confirmado=1`,
+            ...(captchaToken ? { captchaToken } : {}),
           },
         });
         if (error) {
@@ -359,11 +386,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [refreshUser]
   );
 
-  const resetPassword = useCallback(async (email: string) => {
+  const resetPassword = useCallback(async (email: string, captchaToken?: string) => {
     try {
       const supabase = getSupabase();
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/login?recuperacao=1`,
+        ...(captchaToken ? { captchaToken } : {}),
       });
       if (error) {
         return {
@@ -403,10 +431,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const resendConfirmation = useCallback(async (email: string) => {
+  const resendConfirmation = useCallback(async (email: string, captchaToken?: string) => {
     try {
       const supabase = getSupabase();
-      const { error } = await supabase.auth.resend({ type: 'signup', email });
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: captchaToken ? { captchaToken } : undefined,
+      });
       if (error) {
         return {
           error: friendlyAuthError(
