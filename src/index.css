@@ -1027,9 +1027,260 @@
   background-color: rgba(139, 92, 246, 0.45);
 }
 
+/* Cartões de plano na sidebar e Meu Espaço: cada nível tem borda, brilho neon
+   e reflexo próprios sem comprometer leitura nem reduzir FPS. */
+@keyframes pf-plan-sheen-pass {
+  0% {
+    transform: translate3d(-160%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.75;
+  }
+  42% {
+    transform: translate3d(180%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(180%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.pf-plan-tier {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  padding: 1.5px;
+  border-radius: 1rem;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pf-plan-tier:hover {
+  transform: translateY(-1px);
+}
+
+.pf-plan-tier::before,
+.pf-plan-tier::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+
+.pf-plan-tier::before {
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.pf-plan-tier::after {
+  inset: -1px;
+  z-index: 0;
+  border-radius: calc(1rem + 1px);
+  filter: blur(11px);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.pf-plan-tier-inner {
+  position: relative;
+  z-index: 10;
+  flex: 1 1 auto;
+  height: 100%;
+  border-radius: calc(1rem - 1.5px);
+  overflow: hidden;
+}
+
+/* 1. Gratuito — Grafite sóbrio com aro prateado limpo */
+.pf-plan-tier--free::before {
+  background: linear-gradient(
+    135deg,
+    rgba(148, 163, 184, 0.52),
+    rgba(203, 213, 225, 0.35),
+    rgba(148, 163, 184, 0.48)
+  );
+  transition: opacity 0.2s ease;
+}
+
+.dark .pf-plan-tier--free::before {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.16),
+    rgba(148, 163, 184, 0.1),
+    rgba(255, 255, 255, 0.14)
+  );
+}
+
+.pf-plan-tier--free:hover::before {
+  background: linear-gradient(
+    135deg,
+    rgba(124, 58, 237, 0.45),
+    rgba(148, 163, 184, 0.35),
+    rgba(139, 92, 246, 0.45)
+  );
+}
+
+/* 2. Essencial — Halo Violeta Elétrico girando suave */
+.pf-plan-tier--essencial::before,
+.pf-plan-tier--essencial::after {
+  animation: pf-snake-spin 7.2s linear infinite;
+}
+
+.pf-plan-tier--essencial::before {
+  background: conic-gradient(
+    from var(--pf-snake-angle),
+    rgba(124, 58, 237, 0.35) 0deg,
+    rgba(139, 92, 246, 0.9) 55deg,
+    rgba(196, 181, 253, 0.98) 95deg,
+    rgba(99, 102, 241, 0.72) 140deg,
+    rgba(124, 58, 237, 0.3) 200deg,
+    rgba(168, 85, 247, 0.85) 265deg,
+    rgba(124, 58, 237, 0.35) 360deg
+  );
+}
+
+.pf-plan-tier--essencial::after {
+  background: conic-gradient(
+    from var(--pf-snake-angle),
+    transparent 0deg,
+    rgba(139, 92, 246, 0.32) 85deg,
+    transparent 185deg,
+    rgba(99, 102, 241, 0.28) 265deg,
+    transparent 360deg
+  );
+  opacity: 0.42;
+}
+
+.dark .pf-plan-tier--essencial::after {
+  opacity: 0.62;
+}
+
+.pf-plan-tier--essencial:hover::after {
+  opacity: 0.85;
+}
+
+/* 3. PRO — Feixe Neon Dual-Arc Violeta × Magenta */
+.pf-plan-tier--pro::before,
+.pf-plan-tier--pro::after {
+  animation: pf-snake-spin 4.4s linear infinite;
+}
+
+.pf-plan-tier--pro::before {
+  background: conic-gradient(
+    from var(--pf-snake-angle),
+    rgba(124, 58, 237, 0.32) 0deg,
+    rgba(168, 85, 247, 0.95) 36deg,
+    rgba(255, 255, 255, 0.98) 60deg,
+    rgba(236, 72, 153, 0.96) 92deg,
+    rgba(124, 58, 237, 0.35) 145deg,
+    rgba(139, 92, 246, 0.32) 185deg,
+    rgba(236, 72, 153, 0.95) 225deg,
+    rgba(245, 243, 255, 0.96) 252deg,
+    rgba(168, 85, 247, 0.92) 285deg,
+    rgba(124, 58, 237, 0.32) 360deg
+  );
+}
+
+.pf-plan-tier--pro::after {
+  background: conic-gradient(
+    from var(--pf-snake-angle),
+    transparent 0deg,
+    rgba(168, 85, 247, 0.48) 55deg,
+    rgba(236, 72, 153, 0.48) 95deg,
+    transparent 155deg,
+    transparent 190deg,
+    rgba(236, 72, 153, 0.42) 235deg,
+    rgba(139, 92, 246, 0.46) 285deg,
+    transparent 345deg
+  );
+  opacity: 0.56;
+}
+
+.dark .pf-plan-tier--pro::after {
+  opacity: 0.78;
+}
+
+.pf-plan-tier--pro:hover::after {
+  opacity: 1;
+}
+
+/* 4. PREMIUM — Prisma Dourado × Ametista Real */
+.pf-plan-tier--premium::before,
+.pf-plan-tier--premium::after {
+  animation: pf-snake-spin 4.9s linear infinite;
+}
+
+.pf-plan-tier--premium::before {
+  background: conic-gradient(
+    from var(--pf-snake-angle),
+    rgba(217, 119, 6, 0.45) 0deg,
+    rgba(245, 158, 11, 0.95) 35deg,
+    rgba(254, 243, 199, 1) 62deg,
+    rgba(251, 191, 36, 0.95) 92deg,
+    rgba(168, 85, 247, 0.88) 142deg,
+    rgba(236, 72, 153, 0.88) 186deg,
+    rgba(254, 243, 199, 0.98) 235deg,
+    rgba(245, 158, 11, 0.95) 275deg,
+    rgba(180, 83, 9, 0.5) 325deg,
+    rgba(217, 119, 6, 0.45) 360deg
+  );
+}
+
+.pf-plan-tier--premium::after {
+  background: conic-gradient(
+    from var(--pf-snake-angle),
+    transparent 0deg,
+    rgba(245, 158, 11, 0.5) 60deg,
+    rgba(251, 191, 36, 0.42) 95deg,
+    rgba(168, 85, 247, 0.36) 150deg,
+    transparent 205deg,
+    rgba(245, 158, 11, 0.48) 265deg,
+    rgba(236, 72, 153, 0.34) 305deg,
+    transparent 355deg
+  );
+  opacity: 0.6;
+}
+
+.dark .pf-plan-tier--premium::after {
+  opacity: 0.82;
+}
+
+.pf-plan-tier--premium:hover::after {
+  opacity: 1;
+}
+
+.pf-plan-sheen {
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.24) 50%,
+    transparent 100%
+  );
+  animation: pf-plan-sheen-pass 5.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.dark .pf-plan-sheen {
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.12) 50%,
+    transparent 100%
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .pf-plan-tier::before,
+  .pf-plan-tier::after,
+  .pf-plan-sheen {
+    animation: none !important;
   }
   *,
   *::before,

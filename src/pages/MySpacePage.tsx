@@ -68,6 +68,7 @@ import { PhotoComparisonModal } from '../components/PhotoComparisonModal';
 import { FloatingBatchToolbar } from '../components/FloatingBatchToolbar';
 import { MySpaceOnboardingTour } from '../components/MySpaceOnboardingTour';
 import { ButtonSpinner } from '../components/ButtonSpinner';
+import { PlanTierCard } from '../components/PlanTierCard';
 import { ProfileAvatar } from '../components/ProfileAvatar';
 import { Tooltip } from '../components/Tooltip';
 import {
@@ -2645,43 +2646,39 @@ export function MySpacePage() {
           {/* TAB 7: SUBSCRIPTION */}
           {activeTab === 'assinatura' && (
             <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-6 shadow-sm dark:shadow-none">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">Plano atual</p>
-                  <h2 className="font-display text-xl font-bold text-slate-950 dark:text-white">
-                    {activeTier === 'free'
-                      ? 'Gratuito'
-                      : `${activePlanDisplayLabel} ${
+              <div className="space-y-3">
+                <PlanTierCard
+                  planId={activeTier === 'free' ? 'free_trial' : activeTier}
+                  variant="banner"
+                  subtitleOverride={
+                    activeTier === 'free'
+                      ? 'Plano gratuito da biblioteca · 10 prompts por semana'
+                      : `${
                           subscription?.billingInterval === 'quarterly'
-                            ? '· Trimestral'
+                            ? 'Ciclo trimestral'
                             : subscription?.billingInterval === 'yearly'
-                            ? '· Anual'
-                            : '· Mensal'
-                        }`}
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                    Status: {subscription?.subscriptionStatus === 'active' ? 'Ativa' : 'Plano gratuito da biblioteca'} · Os planos da biblioteca não incluem créditos de geração.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-3">
-                  <Link
-                    to="/planos"
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white"
-                  >
-                    Alterar / Assinar plano
-                  </Link>
-                  {subscription?.subscriptionStatus === 'active' && (
+                            ? 'Ciclo anual'
+                            : 'Ciclo mensal'
+                        } · ${
+                          subscription?.subscriptionStatus === 'active'
+                            ? 'Assinatura ativa'
+                            : 'Plano da biblioteca'
+                        }`
+                  }
+                />
+                {subscription?.subscriptionStatus === 'active' && (
+                  <div className="flex justify-end">
                     <button
                       type="button"
                       disabled={cancelingSubscription}
                       onClick={handleCancelSubscription}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 text-xs text-slate-700 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:text-white disabled:opacity-60"
                     >
                       {cancelingSubscription && <ButtonSpinner size="sm" />}
                       <span>{cancelingSubscription ? 'Cancelando...' : 'Cancelar renovação'}</span>
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
 
               <div className="pt-4 border-t border-slate-200 dark:border-white/10">

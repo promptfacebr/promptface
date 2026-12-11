@@ -34,6 +34,7 @@ import {
   type StudioFolderId,
 } from '../shared/studioShell';
 import { BrandLogo } from './BrandLogo';
+import { PlanTierCard } from './PlanTierCard';
 import { WelcomeTour } from './WelcomeTour';
 
 const CREATION_NAV_ITEMS = [
@@ -643,20 +644,10 @@ function DesktopFloatingSidebar({
           )}
         </nav>
 
-        {/* Cartão do plano (sem créditos: geração/vendas em breve) */}
-        {expanded && (
+        {/* Cartão do plano (visual exclusivo por tier: Gratuito, Essencial, PRO, PREMIUM) */}
+        {expanded ? (
           <div className="shrink-0 px-3 pb-2">
-            <Link
-              to="/planos"
-              className="block rounded-2xl border border-white/10 bg-[#13121B] p-2.5 transition-[border-color] hover:border-[#7C3AED]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#A855F7]">
-                  {displayPlanLabel}
-                </p>
-                <span className="shrink-0 text-[11px] font-semibold text-[#C4B5FD]">Planos →</span>
-              </div>
-            </Link>
+            <PlanTierCard planId={effectivePlanId} />
             {/* Selo do override de plano (só para o admin): deixa claro que as
                 travas estão usando um plano de teste, não o plano real. */}
             {isPlanOverrideActive && planOverride && (
@@ -671,6 +662,21 @@ function DesktopFloatingSidebar({
                 <span className="shrink-0 underline underline-offset-2">alterar</span>
               </Link>
             )}
+          </div>
+        ) : (
+          <div className="shrink-0 px-2 pb-1.5">
+            <PlanTierCard
+              planId={effectivePlanId}
+              variant="collapsed-icon"
+              onMouseEnter={(e) =>
+                showTooltip(e.currentTarget, `${displayPlanLabel} · Ver planos`)
+              }
+              onMouseLeave={hideTooltip}
+              onFocus={(e) =>
+                showTooltip(e.currentTarget, `${displayPlanLabel} · Ver planos`)
+              }
+              onBlur={hideTooltip}
+            />
           </div>
         )}
 
@@ -1147,22 +1153,9 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
         )}
       </nav>
 
-      {/* Cartão do plano (sem créditos: geração/vendas em breve) */}
+      {/* Cartão do plano (visual exclusivo por tier: Gratuito, Essencial, PRO, PREMIUM) */}
       <div className="shrink-0 px-3 pb-3">
-        <Link
-          to="/planos"
-          onClick={onNavigate}
-          className="block rounded-2xl border border-violet-300/75 bg-violet-50/75 p-3.5 transition-[border-color] hover:border-violet-500 dark:border-white/10 dark:bg-[#13121B] dark:hover:border-[#8B5CF6]/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-violet-700 dark:text-[#A855F7]">
-              {displayPlanLabel}
-            </p>
-            <span className="shrink-0 text-[11px] font-semibold text-violet-700 dark:text-[#C4B5FD]">
-              Planos →
-            </span>
-          </div>
-        </Link>
+        <PlanTierCard planId={effectivePlanId} onClick={onNavigate} />
         {/* Selo do override de plano (só para o admin): deixa claro que as
             travas estão usando um plano de teste, não o plano real. */}
         {isPlanOverrideActive && planOverride && (
