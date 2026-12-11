@@ -77,11 +77,18 @@ async function isValidDelivery(
   const signature = req.headers.get('x-cakto-signature') ?? '';
   if (timestamp && signature) {
     const ts = Number(timestamp);
-    if (!Number.isFinite(ts)) return false;
-    if (Math.abs(Date.now() / 1000 - ts) > TIMESTAMP_TOLERANCE_SECONDS) return false;
-    const expected = await hmacSha256Hex(secret, `${timestamp}.${rawBody}`);
-    const received = signature.startsWith('v1=') ? signature.slice(3) : signature;
-    return timingSafeEqual(received.toLowerCase(), expected);
+    if (Number.isFinite(ts) && Math.abs(Date.now() / 1000 - ts) <= TIMESTAMP_TOLERANCE_SECONDS) {
+      const received = (signature.startsWith('v1=') ? signature.slice(3) : signature).toLowerCase();
+      // A documentação não mostra a fórmula exata do conteúdo assinado;
+      // aceita as duas formas plausíveis (timestamp.corpo e só corpo).
+      const candidates = [
+        await hmacSha256Hex(secret, `${timestamp}.${rawBody}`),
+        await hmacSha256Hex(secret, rawBody),
+      ];
+      if (candidates.some((expected) => timingSafeEqual(received, expected))) {
+        return true;
+      }
+    }
   }
   // Fallback documentado: campo secret no corpo.
   return timingSafeEqual(asText(parsed.secret), secret);
@@ -112,7 +119,21 @@ serve(async (req: Request) => {
   }
 
   const event = asText(parsed.event);
-  const data = (parsed.data ?? {}) as Record<string, unknown>;
+  // Webhook V2 (criado pelo painel) manda data como lista de pedidos da
+  // mesma cobrança; V1 manda o objeto. Vale o item principal.
+  const rawData = parsed.data;
+  const data = (
+    Array.isArray(rawData)
+      ? rawData.find(
+          (item) =>
+            item !== null &&
+            typeof item === 'object' &&
+            (item as Record<string, unknown>).offer_type === 'main'
+        ) ??
+        rawData[0] ??
+        {}
+      : rawData ?? {}
+  ) as Record<string, unknown>;
 
   // Abandono de checkout não tem pedido nem pagamento: só confirma.
   if (!event || event === 'checkout_abandonment') {
@@ -206,10 +227,10 @@ serve(async (req: Request) => {
   if (paymentError) {
     // 23505 = unique_violation: aviso repetido, já processado.
     if (paymentError.code === '23505') {
-      return jsonResponse({ ok: true, duplicate: true, event });
+      return { status: 200, body: { ok: true, duplicate: true, event } };
     }
     console.error('cakto-webhook payments insert', paymentError);
-    return jsonResponse({ error: 'payment_record_failed' }, 500);
+    return { status: 500, body: { error: 'payment_record_failed' } };
   }
 
   if (!user) {
@@ -292,5 +313,5 @@ serve(async (req: Request) => {
       break;
   }
 
-  return jsonResponse({ ok: true, event, plan: offerRow.plan_id });
-});
+  return { status: 200, body: { ok: true, event, plan: offerRow.plan_id } };
+}
