@@ -44,7 +44,7 @@ import {
 } from '../shared/promptLibrary';
 import { collectExportablePrompts, exportPromptsToPdf } from '../utils/exportPromptsPdf';
 import { useToast } from '../context/ToastContext';
-import { ImageWithFallback } from './ImageWithFallback';
+import { BlurredContainImage } from './BlurredContainImage';
 
 interface PromptDetailModalProps {
   scenario: ScenarioItem;
@@ -499,77 +499,95 @@ export function PromptDetailModal({
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-5xl rounded-t-3xl sm:rounded-3xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#101018] shadow-2xl max-h-[94vh] overflow-y-auto"
+        className="w-full sm:max-w-5xl rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#101018] shadow-2xl max-h-[94vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top bar */}
-        <div className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#101018]/95 backdrop-blur-md px-5 py-3.5">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <span className="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#C4B5FD]">
-              {scenario.categoryName}
-            </span>
-            {scenario.isPromptOfTheDay && (
-              <span className="rounded-md bg-gradient-to-r from-[#A855F7] to-[#EC4899] px-2 py-0.5 text-[10px] font-semibold uppercase text-white">
-                Prompt do dia
+        <div className="sticky top-0 z-20 border-b border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#101018]/95 backdrop-blur-md">
+          <div
+            aria-hidden="true"
+            className="sm:hidden w-10 h-1 rounded-full bg-slate-300 dark:bg-white/20 mx-auto mt-2.5 -mb-1"
+          />
+          <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 sm:py-3.5">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="text-xs sm:text-sm font-semibold text-violet-700 dark:text-[#C4B5FD] truncate">
+                {scenario.categoryName}
               </span>
-            )}
-            {scenario.isFree && !scenario.isPromptOfTheDay && (
-              <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-semibold uppercase text-white">
-                Grátis
-              </span>
-            )}
-            {scenario.isProExclusive && (
-              <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-800 dark:text-amber-300">
-                Exclusivo PRO
-              </span>
-            )}
-            {isScenarioNew(scenario.createdAt) && (
-              <span className="rounded-md border border-violet-500/35 bg-violet-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-violet-800 dark:text-[#C4B5FD]">
-                Novo
-              </span>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fechar detalhes do prompt"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:bg-white/10 dark:hover:text-white"
-          >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="p-5 sm:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
-          {/* Left column: Image + Meta + Actions */}
-          <div className="lg:col-span-5 space-y-4">
-            <div className="relative aspect-[4/5] w-full rounded-2xl overflow-hidden border border-slate-300 dark:border-white/10 bg-slate-900">
-              <ImageWithFallback
-                src={scenario.image}
-                alt={scenario.title}
-                className="w-full h-full object-cover object-top"
-              />
+              {scenario.isPromptOfTheDay && (
+                <span className="rounded-md bg-gradient-to-r from-[#A855F7] to-[#EC4899] px-2 py-0.5 text-[11px] font-semibold text-white whitespace-nowrap">
+                  Prompt do dia
+                </span>
+              )}
+              {scenario.isFree && !scenario.isPromptOfTheDay && (
+                <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white whitespace-nowrap">
+                  Grátis
+                </span>
+              )}
+              {scenario.isProExclusive && (
+                <span className="rounded-md border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-300 whitespace-nowrap">
+                  Exclusivo PRO
+                </span>
+              )}
+              {isScenarioNew(scenario.createdAt) && (
+                <span className="rounded-md bg-violet-600/15 px-2 py-0.5 text-[11px] font-semibold text-violet-800 dark:bg-[#8B5CF6]/20 dark:text-[#C4B5FD] whitespace-nowrap">
+                  Novo
+                </span>
+              )}
             </div>
 
-            <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar detalhes do prompt"
+              className="inline-flex h-11 w-11 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div className="p-4 sm:p-7 grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-start gap-5 lg:gap-x-8 lg:gap-y-4">
+          {/* Bloco 1: Foto principal inteira e sem cortes */}
+          <div className="lg:col-span-5 lg:col-start-1 lg:row-start-1">
+            <div className="relative h-56 sm:h-76 lg:h-auto lg:aspect-[4/5] w-full rounded-2xl overflow-hidden border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#12121B]">
+              <BlurredContainImage
+                src={scenario.image}
+                alt={scenario.title}
+                fill
+                showSkeleton
+                loading="eager"
+              />
+            </div>
+          </div>
+
+          {/* Bloco 2 (no mobile logo abaixo da foto; no desktop ocupa a coluna direita inteira): Título, Prompt/Gate, Chatbot e Relacionados */}
+          <div className="lg:col-span-7 lg:col-start-6 lg:row-start-1 lg:row-span-2 space-y-5">
+            {/* Cabeçalho editorial do prompt */}
+            <div className="space-y-2">
               <h2
                 id="prompt-modal-title"
-                className="font-display text-xl sm:text-2xl font-bold text-slate-950 dark:text-white"
+                className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-950 dark:text-white leading-snug"
               >
                 {scenario.title}
               </h2>
-              <p className="text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed">
+              <p className="text-sm text-slate-700 dark:text-[#D4D4D8] leading-relaxed">
                 {scenario.description}
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-[#A1A1AA] pt-1">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-600 dark:text-[#A1A1AA] pt-0.5">
                 <span className="inline-flex items-center gap-1 capitalize">
                   <Tag className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
                   Nível: {scenario.difficulty || 'iniciante'}
                 </span>
+                <span aria-hidden="true" className="text-slate-400 dark:text-white/25">
+                  ·
+                </span>
                 <span className="inline-flex items-center gap-1 font-mono-num">
                   <Heart className="w-3.5 h-3.5 text-rose-500" aria-hidden="true" />
                   {totalFavs} favoritos
+                </span>
+                <span aria-hidden="true" className="text-slate-400 dark:text-white/25">
+                  ·
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <Calendar className="w-3.5 h-3.5 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
@@ -578,12 +596,9 @@ export function PromptDetailModal({
               </div>
 
               {(scenario.tags ?? []).length > 0 && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-[#A1A1AA]">
                   {(scenario.tags ?? []).map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-lg border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-white/10 dark:bg-white/[0.05] dark:text-[#D4D4D8]"
-                    >
+                    <span key={tag} className="font-medium">
                       #{tag}
                     </span>
                   ))}
@@ -591,256 +606,84 @@ export function PromptDetailModal({
               )}
             </div>
 
-            {/* Quick social & collection controls */}
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 pt-1">
-              {!user ? (
-                <button
-                  type="button"
-                  onClick={goLogin}
-                  className="inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
-                >
-                  <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Entrar para favoritar</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleToggleFavorite}
-                  className={`inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-colors ${
-                    isFavorited
-                      ? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                      : 'border-slate-300 text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white'
-                  }`}
-                >
-                  <Heart
-                    className={`w-4 h-4 shrink-0 ${isFavorited ? 'fill-current' : ''}`}
-                    aria-hidden="true"
-                  />
-                  <span>{isFavorited ? 'Favoritado' : 'Favoritar'}</span>
-                </button>
-              )}
-
-              {!user ? (
-                <button
-                  type="button"
-                  onClick={goLogin}
-                  className="inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
-                >
-                  <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Entrar para exportar</span>
-                </button>
-              ) : canPdf ? (
-                <button
-                  type="button"
-                  onClick={handleExportPdf}
-                  className="inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
-                >
-                  <FileDown className="w-4 h-4 text-violet-700 dark:text-[#A855F7] shrink-0" aria-hidden="true" />
-                  <span>Exportar PDF</span>
-                </button>
-              ) : (
-                <Link
-                  to="/planos"
-                  className="inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
-                >
-                  <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>PDF (PRO)</span>
-                </Link>
-              )}
-
-              {!user ? (
-                <button
-                  type="button"
-                  onClick={goLogin}
-                  className="col-span-2 sm:col-span-1 inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
-                >
-                  <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Entrar para compartilhar</span>
-                </button>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyShareLink()}
-                    className="inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
-                  >
-                    {copiedLink ? (
-                      <Check className="w-4 h-4 text-emerald-500 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <Share2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    )}
-                    <span>{copiedLink ? 'Link copiado!' : 'Compartilhar'}</span>
-                  </button>
-
-                  <a
-                    href={whatsappShareHref}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex min-h-[38px] items-center justify-center sm:justify-start gap-1.5 px-3 py-2 rounded-xl border border-emerald-600/40 bg-emerald-500/10 text-xs font-semibold text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/20 transition-colors"
-                  >
-                    <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>WhatsApp</span>
-                  </a>
-                </>
-              )}
-            </div>
-
-            {/* Folders / Collections (Essencial+) */}
-            <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#14141F] p-3.5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-800 dark:text-white">
-                  Pasta / Coleção
-                </span>
-                {!user ? (
-                  <Link
-                    to="/login?modo=cadastro"
-                    className="text-[11px] font-semibold text-violet-700 dark:text-[#C4B5FD] hover:underline"
-                  >
-                    Entre para organizar em pastas
-                  </Link>
-                ) : (
-                  !canUseFolders && (
-                    <Link
-                      to="/planos"
-                      className="text-[11px] font-semibold text-violet-700 dark:text-[#C4B5FD] hover:underline"
-                    >
-                      Disponível no Essencial+
-                    </Link>
-                  )
-                )}
-              </div>
-
-              {canUseFolders ? (
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <select
-                      aria-label="Selecionar pasta do prompt"
-                      value={currentFolder}
-                      onChange={(e) => handleSelectFolder(e.target.value)}
-                      className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-white/15 dark:bg-[#0D0D14] dark:text-white"
-                    >
-                      <option value="">Sem pasta específica</option>
-                      {libraryState.folders.map((folder) => (
-                        <option key={folder} value={folder}>
-                          {folder}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => setShowNewFolderInput((v) => !v)}
-                      aria-label="Nova pasta"
-                      className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-white/15 dark:bg-[#0D0D14] dark:text-white dark:hover:bg-white/10"
-                    >
-                      <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Nova</span>
-                    </button>
-                  </div>
-                  {showNewFolderInput && (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={newFolderName}
-                        onChange={(e) => setNewFolderName(e.target.value)}
-                        placeholder="Nome da pasta..."
-                        className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 dark:border-white/15 dark:bg-[#0D0D14] dark:text-white"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleCreateFolder}
-                        className="rounded-lg bg-violet-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-600"
-                      >
-                        Salvar
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">
-                  {!user
-                    ? 'Crie sua conta grátis para organizar seus prompts em pastas personalizadas.'
-                    : 'Organize seus prompts em pastas personalizadas assinando a partir do plano Essencial.'}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* Right column: Prompt Text + Chatbot Editor + History + Related */}
-          <div className="lg:col-span-7 space-y-5">
             {!user ? (
-              <div className="rounded-2xl border border-violet-600/35 bg-violet-50/70 dark:border-[#8B5CF6]/40 dark:bg-[#191528] p-6 sm:p-8 text-center space-y-4">
-                <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-600/15 text-violet-700 dark:bg-[#8B5CF6]/20 dark:text-[#C4B5FD]">
-                  <Lock className="w-6 h-6" aria-hidden="true" />
+              <div className="rounded-2xl border border-violet-500/30 bg-gradient-to-br from-violet-50/90 via-white to-fuchsia-50/50 dark:border-[#8B5CF6]/35 dark:from-[#1A1529] dark:via-[#14141F] dark:to-[#1C1225] p-4 sm:p-7 text-center space-y-2.5 sm:space-y-3.5">
+                <div className="mx-auto inline-flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-xl sm:rounded-2xl bg-violet-600/15 text-violet-700 dark:bg-[#8B5CF6]/20 dark:text-[#C4B5FD]">
+                  <Lock className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                 </div>
-                <h3 className="font-display text-lg sm:text-xl font-bold text-slate-950 dark:text-white">
-                  Entre para ver o prompt completo
-                </h3>
-                <p className="text-sm text-slate-700 dark:text-[#A1A1AA] max-w-md mx-auto leading-relaxed">
-                  Crie sua conta grátis para copiar este prompt, favoritar, editar no chatbot e muito mais.
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <div className="space-y-1 sm:space-y-1.5">
+                  <h3 className="font-display text-lg sm:text-xl font-bold text-slate-950 dark:text-white">
+                    Entre para ver o prompt completo
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-[#A1A1AA] max-w-md mx-auto leading-relaxed">
+                    Crie sua conta grátis para copiar este prompt em português ou inglês, favoritar, organizar em pastas e editar no chatbot.
+                  </p>
+                </div>
+                <div className="pt-0.5">
                   <Link
                     to="/login?modo=cadastro"
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110"
+                    className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-sm font-semibold text-white shadow-md shadow-[#7C3AED]/25 hover:brightness-110 transition-all"
                   >
-                    <Lock className="w-4 h-4" aria-hidden="true" />
+                    <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Entrar para copiar</span>
                   </Link>
                 </div>
               </div>
             ) : !unlocked ? (
-              <div className="rounded-2xl border border-violet-600/35 bg-violet-50/70 dark:border-[#8B5CF6]/40 dark:bg-[#191528] p-6 sm:p-8 text-center space-y-4">
-                <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-600/15 text-violet-700 dark:bg-[#8B5CF6]/20 dark:text-[#C4B5FD]">
-                  <Lock className="w-6 h-6" aria-hidden="true" />
+              <div className="rounded-2xl border border-violet-500/30 bg-gradient-to-br from-violet-50/90 via-white to-fuchsia-50/50 dark:border-[#8B5CF6]/35 dark:from-[#1A1529] dark:via-[#14141F] dark:to-[#1C1225] p-4 sm:p-7 text-center space-y-2.5 sm:space-y-3.5">
+                <div className="mx-auto inline-flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-xl sm:rounded-2xl bg-violet-600/15 text-violet-700 dark:bg-[#8B5CF6]/20 dark:text-[#C4B5FD]">
+                  <Lock className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                 </div>
-                <h3 className="font-display text-lg sm:text-xl font-bold text-slate-950 dark:text-white">
-                  {scenario.isProExclusive
-                    ? 'Prompt exclusivo dos planos PRO e PREMIUM'
-                    : 'Prompt completo exclusivo para assinantes'}
-                </h3>
-                <p className="text-sm text-slate-700 dark:text-[#A1A1AA] max-w-md mx-auto leading-relaxed">
-                  {scenario.isProExclusive
-                    ? 'Este cenário faz parte da coleção exclusiva PRO. Faça upgrade para copiar o prompt estruturado e editar no chatbot.'
-                    : 'Assine o plano Essencial, PRO ou PREMIUM para desbloquear todos os prompts prontos da biblioteca, copiar ilimitado e editar no chatbot.'}
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <div className="space-y-1 sm:space-y-1.5">
+                  <h3 className="font-display text-lg sm:text-xl font-bold text-slate-950 dark:text-white">
+                    {scenario.isProExclusive
+                      ? 'Prompt exclusivo dos planos PRO e PREMIUM'
+                      : 'Prompt completo exclusivo para assinantes'}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-[#A1A1AA] max-w-md mx-auto leading-relaxed">
+                    {scenario.isProExclusive
+                      ? 'Este cenário faz parte da coleção exclusiva PRO. Faça upgrade para copiar o prompt estruturado e editar no chatbot.'
+                      : 'Assine o plano Essencial, PRO ou PREMIUM para desbloquear todos os prompts prontos da biblioteca, copiar ilimitado e editar no chatbot.'}
+                  </p>
+                </div>
+                <div className="pt-0.5">
                   <Link
                     to="/planos"
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110"
+                    className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-sm font-semibold text-white shadow-md shadow-[#7C3AED]/25 hover:brightness-110 transition-all"
                   >
-                    <Lock className="w-4 h-4" aria-hidden="true" />
-                    <span>Assine para liberar</span>
+                    <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Assinar para liberar</span>
                   </Link>
                 </div>
               </div>
             ) : (
               <>
                 {/* Prompt block */}
-                <div className="rounded-2xl border border-slate-300 dark:border-white/12 bg-slate-50 dark:bg-[#0B0B11] p-4 sm:p-5 space-y-3">
+                <div className="rounded-2xl border border-slate-200 dark:border-white/12 bg-slate-50/80 dark:bg-[#0B0B11] p-4 sm:p-5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-md bg-violet-700 px-2 py-0.5 text-[11px] font-bold text-white font-mono-num">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="rounded-md bg-violet-700 px-2 py-0.5 text-[11px] font-bold text-white font-mono-num shrink-0">
                         v{activeVersion.version}
                       </span>
-                      <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                      <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
                         {activeVersion.label}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5">
                       {/* Idioma do prompt: português ou inglês (com prompt negativo). */}
                       <div
                         role="group"
                         aria-label="Idioma do prompt"
-                        className="inline-flex rounded-lg border border-slate-300 dark:border-white/15 overflow-hidden"
+                        className="inline-flex rounded-lg border border-slate-200 bg-white dark:border-white/15 dark:bg-[#14141F] p-0.5"
                       >
                         <button
                           type="button"
                           onClick={() => setPromptLang('pt')}
                           aria-pressed={promptLang === 'pt'}
-                          className={`min-h-[28px] px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                          className={`min-h-[30px] px-2.5 py-0.5 rounded-md text-xs font-semibold transition-colors ${
                             promptLang === 'pt'
-                              ? 'bg-violet-700 text-white'
-                              : 'bg-transparent text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:bg-white/10 dark:hover:text-white'
+                              ? 'bg-violet-700 text-white shadow-xs'
+                              : 'text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
                           }`}
                         >
                           PT
@@ -849,22 +692,22 @@ export function PromptDetailModal({
                           type="button"
                           onClick={() => setPromptLang('en')}
                           aria-pressed={promptLang === 'en'}
-                          className={`min-h-[28px] px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                          className={`min-h-[30px] px-2.5 py-0.5 rounded-md text-xs font-semibold transition-colors ${
                             promptLang === 'en'
-                              ? 'bg-violet-700 text-white'
-                              : 'bg-transparent text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:bg-white/10 dark:hover:text-white'
+                              ? 'bg-violet-700 text-white shadow-xs'
+                              : 'text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
                           }`}
                         >
                           EN
                         </button>
                       </div>
-                      <span className="text-[11px] font-mono-num text-slate-600 dark:text-[#A1A1AA]">
-                        copiado {totalCopies} vezes
+                      <span className="text-[11px] font-mono-num text-slate-600 dark:text-[#A1A1AA] whitespace-nowrap">
+                        {totalCopies} cópias
                       </span>
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#13121C] p-4">
+                  <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#13121C] p-3.5 sm:p-4">
                     <p
                       data-testid="modal-full-prompt-text"
                       className={`text-xs sm:text-sm font-mono text-slate-900 dark:text-[#E4E4E7] leading-relaxed whitespace-pre-wrap select-all ${
@@ -902,16 +745,16 @@ export function PromptDetailModal({
                       onClick={() =>
                         void handleCopyPrompt(displayPrompt, activeVersion.id)
                       }
-                      className="flex-1 inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-3 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-md shadow-[#7C3AED]/25 hover:brightness-110 transition-all disabled:opacity-80 disabled:cursor-not-allowed"
+                      className="flex-1 inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-sm font-semibold text-white shadow-md shadow-[#7C3AED]/25 hover:brightness-110 transition-all disabled:opacity-80 disabled:cursor-not-allowed"
                     >
                       {copiedVersionId === activeVersion.id ? (
                         <>
-                          <Check className="w-4 h-4" aria-hidden="true" />
+                          <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
                           <span>Copiado!</span>
                         </>
                       ) : (
                         <>
-                          <Copy className="w-4 h-4" aria-hidden="true" />
+                          <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
                           <span>Copiar prompt</span>
                         </>
                       )}
@@ -920,7 +763,7 @@ export function PromptDetailModal({
                     <Link
                       to={`/criar?cenario=${scenario.id}`}
                       onClick={() => void handleCopyPrompt(displayPrompt, activeVersion.id)}
-                      className="inline-flex min-h-[44px] items-center justify-center gap-2 px-4 py-3 rounded-xl border border-violet-700 text-xs font-semibold text-violet-950 hover:bg-violet-100 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 transition-colors whitespace-nowrap"
+                      className="inline-flex min-h-[44px] items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-violet-600/40 bg-white text-sm font-semibold text-violet-900 hover:bg-violet-50 dark:border-[#7C3AED] dark:bg-transparent dark:text-white dark:hover:bg-[#7C3AED]/15 transition-colors whitespace-nowrap"
                     >
                       <span>Usar este prompt</span>
                     </Link>
@@ -928,10 +771,10 @@ export function PromptDetailModal({
                 </div>
 
                 {/* Chatbot editor with version history */}
-                <div className="rounded-2xl border border-slate-300 dark:border-white/12 bg-white dark:bg-[#14141F] p-4 sm:p-5 space-y-4">
+                <div className="rounded-2xl border border-slate-200 dark:border-white/12 bg-white dark:bg-[#14141F] p-4 sm:p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-[#7C3AED]/20 dark:text-[#C4B5FD]">
+                    <div className="flex items-center gap-2.5">
+                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-violet-100 text-violet-700 dark:bg-[#7C3AED]/20 dark:text-[#C4B5FD] shrink-0">
                         <Bot className="w-4 h-4" aria-hidden="true" />
                       </span>
                       <div>
@@ -952,14 +795,14 @@ export function PromptDetailModal({
                       <button
                         type="button"
                         onClick={handleGenerateProVariations}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-violet-600/40 bg-violet-500/10 px-3 py-1.5 text-[11px] font-semibold text-violet-800 hover:bg-violet-500/20 dark:border-[#8B5CF6]/45 dark:bg-[#7C3AED]/20 dark:text-[#C4B5FD] dark:hover:bg-[#7C3AED]/30 transition-colors"
+                        className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-violet-600/35 bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-800 hover:bg-violet-100 dark:border-[#8B5CF6]/45 dark:bg-[#7C3AED]/20 dark:text-[#C4B5FD] dark:hover:bg-[#7C3AED]/30 transition-colors"
                       >
                         <span>3 variações PRO</span>
                       </button>
                     ) : (
                       <Link
                         to="/planos"
-                        className="text-[11px] font-semibold text-violet-700 dark:text-[#C4B5FD] hover:underline"
+                        className="text-xs font-semibold text-violet-700 dark:text-[#C4B5FD] hover:underline"
                       >
                         3 variações no PRO →
                       </Link>
@@ -978,7 +821,7 @@ export function PromptDetailModal({
                         type="button"
                         disabled={chatRemaining <= 0}
                         onClick={() => appendVersion(suggestion)}
-                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+                        className="min-h-[32px] rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
                       >
                         {suggestion}
                       </button>
@@ -998,16 +841,16 @@ export function PromptDetailModal({
                       disabled={chatRemaining <= 0}
                       placeholder={
                         chatRemaining > 0
-                          ? 'Ex.: coloque camisa de linho branca e fundo de praia ao entardecer'
+                          ? 'Ex.: camisa de linho branca e praia ao entardecer'
                           : 'Assine um plano para editar prompts pelo chatbot'
                       }
-                      className="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-xs sm:text-sm text-slate-950 placeholder:text-slate-500 disabled:opacity-60 dark:border-white/15 dark:bg-[#0B0B11] dark:text-white dark:placeholder:text-[#A1A1AA]/60"
+                      className="flex-1 min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs sm:text-sm text-slate-950 placeholder:text-slate-500 disabled:opacity-60 dark:border-white/15 dark:bg-[#0B0B11] dark:text-white dark:placeholder:text-[#A1A1AA]/60 focus:outline-none focus:border-[#8B5CF6] focus:ring-2 focus:ring-[#8B5CF6]/25"
                     />
                     <button
                       type="submit"
                       disabled={chatRemaining <= 0 || !chatInput.trim()}
                       aria-label="Aplicar edição com chatbot"
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-violet-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-violet-600 disabled:opacity-45 transition-colors"
+                      className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-violet-700 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-600 disabled:opacity-45 transition-colors shrink-0"
                     >
                       <Send className="w-4 h-4" aria-hidden="true" />
                       <span className="hidden sm:inline">Gerar versão</span>
@@ -1053,7 +896,7 @@ export function PromptDetailModal({
                                 <button
                                   type="button"
                                   onClick={() => setSelectedVersionIdx(idx)}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-[#151420] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white"
+                                  className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-[#151420] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
                                 >
                                   <RotateCcw className="w-3 h-3" aria-hidden="true" />
                                   <span>Ver</span>
@@ -1064,7 +907,7 @@ export function PromptDetailModal({
                                 disabled={copiedVersionId === ver.id}
                                 onClick={() => void handleCopyPrompt(ver.prompt, ver.id)}
                                 aria-label={`Copiar versão v${ver.version}`}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-[#151420] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white disabled:opacity-70 disabled:cursor-not-allowed"
+                                className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-[#151420] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white disabled:opacity-70 disabled:cursor-not-allowed transition-colors"
                               >
                                 <Copy className="w-3 h-3" aria-hidden="true" />
                                 <span>{copiedVersionId === ver.id ? 'OK' : 'Copiar'}</span>
@@ -1081,8 +924,8 @@ export function PromptDetailModal({
 
             {/* Related prompts */}
             {relatedScenarios.length > 0 && (
-              <div className="space-y-2.5">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-[#A1A1AA]">
+              <div className="space-y-2.5 pt-1">
+                <h3 className="text-xs font-semibold text-slate-600 dark:text-[#A1A1AA]">
                   Prompts relacionados em {scenario.categoryName}
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -1091,15 +934,17 @@ export function PromptDetailModal({
                       key={rel.id}
                       type="button"
                       onClick={() => onSelectScenario(rel)}
-                      className="group text-left rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#14141F] p-2.5 flex items-center gap-2.5 hover:border-violet-600/50 dark:hover:border-[#8B5CF6]/50 transition-colors"
+                      className="group text-left rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/90 dark:bg-[#14141F] p-2.5 flex items-center gap-2.5 hover:border-violet-500/50 dark:hover:border-[#8B5CF6]/50 transition-colors"
                     >
-                      <ImageWithFallback
-                        src={rel.image}
-                        alt={rel.title}
-                        className="h-12 w-12 shrink-0 rounded-lg object-cover object-top"
-                      />
+                      <div className="h-12 w-10 shrink-0 rounded-lg overflow-hidden border border-slate-200/80 dark:border-white/10">
+                        <BlurredContainImage
+                          src={rel.image}
+                          alt={rel.title}
+                          fill
+                        />
+                      </div>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-xs font-semibold text-slate-900 dark:text-white line-clamp-2">
+                        <span className="block text-xs font-semibold text-slate-900 dark:text-white line-clamp-2 leading-snug">
                           {rel.title}
                         </span>
                       </span>
@@ -1108,6 +953,181 @@ export function PromptDetailModal({
                 </div>
               </div>
             )}
+          </div>
+
+          {/* Bloco 3 (no mobile abaixo do conteúdo principal; no desktop logo abaixo da foto): Ações sociais e Pasta/Coleção */}
+          <div className="lg:col-span-5 lg:col-start-1 lg:row-start-2 space-y-3.5">
+            <div className="grid grid-cols-2 items-center gap-2">
+              {!user ? (
+                <button
+                  type="button"
+                  onClick={goLogin}
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-white/[0.03] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+                >
+                  <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Entrar para favoritar</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleToggleFavorite}
+                  className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-colors ${
+                    isFavorited
+                      ? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                      : 'border-slate-200 bg-slate-50/70 text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-white/[0.03] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white'
+                  }`}
+                >
+                  <Heart
+                    className={`w-4 h-4 shrink-0 ${isFavorited ? 'fill-current' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span>{isFavorited ? 'Favoritado' : 'Favoritar'}</span>
+                </button>
+              )}
+
+              {!user ? (
+                <button
+                  type="button"
+                  onClick={goLogin}
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-white/[0.03] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+                >
+                  <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Entrar para exportar</span>
+                </button>
+              ) : canPdf ? (
+                <button
+                  type="button"
+                  onClick={handleExportPdf}
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-white/[0.03] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+                >
+                  <FileDown className="w-4 h-4 text-violet-700 dark:text-[#A855F7] shrink-0" aria-hidden="true" />
+                  <span>Exportar PDF</span>
+                </button>
+              ) : (
+                <Link
+                  to="/planos"
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-white/[0.03] dark:text-[#A1A1AA] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+                >
+                  <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>PDF (PRO)</span>
+                </Link>
+              )}
+
+              {!user ? (
+                <button
+                  type="button"
+                  onClick={goLogin}
+                  className="col-span-2 inline-flex min-h-[42px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-white/[0.03] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+                >
+                  <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Entrar para compartilhar</span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyShareLink()}
+                    className="inline-flex min-h-[42px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-white/[0.03] dark:text-[#D4D4D8] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+                  >
+                    {copiedLink ? (
+                      <Check className="w-4 h-4 text-emerald-500 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Share2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{copiedLink ? 'Link copiado!' : 'Compartilhar'}</span>
+                  </button>
+
+                  <a
+                    href={whatsappShareHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-[42px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-600/35 bg-emerald-500/10 text-xs font-semibold text-emerald-800 hover:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/20 transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>WhatsApp</span>
+                  </a>
+                </>
+              )}
+            </div>
+
+            {/* Folders / Collections (Essencial+) */}
+            <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#14141F] p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-800 dark:text-white">
+                  Pasta / Coleção
+                </span>
+                {!user ? (
+                  <Link
+                    to="/login?modo=cadastro"
+                    className="text-xs font-semibold text-violet-700 dark:text-[#C4B5FD] hover:underline"
+                  >
+                    Entre para organizar
+                  </Link>
+                ) : (
+                  !canUseFolders && (
+                    <Link
+                      to="/planos"
+                      className="text-xs font-semibold text-violet-700 dark:text-[#C4B5FD] hover:underline"
+                    >
+                      Disponível no Essencial+
+                    </Link>
+                  )
+                )}
+              </div>
+
+              {canUseFolders ? (
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label="Selecionar pasta do prompt"
+                      value={currentFolder}
+                      onChange={(e) => handleSelectFolder(e.target.value)}
+                      className="flex-1 min-h-[38px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 dark:border-white/15 dark:bg-[#0D0D14] dark:text-white"
+                    >
+                      <option value="">Sem pasta específica</option>
+                      {libraryState.folders.map((folder) => (
+                        <option key={folder} value={folder}>
+                          {folder}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => setShowNewFolderInput((v) => !v)}
+                      aria-label="Nova pasta"
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:border-white/15 dark:bg-[#0D0D14] dark:text-white dark:hover:bg-white/10 transition-colors"
+                    >
+                      <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Nova</span>
+                    </button>
+                  </div>
+                  {showNewFolderInput && (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={newFolderName}
+                        onChange={(e) => setNewFolderName(e.target.value)}
+                        placeholder="Nome da pasta..."
+                        className="flex-1 min-h-[36px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 dark:border-white/15 dark:bg-[#0D0D14] dark:text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleCreateFolder}
+                        className="min-h-[36px] rounded-lg bg-violet-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-violet-600 transition-colors"
+                      >
+                        Salvar
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-600 dark:text-[#A1A1AA] leading-relaxed">
+                  {!user
+                    ? 'Crie sua conta grátis para organizar seus prompts em pastas personalizadas.'
+                    : 'Organize seus prompts em pastas personalizadas assinando a partir do plano Essencial.'}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       </div>
