@@ -22,7 +22,7 @@ import { formatPromptCounterText } from '../shared/promptCounter';
 import { useCatalog } from '../shared/useCatalog';
 import { ButtonSpinner } from '../components/ButtonSpinner';
 import { PlanSavingsBadge } from '../components/PlanSavingsBadge';
-import { ImageWithFallback } from '../components/ImageWithFallback';
+import { BlurredContainImage } from '../components/BlurredContainImage';
 import { TurnstileWidget } from '../components/TurnstileWidget';
 
 type AuthMode = 'login' | 'register' | 'verify' | 'forgot' | 'reset';
@@ -202,13 +202,6 @@ export function LoginPage() {
     }
   };
 
-  const handleGoogleClick = () => {
-    setErrorMsg(null);
-    setInfoMsg(
-      'O login com Google não foi habilitado nesta instância. Crie sua conta ou entre normalmente usando seu e-mail e senha acima.'
-    );
-  };
-
   const activeShowcase = HERO_SHOWCASE_POOL[showcaseIndex];
 
   return (
@@ -220,7 +213,7 @@ export function LoginPage() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-6 relative overflow-hidden rounded-2xl border border-slate-300 dark:border-white/12 pf-card-surface p-6 sm:p-9 flex flex-col justify-between space-y-6 shadow-sm dark:shadow-none"
+            className="lg:col-span-6 relative overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10 pf-card-surface p-6 sm:p-9 flex flex-col justify-between space-y-6 shadow-sm dark:shadow-none"
           >
             <div
               aria-hidden="true"
@@ -236,7 +229,7 @@ export function LoginPage() {
             <div className="relative space-y-6">
               {/* Top row: Sliding Auth Switcher + Identity Aperture Mark */}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="relative inline-flex p-1 rounded-xl bg-slate-200 border border-slate-300 dark:bg-[#08080C] dark:border-white/10">
+                <div className="relative inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 dark:bg-[#08080C] dark:border-white/10">
                   {(['login', 'register'] as const).map((tabMode) => {
                     const isActive = mode === tabMode;
                     return (
@@ -248,7 +241,7 @@ export function LoginPage() {
                           setErrorMsg(null);
                           setInfoMsg(null);
                         }}
-                        className={`relative z-10 px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wider transition-colors ${
+                        className={`relative z-10 min-h-[40px] px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
                           isActive
                             ? 'text-white'
                             : 'text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
@@ -267,14 +260,10 @@ export function LoginPage() {
                   })}
                 </div>
 
-                <div className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700 dark:text-[#A1A1AA]">
-                  <motion.span
-                    animate={{ opacity: [0.55, 1, 0.55] }}
-                    transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
-                    className="inline-flex items-center justify-center w-6 h-6 rounded-lg border border-violet-600/40 bg-violet-100 text-violet-800 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/15 dark:text-[#A855F7]"
-                  >
+                <div className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-[#A1A1AA]">
+                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg border border-violet-600/35 bg-violet-100 text-violet-800 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/15 dark:text-[#A855F7]">
                     <ScanFace className="w-3.5 h-3.5" aria-hidden="true" />
-                  </motion.span>
+                  </span>
                   <span>Biblioteca PromptFace</span>
                 </div>
               </div>
@@ -287,7 +276,7 @@ export function LoginPage() {
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.18 }}
                 >
-                  <p className="text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#C4B5FD]">
+                  <p className="text-xs font-semibold text-violet-700 dark:text-[#C4B5FD]">
                     {formatPromptCounterText(activePromptCount)}
                   </p>
                   <h1 className="mt-1.5 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
@@ -385,7 +374,7 @@ export function LoginPage() {
                         whileTap={{ scale: 0.99 }}
                         type="submit"
                         disabled={submitting}
-                        className="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 disabled:opacity-50 inline-flex items-center justify-center gap-2 transition-all"
+                        className="w-full min-h-[48px] py-3 px-5 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] text-sm font-semibold text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 disabled:opacity-50 inline-flex items-center justify-center gap-2 transition-all"
                       >
                         {submitting && <ButtonSpinner size="md" />}
                         <span>{submitting ? 'Entrando...' : 'Entrar'}</span>
@@ -438,7 +427,7 @@ export function LoginPage() {
                       </div>
                       <div className="space-y-1.5">
                         <label htmlFor="reg-password" className="block text-xs font-medium text-slate-700 dark:text-[#A1A1AA]">
-                          Senha (mínimo 6 caracteres)
+                          Senha (mínimo 8 caracteres)
                         </label>
                         <div className="relative">
                           <Lock
@@ -452,7 +441,7 @@ export function LoginPage() {
                             minLength={8}
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            placeholder="Crie uma senha segura"
+                            placeholder="Crie uma senha com pelo menos 8 caracteres"
                             className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-50 border border-slate-300 text-sm text-slate-950 placeholder:text-slate-500 transition-colors focus:outline-none focus:border-violet-700 focus:ring-2 focus:ring-violet-600/20 dark:bg-[#08080C] dark:border-white/15 dark:text-white dark:placeholder:text-[#A1A1AA]/55 dark:focus:border-[#8B5CF6] dark:focus:ring-[#8B5CF6]/25"
                           />
                         </div>
@@ -463,7 +452,7 @@ export function LoginPage() {
                         whileTap={{ scale: 0.99 }}
                         type="submit"
                         disabled={submitting}
-                        className="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 disabled:opacity-50 inline-flex items-center justify-center gap-2 transition-all"
+                        className="w-full min-h-[48px] py-3 px-5 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] text-sm font-semibold text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 disabled:opacity-50 inline-flex items-center justify-center gap-2 transition-all"
                       >
                         {submitting && <ButtonSpinner size="md" />}
                         <span>{submitting ? 'Criando conta...' : 'Criar conta grátis'}</span>
@@ -484,7 +473,7 @@ export function LoginPage() {
                         type="button"
                         onClick={handleResendConfirmation}
                         disabled={submitting}
-                        className="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-50 transition-all"
+                        className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50 transition-all"
                       >
                         {submitting && <ButtonSpinner size="md" />}
                         <span>{submitting ? 'Enviando...' : 'Reenviar link de confirmação'}</span>
@@ -522,7 +511,7 @@ export function LoginPage() {
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-50 transition-all"
+                        className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50 transition-all"
                       >
                         {submitting && <ButtonSpinner size="md" />}
                         <span>{submitting ? 'Enviando...' : 'Enviar link de recuperação'}</span>
@@ -534,7 +523,7 @@ export function LoginPage() {
                     <form onSubmit={handleNewPassword} className="space-y-4">
                       <div className="space-y-1.5">
                         <label htmlFor="reset-pass" className="block text-xs text-slate-700 dark:text-[#A1A1AA]">
-                          Nova senha
+                          Nova senha (mínimo 8 caracteres)
                         </label>
                         <input
                           id="reset-pass"
@@ -549,7 +538,7 @@ export function LoginPage() {
                       <button
                         type="submit"
                         disabled={submitting}
-                        className="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-50 transition-all"
+                        className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50 transition-all"
                       >
                         {submitting && <ButtonSpinner size="md" />}
                         <span>{submitting ? 'Redefinindo...' : 'Redefinir senha'}</span>
@@ -561,41 +550,16 @@ export function LoginPage() {
 
               {(mode === 'login' || mode === 'register') && (
                 <div className="pt-1 space-y-3">
-                  <div className="relative flex items-center justify-center text-xs text-slate-600 dark:text-[#A1A1AA]">
-                    <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
-                    <span className="px-3">ou</span>
-                    <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-[#A1A1AA]">
+                    <span className="font-medium text-slate-700 dark:text-[#D4D4D8]">
+                      Login com Google
+                    </span>
+                    <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-500 dark:border-white/10 dark:bg-white/[0.05] dark:text-[#A1A1AA]">
+                      Em breve
+                    </span>
                   </div>
 
-                  <motion.button
-                    whileHover={{ y: -1 }}
-                    whileTap={{ scale: 0.99 }}
-                    type="button"
-                    onClick={handleGoogleClick}
-                    className="w-full inline-flex items-center justify-center gap-3 px-4 py-3 rounded-xl border border-slate-300 bg-white text-slate-950 text-sm font-medium hover:bg-slate-50 dark:border-white/15 dark:bg-white dark:text-[#08080C] dark:hover:bg-white/95 transition-all shadow-sm"
-                  >
-                    <svg className="w-4 h-4" viewBox="0 0 48 48" aria-hidden="true">
-                      <path
-                        fill="#EA4335"
-                        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
-                      />
-                      <path
-                        fill="#4285F4"
-                        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
-                      />
-                    </svg>
-                    Continuar com Google
-                  </motion.button>
-
-                  <div className="pt-2 flex items-center gap-2 text-xs text-slate-700 dark:text-[#A1A1AA]">
+                  <div className="pt-1 flex items-center gap-2 text-xs text-slate-700 dark:text-[#A1A1AA]">
                     <ShieldCheck className="w-4 h-4 text-violet-700 dark:text-[#8B5CF6] shrink-0" aria-hidden="true" />
                     <span>Conta gratuita · Protegido por LGPD</span>
                   </div>
@@ -609,23 +573,24 @@ export function LoginPage() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-6 relative overflow-hidden rounded-2xl border border-slate-300 dark:border-white/12 pf-card-surface p-6 sm:p-8 flex flex-col justify-between gap-6 shadow-sm dark:shadow-none"
+            className="lg:col-span-6 relative overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10 pf-card-surface p-6 sm:p-8 flex flex-col justify-between gap-6 shadow-sm dark:shadow-none"
           >
-            <div className="mx-auto w-full max-w-[420px] rounded-xl overflow-hidden border border-slate-300 dark:border-white/12 bg-[#08080C]">
+            <div className="mx-auto w-full max-w-[420px] rounded-xl overflow-hidden border border-slate-200 dark:border-white/10 bg-[#08080C]">
               <div className="relative aspect-[4/5] overflow-hidden">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={activeShowcase.image}
-                    initial={{ opacity: 0.35, scale: 1.03 }}
+                    initial={{ opacity: 0.35, scale: 1.02 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0.35 }}
-                    transition={{ duration: 0.5, ease: 'easeOut' }}
-                    className="w-full h-full"
+                    transition={{ duration: 0.4, ease: 'easeOut' }}
+                    className="relative w-full h-full"
                   >
-                    <ImageWithFallback
+                    <BlurredContainImage
                       src={activeShowcase.image}
                       alt={activeShowcase.caption}
-                      className="w-full h-full object-cover object-center"
+                      fill
+                      loading="eager"
                     />
                   </motion.div>
                 </AnimatePresence>
@@ -642,7 +607,7 @@ export function LoginPage() {
 
               <div className="px-4 py-3 bg-[#08080C] border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[11px] uppercase tracking-wider text-[#A855F7] font-medium">
+                  <p className="text-[11px] font-medium text-[#C4B5FD]">
                     Cenário da biblioteca
                   </p>
                   <p className="font-display text-sm sm:text-base font-semibold text-white truncate">
@@ -661,10 +626,10 @@ export function LoginPage() {
                         aria-selected={isCurrent}
                         aria-label={`Ver exemplo ${item.label}`}
                         onClick={() => setShowcaseIndex(idx)}
-                        className={`h-2 rounded-full transition-all ${
+                        className={`h-2.5 rounded-full transition-all ${
                           isCurrent
-                            ? 'w-6 bg-gradient-to-r from-[#A855F7] to-[#EC4899]'
-                            : 'w-2 bg-white/25 hover:bg-white/50'
+                            ? 'w-7 bg-gradient-to-r from-[#A855F7] to-[#EC4899]'
+                            : 'w-2.5 bg-white/30 hover:bg-white/55'
                         }`}
                       />
                     );

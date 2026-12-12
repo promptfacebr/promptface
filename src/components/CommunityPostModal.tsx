@@ -93,7 +93,7 @@ export function CommunityPostModal({
           type="button"
           onClick={onClose}
           aria-label="Fechar visualização da publicação"
-          className="absolute right-3 top-3 z-20 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white/95 text-slate-800 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-[#1B1A26]/95 dark:text-white dark:hover:bg-white/15 dark:hover:text-white transition-colors"
+          className="absolute right-3 top-3 z-20 inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white/95 text-slate-800 hover:bg-slate-100 hover:text-slate-950 dark:border-white/15 dark:bg-[#1B1A26]/95 dark:text-white dark:hover:bg-white/15 dark:hover:text-white transition-colors"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>

@@ -11,7 +11,7 @@ export function Footer() {
   const activeScenarioCount = scenarios.filter((s) => s.active !== false).length;
 
   return (
-    <footer className="border-t border-slate-300 bg-white dark:border-white/10 dark:bg-[#08080C] mt-20 transition-colors duration-200">
+    <footer className="border-t border-slate-200 bg-white dark:border-white/10 dark:bg-[#08080C] mt-20 transition-colors duration-200">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 py-12">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
           <div>
@@ -97,7 +97,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-10 pt-6 border-t border-slate-300 dark:border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
+        <div className="mt-10 pt-6 border-t border-slate-200 dark:border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-700 dark:text-[#A1A1AA]">
           <p>© {new Date().getFullYear()} PromptFace. Todos os direitos reservados.</p>
           <p>Referências faciais privadas por padrão · Nunca usadas para treinar modelos.</p>
         </div>

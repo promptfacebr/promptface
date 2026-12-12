@@ -50,7 +50,7 @@ export const MYSPACE_TOUR_STEPS: TourStepDefinition[] = [
     target: '[data-myspace-tour="prompts"]',
     title: 'Histórico do chatbot e planos',
     description:
-      'Acesse suas versões editadas pelo chatbot, acompanhe seu plano, seus créditos guardados e seus links de convite.',
+      'Acesse suas versões editadas pelo chatbot, acompanhe seu plano e seus links de convite.',
     tip: 'Usuários PREMIUM também podem solicitar 1 prompt exclusivo sob encomenda por mês.',
   },
 ];
@@ -179,7 +179,7 @@ export function MySpaceOnboardingTour({
             <button
               type="button"
               onClick={() => (isLast ? onClose() : onChangeStep(safeIndex + 1))}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 transition-all whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] text-xs font-semibold text-white hover:brightness-110 transition-all whitespace-nowrap"
             >
               {isLast ? (
                 <>

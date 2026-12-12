@@ -36,7 +36,7 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-slate-300/90 bg-white/95 dark:border-white/10 dark:bg-[#08080C]/90 backdrop-blur-md transition-colors duration-200">
+      <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 dark:border-white/10 dark:bg-[#08080C]/90 backdrop-blur-md transition-colors duration-200">
         <div className="mx-auto max-w-7xl px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
           {/* Zone 1: Brand lockup */}
           <Link
@@ -128,14 +128,14 @@ export function Navbar() {
               <Link
                 to="/meu-espaco"
                 data-welcome-tour="perfil"
-                className="px-5 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider text-white bg-gradient-to-r from-[#A855F7] to-[#EC4899] shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+                className="inline-flex min-h-[40px] items-center px-5 py-2 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-[#A855F7] to-[#EC4899] shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
               >
                 Meu Espaço
               </Link>
             ) : (
               <Link
                 to="/login"
-                className="px-5 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider text-white bg-gradient-to-r from-[#A855F7] to-[#EC4899] shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+                className="inline-flex min-h-[40px] items-center px-5 py-2 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-[#A855F7] to-[#EC4899] shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
               >
                 Entrar
               </Link>
@@ -150,7 +150,7 @@ export function Navbar() {
               onClick={() => setMobileOpen((prev) => !prev)}
               aria-expanded={mobileOpen}
               aria-label={mobileOpen ? 'Fechar menu' : 'Abrir menu'}
-              className="inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 shrink-0 rounded-xl border border-slate-300 text-slate-950 hover:bg-slate-100 dark:border-white/10 dark:text-white dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6]"
+              className="inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-xl border border-slate-200 text-slate-950 hover:bg-slate-100 dark:border-white/10 dark:text-white dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6]"
             >
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -159,19 +159,19 @@ export function Navbar() {
 
         {/* Mobile drawer */}
         {mobileOpen && (
-          <div className="lg:hidden border-t border-slate-300 bg-white dark:border-white/10 dark:bg-[#08080C] px-4 py-4 space-y-2">
+          <div className="lg:hidden border-t border-slate-200 bg-white dark:border-white/10 dark:bg-[#08080C] px-4 py-4 space-y-2">
             <nav aria-label="Menu móvel" className="flex flex-col space-y-1">
               <Link
                 to="/"
                 onClick={() => setMobileOpen(false)}
-                className="px-3 py-3 rounded-xl text-sm font-medium text-slate-950 hover:bg-slate-100 dark:text-white dark:hover:bg-white/5"
+                className="flex min-h-[44px] items-center px-3 py-2.5 rounded-xl text-sm font-medium text-slate-950 hover:bg-slate-100 dark:text-white dark:hover:bg-white/5"
               >
                 Início
               </Link>
               <Link
                 to="/prompts"
                 onClick={() => setMobileOpen(false)}
-                className="px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
+                className="flex min-h-[44px] items-center px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
               >
                 Prompts
               </Link>
@@ -180,14 +180,14 @@ export function Navbar() {
                   <Link
                     to="/criar?modo=copiar"
                     onClick={() => setMobileOpen(false)}
-                    className="px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
+                    className="flex min-h-[44px] items-center px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
                   >
                     Criar prompt
                   </Link>
                   <Link
                     to="/criar"
                     onClick={() => setMobileOpen(false)}
-                    className="flex items-center justify-between px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
+                    className="flex min-h-[44px] items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
                   >
                     <span>Criar foto</span>
                     <span className="rounded border border-violet-500/35 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
@@ -197,7 +197,7 @@ export function Navbar() {
                   <Link
                     to="/studio"
                     onClick={() => setMobileOpen(false)}
-                    className="flex items-center justify-between px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
+                    className="flex min-h-[44px] items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
                   >
                     <span>PromptFace Studio</span>
                     <span className="rounded border border-violet-500/35 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
@@ -209,7 +209,7 @@ export function Navbar() {
               <Link
                 to="/planos"
                 onClick={() => setMobileOpen(false)}
-                className="px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
+                className="flex min-h-[44px] items-center px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
               >
                 Planos
               </Link>
@@ -217,7 +217,7 @@ export function Navbar() {
                 <Link
                   to="/galeria"
                   onClick={() => setMobileOpen(false)}
-                  className="px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
+                  className="flex min-h-[44px] items-center px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
                 >
                   Galeria da Comunidade
                 </Link>
@@ -227,7 +227,7 @@ export function Navbar() {
                 onClick={toggleTheme}
                 aria-pressed={!isDark}
                 aria-label={toggleLabel}
-                className="mt-1 flex w-full items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
+                className="mt-1 flex min-h-[44px] w-full items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
               >
                 {isDark ? (
                   <Sun className="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true" />
@@ -241,21 +241,21 @@ export function Navbar() {
                   <Link
                     to="/perfil-visual"
                     onClick={() => setMobileOpen(false)}
-                    className="px-3 py-3 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
+                    className="flex min-h-[44px] items-center px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
                   >
                     Meu Perfil Visual
                   </Link>
                   <Link
                     to="/meu-espaco"
                     onClick={() => setMobileOpen(false)}
-                    className="mt-2 px-4 py-3 rounded-xl text-center text-xs font-semibold uppercase tracking-wider text-white bg-gradient-to-r from-[#A855F7] to-[#EC4899]"
+                    className="mt-2 flex min-h-[44px] items-center justify-center px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-[#A855F7] to-[#EC4899]"
                   >
                     Meu Espaço
                   </Link>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="px-3 py-3 text-left rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
+                    className="flex min-h-[44px] items-center px-3 py-2.5 text-left rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
                   >
                     Sair da conta
                   </button>
@@ -264,7 +264,7 @@ export function Navbar() {
                 <Link
                   to="/login?modo=cadastro"
                   onClick={() => setMobileOpen(false)}
-                  className="mt-2 px-4 py-3 rounded-xl text-center text-xs font-semibold uppercase tracking-wider text-white bg-gradient-to-r from-[#A855F7] to-[#EC4899]"
+                  className="mt-2 flex min-h-[44px] items-center justify-center px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-[#A855F7] to-[#EC4899]"
                 >
                   Criar conta grátis
                 </Link>

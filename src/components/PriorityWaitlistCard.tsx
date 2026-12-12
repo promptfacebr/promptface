@@ -707,12 +707,15 @@ export function PriorityWaitlistCard({
                   Personalize seu convite (opcional)
                 </h4>
               </div>
-              <p className="rounded-xl border border-violet-300/70 bg-violet-50 px-3 py-2.5 text-sm font-semibold leading-relaxed text-violet-950 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/15 dark:text-white">
-                💜 Completar seu objetivo ou WhatsApp dá{' '}
-                <strong className="font-bold text-violet-700 dark:text-[#C4B5FD]">
-                  +5 pontos de prioridade
-                </strong>{' '}
-                na 1ª vez e te faz subir na fila.
+              <p className="flex items-start gap-2 rounded-xl border border-violet-300/70 bg-violet-50 px-3 py-2.5 text-sm font-semibold leading-relaxed text-violet-950 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/15 dark:text-white">
+                <Gift className="mt-0.5 h-4 w-4 shrink-0 text-violet-700 dark:text-[#C4B5FD]" aria-hidden="true" />
+                <span>
+                  Completar seu objetivo ou WhatsApp dá{' '}
+                  <strong className="font-bold text-violet-700 dark:text-[#C4B5FD]">
+                    +5 pontos de prioridade
+                  </strong>{' '}
+                  na 1ª vez e te faz subir na fila.
+                </span>
               </p>
 
               <div className="space-y-1.5">
@@ -783,7 +786,7 @@ export function PriorityWaitlistCard({
               <button
                 type="submit"
                 disabled={savingPreferences}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110 disabled:opacity-60 transition-all"
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60 transition-all"
               >
                 {savingPreferences && <ButtonSpinner size="xs" />}
                 <span>
@@ -908,7 +911,7 @@ export function PriorityWaitlistCard({
             <button
               type="submit"
               disabled={submitting}
-              className="pf-snake-btn inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white shadow-md shadow-[#7C3AED]/25 hover:brightness-110 disabled:opacity-60 transition-all whitespace-nowrap shrink-0"
+              className="pf-snake-btn min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-sm font-semibold text-white shadow-md shadow-[#7C3AED]/25 hover:brightness-110 disabled:opacity-60 transition-all whitespace-nowrap shrink-0"
             >
               {submitting && <ButtonSpinner size="sm" />}
               <span>{submitting ? 'Reservando...' : resolvedCta}</span>

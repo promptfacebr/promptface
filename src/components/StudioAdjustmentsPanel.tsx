@@ -111,7 +111,7 @@ export function StudioAdjustmentsPanel({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-slate-950 dark:text-white">
-            Ajustes instantâneos (sem gastar créditos)
+            Ajustes instantâneos no navegador
           </p>
           <p className="text-xs text-slate-600 dark:text-[#A1A1AA] mt-0.5">
             Pré-visualize cor, luz e filtros na hora e baixe a foto já finalizada.

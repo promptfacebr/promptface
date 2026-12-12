@@ -59,7 +59,7 @@ export function MySpaceActivityHistory({
     <section
       aria-labelledby="activity-history-heading"
       data-testid="myspace-activity-history"
-      className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface px-4 py-3 sm:px-5 sm:py-3.5 space-y-3 shadow-sm dark:shadow-none"
+      className="rounded-2xl border border-slate-200 dark:border-white/10 pf-card-surface px-4 py-3 sm:px-5 sm:py-3.5 space-y-3 shadow-sm dark:shadow-none"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
@@ -104,7 +104,7 @@ export function MySpaceActivityHistory({
           </p>
           <Link
             to="/criar"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white hover:brightness-110"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] text-xs font-semibold text-white hover:brightness-110"
           >
             <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Criar primeira foto</span>
@@ -146,16 +146,6 @@ export function MySpaceActivityHistory({
                         showSkeleton
                         className="w-full h-full object-cover"
                       />
-                      <span
-                        aria-hidden="true"
-                        className={`absolute bottom-1 right-1 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-[#08080C] ${
-                          statusMeta.kind === 'processing'
-                            ? 'bg-amber-500 animate-pulse'
-                            : statusMeta.kind === 'failed'
-                              ? 'bg-red-500'
-                              : 'bg-emerald-500'
-                        }`}
-                      />
                     </button>
                   </Tooltip>
 
@@ -191,8 +181,7 @@ export function MySpaceActivityHistory({
                         month: 'short',
                         hour: '2-digit',
                         minute: '2-digit',
-                      })}{' '}
-                      · -{item.costCredits} créditos
+                      })}
                     </p>
                   </div>
                 </div>

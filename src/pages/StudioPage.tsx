@@ -12,7 +12,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 
 export function StudioPage() {
-  const { user, config } = useAuth();
+  const { config } = useAuth();
 
   return (
     <div
@@ -35,7 +35,7 @@ export function StudioPage() {
             PromptFace Studio está chegando
           </h1>
           <p className="text-sm sm:text-base text-slate-600 dark:text-[#A1A1AA] leading-relaxed max-w-2xl">
-            O Studio permitirá editar roupas, iluminação, fundo, enquadramento e áreas selecionadas com pincel mantendo o seu rosto intacto. Enquanto finalizamos a infraestrutura de imagem, nenhum crédito é descontado por aqui.
+            O Studio permitirá editar roupas, iluminação, fundo, enquadramento e áreas selecionadas com pincel mantendo o seu rosto intacto. Em breve essa área estará aberta para edições diretas aqui no site.
           </p>
         </div>
 
@@ -73,25 +73,19 @@ export function StudioPage() {
           })}
         </div>
 
-        {user && (
-          <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-900 dark:text-emerald-200">
-            Seus <strong className="font-mono-num">{user.credits.toLocaleString('pt-BR')}</strong> créditos estão seguros e serão aceitos aqui quando a edição no site abrir.
-          </div>
-        )}
-
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <Link
             to="/prompts"
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 transition-all"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 transition-all"
           >
             <BookOpen className="h-4 w-4" aria-hidden="true" />
             <span>Ir para a biblioteca de prompts</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
 
           <Link
             to="/criar?modo=copiar"
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-xs font-semibold text-slate-800 hover:border-violet-600 hover:text-violet-950 dark:border-white/15 dark:bg-[#191824] dark:text-white dark:hover:border-[#8B5CF6] dark:hover:text-white transition-colors"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:border-violet-600 hover:text-violet-950 dark:border-white/15 dark:bg-[#191824] dark:text-white dark:hover:border-[#8B5CF6] dark:hover:text-white transition-colors"
           >
             <span>Extrair prompt de uma foto</span>
           </Link>
@@ -101,7 +95,7 @@ export function StudioPage() {
               href={config.whatsappGroupUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl border border-emerald-600/35 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20 transition-colors"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-emerald-600/35 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-900 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20 transition-colors"
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               <span>Entrar no grupo VIP</span>

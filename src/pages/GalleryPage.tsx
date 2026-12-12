@@ -57,7 +57,7 @@ import {
 import { CommunityFeedCard } from '../components/CommunityFeedCard';
 import { CommunityPostModal } from '../components/CommunityPostModal';
 import { MediaCardSkeletonGrid } from '../components/CardSkeleton';
-import { ImageWithFallback } from '../components/ImageWithFallback';
+import { BlurredContainImage } from '../components/BlurredContainImage';
 
 const INITIAL_VISIBLE_COUNT = 8;
 const LOAD_MORE_STEP = 6;
@@ -780,7 +780,7 @@ export function GalleryPage() {
       {/* Cabeçalho principal */}
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1.5 min-w-0">
-          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#C4B5FD]">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold text-violet-700 dark:text-[#C4B5FD]">
             <Users className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Feed da Comunidade PromptFace</span>
           </div>
@@ -1094,12 +1094,11 @@ export function GalleryPage() {
                   onClick={() => openPostModal(item)}
                   className="w-full flex items-center gap-3 rounded-xl p-2 text-left hover:bg-slate-50 hover:text-slate-950 dark:hover:bg-white/[0.04] dark:hover:text-white transition-colors"
                 >
-                  <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-slate-900">
-                    <ImageWithFallback
+                  <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-slate-900">
+                    <BlurredContainImage
                       src={item.imageUrl}
                       alt={item.title}
-                      referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover"
+                      fill
                     />
                   </div>
                   <div className="min-w-0 flex-1">

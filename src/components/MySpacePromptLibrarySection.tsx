@@ -48,7 +48,7 @@ import {
 import { collectExportablePrompts, exportPromptsToPdf } from '../utils/exportPromptsPdf';
 import { useToast } from '../context/ToastContext';
 import { PromptLibrarySkeleton } from './CardSkeleton';
-import { ImageWithFallback } from './ImageWithFallback';
+import { BlurredContainImage } from './BlurredContainImage';
 import { PromptDetailModal } from './PromptDetailModal';
 
 interface MySpacePromptLibrarySectionProps {
@@ -534,10 +534,7 @@ export function MySpacePromptLibrarySection({
           >
             <span>Sob medida</span>
             {hasDeliveredCustomRequest && (
-              <span
-                aria-label="Prompt entregue"
-                className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0"
-              />
+              <Check className="w-3 h-3 shrink-0" aria-label="Prompt entregue" />
             )}
           </button>
         </div>
@@ -741,19 +738,19 @@ export function MySpacePromptLibrarySection({
                   <article
                     key={sc.id}
                     data-testid={`myspace-saved-prompt-${sc.id}`}
-                    className="rounded-2xl border border-slate-200 dark:border-white/10 pf-card-surface p-3.5 sm:p-4 space-y-2.5"
+                    className="rounded-2xl border border-slate-200 dark:border-white/10 pf-card-surface p-3.5 sm:p-4 space-y-2.5 shadow-sm dark:shadow-none hover:border-violet-300 dark:hover:border-white/20 transition-colors"
                   >
                     <div className="flex gap-3 items-start">
                       <button
                         type="button"
                         onClick={() => setActiveModalScenario({ scenario: sc })}
                         aria-label={`Abrir prompt ${sc.title}`}
-                        className="w-14 h-[72px] rounded-xl overflow-hidden bg-slate-200 dark:bg-[#08080C] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+                        className="relative w-14 h-[72px] rounded-xl overflow-hidden bg-slate-200 dark:bg-[#08080C] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
                       >
-                        <ImageWithFallback
+                        <BlurredContainImage
                           src={sc.image}
                           alt={sc.title}
-                          className="w-full h-full object-cover object-top"
+                          fill
                         />
                       </button>
 
@@ -934,7 +931,7 @@ export function MySpacePromptLibrarySection({
                 return (
                   <article
                     key={item.id}
-                    className="rounded-2xl border border-slate-200 dark:border-white/10 pf-card-surface p-3.5 sm:p-4 space-y-2.5"
+                    className="rounded-2xl border border-slate-200 dark:border-white/10 pf-card-surface p-3.5 sm:p-4 space-y-2.5 shadow-sm dark:shadow-none hover:border-violet-300 dark:hover:border-white/20 transition-colors"
                   >
                     <div className="flex gap-3 items-start">
                       <button
@@ -946,13 +943,13 @@ export function MySpacePromptLibrarySection({
                           })
                         }
                         aria-label={`Abrir prompt ${item.title}`}
-                        className="w-14 h-[72px] rounded-xl overflow-hidden bg-slate-100 dark:bg-[#0B0B11] border border-slate-200 dark:border-white/10 shrink-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+                        className="relative w-14 h-[72px] rounded-xl overflow-hidden bg-slate-100 dark:bg-[#0B0B11] border border-slate-200 dark:border-white/10 shrink-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
                       >
                         {item.image ? (
-                          <ImageWithFallback
+                          <BlurredContainImage
                             src={item.image}
                             alt={item.title}
-                            className="w-full h-full object-cover object-top"
+                            fill
                           />
                         ) : (
                           <Camera className="w-5 h-5 text-violet-600/70 dark:text-[#A78BFA]" aria-hidden="true" />

@@ -1114,7 +1114,7 @@ export function MySpacePage() {
             size="md"
           />
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-[#8B5CF6] truncate">
+            <p className="text-xs font-semibold text-violet-700 dark:text-[#C4B5FD] truncate">
               Área pessoal · {user?.email}
             </p>
             <h1 className="mt-0.5 font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-950 dark:text-white">
@@ -1268,28 +1268,28 @@ export function MySpacePage() {
             ];
 
             const generationSoonNotice = (
-              <div className="rounded-2xl border border-violet-500/35 bg-violet-50/75 dark:border-[#8B5CF6]/35 dark:bg-[#7C3AED]/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="rounded-2xl border border-violet-300/70 bg-violet-50/75 dark:border-[#8B5CF6]/35 dark:bg-[#7C3AED]/10 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <span className="inline-flex rounded-md bg-violet-600/15 px-2.5 py-0.5 text-[11px] font-semibold text-violet-800 dark:bg-[#7C3AED]/25 dark:text-[#C4B5FD]">
-                    Geração no site em breve
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600/15 px-2.5 py-1 text-xs font-semibold text-violet-800 dark:bg-[#7C3AED]/25 dark:text-[#C4B5FD]">
+                    Em breve
                   </span>
-                  <h2 className="mt-1.5 font-display text-base font-bold text-slate-950 dark:text-white">
+                  <h2 className="mt-2 font-display text-base sm:text-lg font-bold text-slate-950 dark:text-white">
                     Suas futuras fotos geradas no site aparecerão aqui
                   </h2>
-                  <p className="mt-0.5 text-xs text-slate-700 dark:text-[#D4D4D8]">
+                  <p className="mt-1 text-xs sm:text-sm text-slate-700 dark:text-[#D4D4D8] max-w-xl leading-relaxed">
                     Enquanto a geração direta no site não abre, explore a biblioteca de prompts ou use o modo Criar prompt para copiar e usar em qualquer IA.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2 shrink-0">
                   <Link
                     to="/prompts"
-                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold text-white whitespace-nowrap"
+                    className="inline-flex min-h-[42px] items-center justify-center px-4 py-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] text-xs font-semibold text-white shadow-sm hover:brightness-110 whitespace-nowrap"
                   >
                     Ver prompts
                   </Link>
                   <Link
                     to="/criar?modo=copiar"
-                    className="px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-white/15 dark:bg-[#141320] dark:text-white dark:hover:bg-white/10 whitespace-nowrap"
+                    className="inline-flex min-h-[42px] items-center justify-center px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 hover:bg-slate-50 dark:border-white/15 dark:bg-[#141320] dark:text-white dark:hover:bg-white/10 whitespace-nowrap"
                   >
                     Criar prompt
                   </Link>
@@ -2478,7 +2478,7 @@ export function MySpacePage() {
 
           {/* TAB 3: GENERATION HISTORY */}
           {activeTab === 'historico' && (
-            <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] overflow-x-auto shadow-sm dark:shadow-none">
+            <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#17171F] overflow-x-auto shadow-sm dark:shadow-none">
               {generations.length === 0 ? (
                 <div className="p-10 text-center text-sm text-slate-700 dark:text-[#A1A1AA]">
                   Nenhuma geração registrada até o momento.
@@ -2489,7 +2489,6 @@ export function MySpacePage() {
                     <tr>
                       <th className="py-3.5 px-5">Data</th>
                       <th className="py-3.5 px-5">Cenário e prompt</th>
-                      <th className="py-3.5 px-5 text-right">Custo</th>
                       <th className="py-3.5 px-5">Status</th>
                     </tr>
                   </thead>
@@ -2507,9 +2506,6 @@ export function MySpacePage() {
                             </p>
                           )}
                         </td>
-                        <td className="py-3 px-5 text-right font-mono-num text-slate-950 dark:text-white whitespace-nowrap">
-                          {g.costCredits} créditos
-                        </td>
                         <td className="py-3 px-5 text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">Concluída</td>
                       </tr>
                     ))}
@@ -2521,7 +2517,7 @@ export function MySpacePage() {
 
           {/* TAB 4: FACE REFERENCES */}
           {activeTab === 'referencias' && (
-            <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-6 shadow-sm dark:shadow-none">
+            <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-6 shadow-sm dark:shadow-none">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h2 className="font-display text-lg font-semibold text-slate-950 dark:text-white">
@@ -2533,13 +2529,13 @@ export function MySpacePage() {
                 </div>
                 <Link
                   to="/perfil-visual"
-                  className="px-4 py-2.5 rounded-xl border border-violet-700 text-xs font-semibold uppercase tracking-wider text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15"
+                  className="inline-flex min-h-[40px] items-center px-4 py-2 rounded-xl border border-violet-700 text-xs font-semibold text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 whitespace-nowrap"
                 >
                   Gerenciar fotos
                 </Link>
               </div>
               {faces.length === 0 ? (
-                <div className="rounded-xl border border-slate-300 bg-slate-50 dark:border-white/10 dark:bg-[#08080C] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-[#08080C] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-4">
                     <ProfileAvatar
                       faces={faces}
@@ -2558,7 +2554,7 @@ export function MySpacePage() {
                   </div>
                   <Link
                     to="/perfil-visual"
-                    className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white whitespace-nowrap shrink-0 text-center"
+                    className="inline-flex min-h-[42px] items-center justify-center px-4 py-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] text-xs font-semibold text-white whitespace-nowrap shrink-0"
                   >
                     Enviar meu rosto
                   </Link>
@@ -2568,7 +2564,7 @@ export function MySpacePage() {
                   {faces.map((f) => (
                     <div
                       key={f.id}
-                      className="aspect-[3/4] rounded-xl overflow-hidden border border-slate-300 bg-slate-100 dark:border-white/10 dark:bg-[#08080C]"
+                      className="aspect-[3/4] rounded-xl overflow-hidden border border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-[#08080C]"
                     >
                       <ImageWithFallback
                         src={getMediaUrl(f.url)}
@@ -2585,7 +2581,7 @@ export function MySpacePage() {
 
           {/* TAB 5: VISUAL PROFILE */}
           {activeTab === 'perfil' && (
-            <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-5 shadow-sm dark:shadow-none">
+            <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-5 shadow-sm dark:shadow-none">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
                   <ProfileAvatar
@@ -2605,7 +2601,7 @@ export function MySpacePage() {
                 </div>
                 <Link
                   to="/perfil-visual"
-                  className="px-4 py-2.5 rounded-xl border border-violet-700 text-xs font-semibold uppercase tracking-wider text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15"
+                  className="inline-flex min-h-[40px] items-center px-4 py-2 rounded-xl border border-violet-700 text-xs font-semibold text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 whitespace-nowrap"
                 >
                   Editar Perfil Visual
                 </Link>
@@ -2645,7 +2641,7 @@ export function MySpacePage() {
 
           {/* TAB 7: SUBSCRIPTION */}
           {activeTab === 'assinatura' && (
-            <div className="rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-6 shadow-sm dark:shadow-none">
+            <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-6 shadow-sm dark:shadow-none">
               <div className="space-y-3">
                 <PlanTierCard
                   planId={activeTier === 'free' ? 'free_trial' : activeTier}

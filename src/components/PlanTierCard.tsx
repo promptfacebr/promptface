@@ -132,7 +132,7 @@ export function PlanTierCard({
             </div>
             <Link
               to="/planos"
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-white shadow-sm hover:brightness-110 transition-all whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:brightness-110 transition-all whitespace-nowrap shrink-0"
             >
               <span>Alterar plano</span>
             </Link>

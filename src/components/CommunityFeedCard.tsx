@@ -91,7 +91,7 @@ export function CommunityFeedCard({
   return (
     <article
       data-testid={`community-post-${post.id}`}
-      className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#13121A] shadow-sm dark:shadow-none overflow-hidden"
+      className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#13121A] hover:border-violet-300/80 dark:hover:border-white/20 transition-colors shadow-sm dark:shadow-none overflow-hidden"
     >
       {/* Cabeçalho do autor */}
       <header className="flex items-start justify-between gap-3 px-4 pt-4 pb-3 sm:px-5 sm:pt-5">
@@ -239,7 +239,7 @@ export function CommunityFeedCard({
               : `Curtir "${post.title}"`
           }
           onClick={() => onToggleLike(post)}
-          className={`inline-flex min-h-[42px] sm:flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
+          className={`inline-flex min-h-[44px] sm:flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
             post.likedByMe
               ? 'bg-pink-50 text-pink-700 hover:bg-pink-100 hover:text-pink-900 dark:bg-[#EC4899]/15 dark:text-[#F472B6] dark:hover:bg-[#EC4899]/25 dark:hover:text-white'
               : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-[#D4D4D8] dark:hover:bg-white/[0.06] dark:hover:text-white'
@@ -262,7 +262,7 @@ export function CommunityFeedCard({
             setCommentsExpanded(true);
             commentInputRef.current?.focus();
           }}
-          className="inline-flex min-h-[42px] sm:flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-[#D4D4D8] dark:hover:bg-white/[0.06] dark:hover:text-white transition-colors whitespace-nowrap"
+          className="inline-flex min-h-[44px] sm:flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-[#D4D4D8] dark:hover:bg-white/[0.06] dark:hover:text-white transition-colors whitespace-nowrap"
         >
           <MessageSquare className="h-4 w-4" aria-hidden="true" />
           <span>Comentar</span>
@@ -272,7 +272,7 @@ export function CommunityFeedCard({
           type="button"
           aria-expanded={shareMenuOpen}
           onClick={() => setShareMenuOpen((v) => !v)}
-          className="inline-flex min-h-[42px] sm:flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-[#D4D4D8] dark:hover:bg-white/[0.06] dark:hover:text-white transition-colors whitespace-nowrap"
+          className="inline-flex min-h-[44px] sm:flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-[#D4D4D8] dark:hover:bg-white/[0.06] dark:hover:text-white transition-colors whitespace-nowrap"
         >
           {copiedPostId === post.id ? (
             <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
@@ -286,7 +286,7 @@ export function CommunityFeedCard({
           type="button"
           data-testid={`use-photo-prompt-${post.id}`}
           onClick={() => onUsePhotoForPrompt(post)}
-          className={`inline-flex min-h-[42px] sm:flex-[1.25] items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all whitespace-nowrap ${
+          className={`inline-flex min-h-[44px] sm:flex-[1.25] items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all whitespace-nowrap ${
             canExtractPrompt
               ? 'bg-violet-600 text-white hover:bg-violet-700 dark:bg-[#7C3AED] dark:hover:bg-[#8B5CF6] shadow-sm'
               : 'border border-slate-200 bg-slate-50 text-slate-700 hover:border-violet-500 hover:text-violet-900 hover:bg-violet-50 dark:border-white/10 dark:bg-[#191824] dark:text-[#D4D4D8] dark:hover:border-[#8B5CF6] dark:hover:text-white dark:hover:bg-[#7C3AED]/15'

@@ -39,6 +39,7 @@ import {
   type CopySceneFields,
   type CopySceneIncludeFlags,
 } from '../shared/copySceneOptions';
+import { BlurredContainImage } from './BlurredContainImage';
 import { ButtonSpinner } from './ButtonSpinner';
 
 export type { CopyPreGoal, CopySceneFields, CopySceneIncludeFlags, CopySceneElementKey };
@@ -508,11 +509,11 @@ export function CopyScenePanel(props: CopyScenePanelProps) {
                     >
                       <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-900">
                         {item.coverUrl !== null ? (
-                          <img
+                          <BlurredContainImage
                             src={item.coverUrl}
                             alt={`Prévia do prompt ${item.title}`}
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.03]"
+                            fill
+                            imageClassName="transition-transform duration-300 group-hover:scale-[1.03]"
                           />
                         ) : (
                           <div
@@ -524,7 +525,7 @@ export function CopyScenePanel(props: CopyScenePanelProps) {
                         )}
                         <div
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent pt-10 pb-2.5 px-3 opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+                          className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/80 via-black/30 to-transparent pt-10 pb-2.5 px-3 opacity-0 transition-opacity duration-200 group-hover:opacity-100"
                         >
                           <span className="inline-flex items-center gap-1 text-xs font-semibold text-white">
                             Abrir no editor
@@ -697,15 +698,14 @@ export function CopyScenePanel(props: CopyScenePanelProps) {
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-950 dark:border-white/12">
               {photo !== null ? (
                 <div className="relative aspect-[4/5] max-h-[430px] w-full overflow-hidden bg-slate-950">
-                  <img
+                  <BlurredContainImage
                     src={photo.previewUrl}
                     alt="Foto de referência para extrair o prompt"
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover object-top"
+                    fill
                   />
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent pt-12 pb-3 px-3"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-black/85 via-black/35 to-transparent pt-12 pb-3 px-3"
                   >
                     <p className="text-[11px] font-medium text-white/90">
                       Referência de cena · O rosto original nunca entra no prompt
@@ -715,9 +715,9 @@ export function CopyScenePanel(props: CopyScenePanelProps) {
                     type="button"
                     onClick={() => setPreviewZoomOpen(true)}
                     aria-label="Ampliar foto de referência"
-                    className="absolute right-2.5 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/20 bg-black/60 text-white backdrop-blur-sm hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="absolute right-2.5 top-2.5 z-10 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-black/60 text-white backdrop-blur-sm hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
-                    <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Maximize2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               ) : (

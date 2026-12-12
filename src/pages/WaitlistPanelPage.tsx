@@ -9,6 +9,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  Gift,
   KeyRound,
   Link2,
   LogIn,
@@ -941,12 +942,15 @@ function PanelPreferences({
             Conta pra gente o que você mais quer fotografar — e deixa o WhatsApp para
             o aviso na hora que sua vaga abrir. O aviso por e-mail já está garantido.
           </p>
-          <p className="rounded-xl border border-violet-300/70 bg-violet-50 px-3 py-2.5 text-sm font-semibold leading-relaxed text-violet-950 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/15 dark:text-white">
-            💜 Completar seu objetivo ou WhatsApp dá{' '}
-            <strong className="font-bold text-violet-700 dark:text-[#C4B5FD]">
-              +5 pontos de prioridade
-            </strong>{' '}
-            na 1ª vez e te faz subir na fila.
+          <p className="flex items-start gap-2 rounded-xl border border-violet-300/70 bg-violet-50 px-3 py-2.5 text-sm font-semibold leading-relaxed text-violet-950 dark:border-[#8B5CF6]/40 dark:bg-[#7C3AED]/15 dark:text-white">
+            <Gift className="mt-0.5 h-4 w-4 shrink-0 text-violet-700 dark:text-[#C4B5FD]" aria-hidden="true" />
+            <span>
+              Completar seu objetivo ou WhatsApp dá{' '}
+              <strong className="font-bold text-violet-700 dark:text-[#C4B5FD]">
+                +5 pontos de prioridade
+              </strong>{' '}
+              na 1ª vez e te faz subir na fila.
+            </span>
           </p>
         </div>
         <div className="space-y-1.5">
@@ -1048,8 +1052,8 @@ function PanelSignup({
     e.preventDefault();
     setError(null);
     setInfo(null);
-    if (password.length < 6) {
-      setError('A senha precisa ter pelo menos 6 caracteres.');
+    if (password.length < 8) {
+      setError('A senha precisa ter pelo menos 8 caracteres.');
       return;
     }
     if (password !== confirm) {
@@ -1132,7 +1136,7 @@ function PanelSignup({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
-              placeholder="Mínimo 6 caracteres"
+              placeholder="Mínimo 8 caracteres"
               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950 placeholder:text-slate-500 dark:border-white/15 dark:bg-[#08080C] dark:text-white dark:placeholder:text-[#71717A] focus:border-[#8B5CF6] focus:outline-none"
             />
           </div>

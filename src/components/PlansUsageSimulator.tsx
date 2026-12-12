@@ -68,7 +68,7 @@ export function PlansUsageSimulator({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
         <div className="lg:col-span-7 space-y-4">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-medium text-violet-700 dark:text-[#C084FC]">
+            <div className="flex items-center gap-2 text-xs font-semibold text-violet-700 dark:text-[#C084FC]">
               <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Descubra o plano certo</span>
             </div>
@@ -92,9 +92,9 @@ export function PlansUsageSimulator({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setSelectedGoal(opt.id)}
-                  className={`text-left rounded-xl border p-3.5 transition-colors space-y-1 ${
+                  className={`text-left rounded-xl border p-4 min-h-[84px] transition-colors space-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6] ${
                     active
-                      ? 'border-violet-600 bg-violet-50/70 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/15'
+                      ? 'border-violet-600 bg-violet-50/80 dark:border-[#8B5CF6] dark:bg-[#7C3AED]/15 shadow-sm'
                       : 'border-slate-200 bg-slate-50/60 hover:border-slate-300 dark:border-white/10 dark:bg-[#08080D]/80 dark:hover:border-white/25'
                   }`}
                 >
@@ -117,7 +117,7 @@ export function PlansUsageSimulator({
           </div>
         </div>
 
-        <div className="lg:col-span-5 relative overflow-hidden rounded-2xl border border-violet-300/80 bg-gradient-to-b from-violet-50/80 to-white dark:bg-none dark:border-[#8B5CF6]/45 dark:bg-[#0B0B13] p-6">
+        <div className="lg:col-span-5 relative overflow-hidden rounded-2xl border border-violet-300/80 bg-gradient-to-b from-violet-50/80 to-white dark:bg-none dark:border-[#8B5CF6]/45 dark:bg-[#0B0B13] p-6 shadow-sm dark:shadow-none">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 hidden dark:block bg-[radial-gradient(130%_90%_at_50%_100%,rgba(124,58,237,0.34)_0%,rgba(99,102,241,0.12)_48%,transparent_78%)]"
@@ -125,7 +125,7 @@ export function PlansUsageSimulator({
 
           <div className="relative space-y-4">
             <div>
-              <p className="text-xs text-slate-600 dark:text-[#A1A1AA]">Plano recomendado</p>
+              <p className="text-xs font-medium text-slate-600 dark:text-[#A1A1AA]">Plano recomendado</p>
               <p
                 data-testid="calculator-recommended-plan"
                 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-violet-800 dark:text-[#C4B5FD]"
@@ -149,7 +149,7 @@ export function PlansUsageSimulator({
               <button
                 type="button"
                 onClick={() => onSelectPlan(targetPlan)}
-                className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-5 py-3 rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-[#09090F] dark:hover:bg-white/90 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-5 py-3 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] text-white shadow-lg shadow-[#7C3AED]/20 hover:brightness-110 text-sm font-semibold transition-all whitespace-nowrap"
               >
                 <span>Assinar {targetPlan.name}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -157,7 +157,7 @@ export function PlansUsageSimulator({
             ) : (
               <Link
                 to={isLoggedIn ? '/prompts' : '/login?modo=cadastro'}
-                className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-5 py-3 rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-[#09090F] dark:hover:bg-white/90 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-5 py-3 rounded-xl bg-slate-950 text-white hover:bg-slate-800 dark:bg-white dark:text-[#09090F] dark:hover:bg-white/90 text-sm font-semibold transition-colors whitespace-nowrap"
               >
                 <span>{isLoggedIn ? 'Explorar biblioteca grátis' : 'Criar conta grátis'}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />

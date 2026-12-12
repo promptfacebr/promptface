@@ -121,7 +121,7 @@ export function CreatePage() {
 
   const photoPromptQuotaLabel =
     effectivePhotoQuota === 'unlimited'
-      ? 'Ilimitado no seu plano · sem descontar créditos'
+      ? 'Ilimitado no seu plano'
       : effectivePhotoQuota > 0
         ? `${Math.max(0, effectivePhotoQuota - photoUsedThisMonth)} de ${effectivePhotoQuota} análises restantes este mês`
         : 'Disponível nos planos PRO (10/mês) e PREMIUM (ilimitado)';
@@ -757,7 +757,7 @@ export function CreatePage() {
               Criação de fotos com seu rosto no site está chegando
             </h1>
             <p className="text-sm sm:text-base text-slate-600 dark:text-[#A1A1AA] leading-relaxed max-w-2xl">
-              Em breve você poderá gerar ensaios completos direto por aqui preservando seu rosto. Enquanto finalizamos essa etapa, explore a biblioteca de prompts prontos, personalize pelo chatbot e use em qualquer ferramenta de IA que preferir — sem descontar nenhum crédito.
+              Em breve você poderá gerar ensaios completos direto por aqui preservando seu rosto. Enquanto finalizamos essa etapa, explore a biblioteca de prompts prontos, personalize pelo chatbot e use em qualquer ferramenta de IA que preferir.
             </p>
           </div>
 
@@ -795,28 +795,20 @@ export function CreatePage() {
             })}
           </div>
 
-          {user && (
-            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-900 dark:text-emerald-200">
-              Nenhum crédito foi descontado. Você tem{' '}
-              <strong className="font-mono-num">{user.credits.toLocaleString('pt-BR')}</strong>{' '}
-              créditos guardados para quando a geração abrir no site.
-            </div>
-          )}
-
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Link
               to="/prompts"
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] px-5 py-3 text-xs font-semibold uppercase tracking-wider text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 transition-all"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-[#7C3AED]/25 hover:brightness-110 transition-all"
             >
               <BookOpen className="h-4 w-4" aria-hidden="true" />
               <span>Ir para a biblioteca de prompts</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
 
             <button
               type="button"
               onClick={() => handleModeSwitch('copy')}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-xs font-semibold text-slate-800 hover:border-violet-600 hover:text-violet-950 dark:border-white/15 dark:bg-[#191824] dark:text-white dark:hover:border-[#8B5CF6] dark:hover:text-white transition-colors"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:border-violet-600 hover:text-violet-950 dark:border-white/15 dark:bg-[#191824] dark:text-white dark:hover:border-[#8B5CF6] dark:hover:text-white transition-colors"
             >
               <Wand2 className="h-4 w-4 text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
               <span>Criar prompt de uma foto</span>
@@ -827,7 +819,7 @@ export function CreatePage() {
                 href={config.whatsappGroupUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl border border-emerald-600/35 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20 transition-colors"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-emerald-600/35 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-900 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 dark:hover:bg-emerald-500/20 transition-colors"
               >
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
                 <span>Grupo VIP no WhatsApp</span>

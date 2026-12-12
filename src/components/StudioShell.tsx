@@ -907,7 +907,7 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   const navItemClass = ({ isActive }: { isActive: boolean }) =>
-    `group flex items-center gap-2.5 rounded-xl border px-3 py-2 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6] ${
+    `group flex min-h-[44px] items-center gap-2.5 rounded-xl border px-3 py-2 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-700 dark:focus-visible:ring-[#8B5CF6] ${
       isActive
         ? 'border-violet-600/30 bg-violet-50 text-violet-950 shadow-xs dark:border-[#8B5CF6]/45 dark:bg-[#191628] dark:text-white'
         : 'border-transparent text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:bg-white/[0.04] dark:hover:text-white'
@@ -1272,7 +1272,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
               onClick={() => setDrawerOpen(true)}
               aria-expanded={drawerOpen}
               aria-label="Abrir menu"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-300 text-slate-950 hover:bg-slate-100 dark:border-white/10 dark:text-white dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-950 hover:bg-slate-100 dark:border-white/10 dark:text-white dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -1307,7 +1307,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => setDrawerOpen(false)}
               aria-label="Fechar menu"
-              className="absolute right-3 top-3.5 z-10 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
+              className="absolute right-3 top-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-white/15 dark:text-white dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B5CF6]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

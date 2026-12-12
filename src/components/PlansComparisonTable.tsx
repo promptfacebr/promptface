@@ -164,17 +164,17 @@ export function PlansComparisonTable({
         </p>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-white/[0.08] dark:bg-[#0B0B11]">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-white/[0.08] dark:bg-[#0B0B11] shadow-sm dark:shadow-none">
         <table className="w-full text-left border-collapse min-w-[760px]">
           <thead>
             <tr className="border-b border-slate-200 dark:border-white/[0.08]">
               <th
                 scope="col"
-                className="py-4 pl-5 pr-4 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#71717A] w-[30%]"
+                className="sticky left-0 z-10 bg-white dark:bg-[#0B0B11] py-4 pl-5 pr-4 text-xs font-semibold text-slate-500 dark:text-[#8E8E99] w-[30%] shadow-[4px_0_12px_-6px_rgba(15,23,42,0.12)] dark:shadow-[4px_0_12px_-6px_rgba(0,0,0,0.55)]"
               >
                 Recursos
               </th>
-              <th scope="col" className="py-4 px-4 text-center w-[16%]">
+              <th scope="col" className="py-4 px-4 text-center w-[16%] whitespace-nowrap">
                 <div className="font-display text-sm font-semibold text-slate-900 dark:text-white">
                   {FREE_PLAN_DEFINITION.name}
                 </div>
@@ -182,7 +182,7 @@ export function PlansComparisonTable({
                   {FREE_PLAN_DEFINITION.priceFormatted}
                 </div>
               </th>
-              <th scope="col" className="py-4 px-4 text-center w-[18%]">
+              <th scope="col" className="py-4 px-4 text-center w-[18%] whitespace-nowrap">
                 <div className="font-display text-sm font-semibold text-slate-900 dark:text-white">
                   {essencialPlan.name}
                 </div>
@@ -192,7 +192,7 @@ export function PlansComparisonTable({
               </th>
               <th
                 scope="col"
-                className="py-4 px-4 text-center w-[18%] bg-violet-50/70 dark:bg-[#7C3AED]/[0.1]"
+                className="py-4 px-4 text-center w-[18%] bg-violet-50/75 dark:bg-[#7C3AED]/[0.12] whitespace-nowrap"
               >
                 <div className="font-display text-sm font-bold text-violet-800 dark:text-[#C4B5FD]">
                   {proPlan.name}
@@ -201,8 +201,8 @@ export function PlansComparisonTable({
                   {proCycle.monthlyEquivalentFormatted}/mês
                 </div>
               </th>
-              <th scope="col" className="py-4 px-4 text-center w-[18%]">
-                <div className="font-display text-sm font-semibold text-slate-900 dark:text-white">
+              <th scope="col" className="py-4 px-4 text-center w-[18%] whitespace-nowrap">
+                <div className="font-display text-sm font-semibold text-amber-800 dark:text-amber-200">
                   {premiumPlan.name}
                 </div>
                 <div className="mt-0.5 text-xs font-mono-num text-slate-600 dark:text-[#A1A1AA]">
@@ -216,9 +216,9 @@ export function PlansComparisonTable({
             {comparisonRows.map((row) => (
               <tr
                 key={row.label}
-                className="hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition-colors"
+                className="group hover:bg-slate-50/80 dark:hover:bg-white/[0.02] transition-colors"
               >
-                <td className="py-3.5 pl-5 pr-4 font-medium text-slate-800 dark:text-white/90">
+                <td className="sticky left-0 z-10 bg-white group-hover:bg-slate-50/95 dark:bg-[#0B0B11] dark:group-hover:bg-[#101018] py-3.5 pl-5 pr-4 font-medium text-slate-800 dark:text-white/90 shadow-[4px_0_12px_-6px_rgba(15,23,42,0.12)] dark:shadow-[4px_0_12px_-6px_rgba(0,0,0,0.55)]">
                   {row.label}
                 </td>
                 <td className="py-3.5 px-4 text-center text-slate-600 dark:text-[#A1A1AA] font-mono-num">
