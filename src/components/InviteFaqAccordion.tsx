@@ -10,7 +10,7 @@ import {
   INVITE_SUBSCRIPTION_REWARD_CREDITS,
 } from '../shared/invites';
 
-const INVITE_FAQ_ITEMS = [
+export const INVITE_FAQ_ITEMS = [
   {
     q: 'Como funciona o ganho de créditos no sistema de convites?',
     a: `Ao compartilhar seu link pessoal disponível em /convites, você ganha ${INVITE_REWARD_CREDITS} créditos assim que seu amigo cria a conta. Quando ele envia a 1ª foto de referência facial, vocês dois ganham mais ${INVITE_MILESTONE_REWARD_CREDITS} créditos bônus. E se ele assinar o primeiro plano, você recebe mais ${INVITE_SUBSCRIPTION_REWARD_CREDITS} créditos.`,
@@ -36,8 +36,64 @@ const INVITE_FAQ_ITEMS = [
 /**
  * Acordeão interativo de Perguntas Frequentes focado no sistema de convites e ganho de créditos.
  */
-export function InviteFaqAccordion() {
+export function InviteFaqAccordion({ embedded = false }: { embedded?: boolean }) {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+
+  const list = (
+    <div className={embedded ? 'space-y-3' : 'mt-7 space-y-3'}>
+      {INVITE_FAQ_ITEMS.map((item, idx) => {
+        const isOpen = openIndex === idx;
+        return (
+          <div
+            key={item.q}
+            className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface overflow-hidden"
+          >
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              onClick={() => setOpenIndex(isOpen ? null : idx)}
+              className="w-full px-5 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-4 text-left hover:bg-slate-100/70 dark:hover:bg-white/[0.02] transition-colors"
+            >
+              <span className="font-display text-sm sm:text-base font-medium text-slate-950 dark:text-white">
+                {item.q}
+              </span>
+              <ChevronDown
+                className={`w-5 h-5 text-slate-600 dark:text-[#A1A1AA] shrink-0 transition-transform duration-200 ${
+                  isOpen ? 'rotate-180 text-violet-700 dark:text-[#8B5CF6]' : ''
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+            {isOpen && (
+              <div className="px-5 sm:px-6 pb-5 text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed border-t border-slate-200 dark:border-white/5 pt-4">
+                {item.a}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  if (embedded) {
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-violet-700 dark:text-[#C4B5FD]">
+            <Gift className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Programa de convites e créditos</span>
+          </p>
+          <Link
+            to="/convites"
+            className="text-xs font-semibold text-violet-700 hover:text-violet-900 dark:text-[#C4B5FD] dark:hover:text-white whitespace-nowrap"
+          >
+            Acessar página de convites →
+          </Link>
+        </div>
+        {list}
+      </div>
+    );
+  }
 
   return (
     <section
@@ -66,39 +122,7 @@ export function InviteFaqAccordion() {
         </Link>
       </div>
 
-      <div className="mt-7 space-y-3">
-        {INVITE_FAQ_ITEMS.map((item, idx) => {
-          const isOpen = openIndex === idx;
-          return (
-            <div
-              key={item.q}
-              className="rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface overflow-hidden"
-            >
-              <button
-                type="button"
-                aria-expanded={isOpen}
-                onClick={() => setOpenIndex(isOpen ? null : idx)}
-                className="w-full px-5 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-4 text-left hover:bg-slate-100/70 dark:hover:bg-white/[0.02] transition-colors"
-              >
-                <span className="font-display text-sm sm:text-base font-medium text-slate-950 dark:text-white">
-                  {item.q}
-                </span>
-                <ChevronDown
-                  className={`w-5 h-5 text-slate-600 dark:text-[#A1A1AA] shrink-0 transition-transform duration-200 ${
-                    isOpen ? 'rotate-180 text-violet-700 dark:text-[#8B5CF6]' : ''
-                  }`}
-                  aria-hidden="true"
-                />
-              </button>
-              {isOpen && (
-                <div className="px-5 sm:px-6 pb-5 text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed border-t border-slate-200 dark:border-white/5 pt-4">
-                  {item.a}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      {list}
     </section>
   );
 }

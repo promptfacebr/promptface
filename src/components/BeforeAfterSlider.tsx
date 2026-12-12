@@ -125,20 +125,28 @@ export function ImageCompareSlider({
       </div>
 
       {/* Scrims and clear labels */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#08080C]/70 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#08080C]/85 via-[#08080C]/35 to-transparent" />
-      <div className="pointer-events-none absolute top-3 left-3 text-xs font-medium text-white bg-[#08080C]/80 backdrop-blur-sm px-2.5 py-1 rounded-md border border-white/15">
+      <div className="pointer-events-none absolute top-3 left-3 text-[11px] font-semibold tracking-wide text-white bg-[#08080C]/80 backdrop-blur-md px-2.5 py-1 rounded-lg border border-white/15 shadow-sm">
         {beforeLabel}
       </div>
-      <div className="pointer-events-none absolute top-3 right-3 text-xs font-medium text-white bg-[#08080C]/80 backdrop-blur-sm px-2.5 py-1 rounded-md border border-white/15">
+      <div className="pointer-events-none absolute top-3 right-3 text-[11px] font-semibold tracking-wide text-white bg-gradient-to-r from-[#7C3AED]/90 to-[#EC4899]/90 backdrop-blur-md px-2.5 py-1 rounded-lg border border-white/20 shadow-sm">
         {afterLabel}
+      </div>
+
+      <div className="pointer-events-none absolute bottom-3 inset-x-3 flex justify-center">
+        <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#08080C]/75 backdrop-blur-md border border-white/10 px-2.5 py-1 text-[11px] font-medium text-white/90">
+          <MoveHorizontal className="w-3 h-3 text-[#C4B5FD]" aria-hidden="true" />
+          <span>Arraste para comparar</span>
+        </span>
       </div>
 
       {/* Divider line & handle */}
       <div
-        className="pointer-events-none absolute inset-y-0 w-0.5 bg-white/90 shadow-md"
+        className="pointer-events-none absolute inset-y-0 w-0.5 bg-white/95 shadow-[0_0_12px_rgba(255,255,255,0.65)]"
         style={{ left: `${position}%` }}
       >
-        <div className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-[#7C3AED] border-2 border-white flex items-center justify-center shadow-lg">
+        <div className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-gradient-to-br from-[#8B5CF6] to-[#EC4899] border-2 border-white flex items-center justify-center shadow-[0_6px_20px_rgba(124,58,237,0.55)]">
           <MoveHorizontal className="w-4 h-4 text-white" aria-hidden="true" />
         </div>
       </div>
@@ -171,37 +179,60 @@ export function BeforeAfterShowcase() {
   return (
     <article
       data-testid="before-after-showcase"
-      className="mx-auto max-w-4xl rounded-2xl border border-slate-300 dark:border-white/10 pf-card-surface overflow-hidden grid grid-cols-1 lg:grid-cols-12"
+      className="mx-auto max-w-5xl rounded-3xl border border-slate-300 dark:border-white/12 pf-card-surface overflow-hidden grid grid-cols-1 lg:grid-cols-12 shadow-xl shadow-slate-900/5 dark:shadow-[#7C3AED]/10"
     >
-      <div className="lg:col-span-6">
+      <div className="lg:col-span-6 bg-[#08080C]">
         <ImageCompareSlider
           key={activePair.id}
           title={activePair.title}
           beforeImage={activePair.beforeImage}
           afterImage={activePair.afterImage}
           beforeLabel="Antes · Selfie"
-          afterLabel="Depois · Foto gerada por IA"
+          afterLabel="Depois · Resultado IA"
           aspectClassName="aspect-[3/4]"
         />
       </div>
 
-      <div className="lg:col-span-6 p-4 sm:p-7 flex flex-col justify-between gap-4 sm:gap-5">
-        <div className="space-y-1.5 sm:space-y-2.5">
-          <p className="text-[11px] sm:text-xs font-medium text-slate-600 dark:text-[#A1A1AA]">
-            Demonstração · Foto gerada por IA
-          </p>
-          <h3 className="font-display text-lg sm:text-2xl font-bold text-slate-950 dark:text-white leading-snug">
+      <div className="lg:col-span-6 p-5 sm:p-8 flex flex-col justify-between gap-5">
+        <div className="space-y-3">
+          <div className="inline-flex items-center gap-2 rounded-lg border border-violet-500/25 bg-violet-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-violet-800 dark:border-[#8B5CF6]/35 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
+            Comparativo real · Antes e depois
+          </div>
+          <h3 className="font-display text-xl sm:text-2xl lg:text-[1.65rem] font-bold text-slate-950 dark:text-white leading-snug text-balance">
             {activePair.title}
           </h3>
-          <p className="text-xs sm:text-sm font-medium text-violet-700 dark:text-[#C4B5FD]">
+          <p className="text-xs sm:text-sm font-semibold text-violet-700 dark:text-[#C4B5FD]">
             {activePair.scenarioLabel}
           </p>
-          <p className="hidden lg:block text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed pt-1">
-            Arraste o controle na imagem para comparar fidelidade de traços, olhar, sorriso e textura natural de pele entre a selfie original e o resultado.
+          <p className="text-xs sm:text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed pt-1">
+            Arraste a barra sobre a foto para comparar fidelidade de traços, olhar, sorriso e textura real de pele entre a selfie comum e o resultado feito com o prompt.
           </p>
+
+          {/* Mini seletores de modelo para acesso direto no desktop */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-2">
+            {BEFORE_AFTER_PAIRS.map((pair, idx) => {
+              const selected = idx === activeIndex;
+              return (
+                <button
+                  key={pair.id}
+                  type="button"
+                  onClick={() => setActiveIndex(idx)}
+                  aria-label={`Ver exemplo ${idx + 1}: ${pair.title}`}
+                  aria-pressed={selected}
+                  className={`h-8 px-2.5 rounded-lg text-xs font-mono-num font-semibold transition-all ${
+                    selected
+                      ? 'bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] text-white shadow-sm'
+                      : 'border border-slate-300 bg-white text-slate-700 hover:border-violet-600 dark:border-white/10 dark:bg-[#0D0D14] dark:text-[#A1A1AA] dark:hover:text-white'
+                  }`}
+                >
+                  0{idx + 1}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="pt-3 sm:pt-4 border-t border-slate-200 dark:border-white/10 flex items-center justify-between gap-3">
+        <div className="pt-4 border-t border-slate-200 dark:border-white/10 flex items-center justify-between gap-3">
           <span className="font-mono-num text-xs text-slate-600 dark:text-[#A1A1AA]">
             Modelo {activeIndex + 1} de {BEFORE_AFTER_PAIRS.length}
           </span>
@@ -209,7 +240,7 @@ export function BeforeAfterShowcase() {
             type="button"
             data-testid="before-after-switch-btn"
             onClick={handleCycleNext}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-violet-600/45 bg-violet-50 text-xs font-semibold text-violet-950 hover:bg-violet-100 dark:border-[#8B5CF6]/55 dark:bg-[#7C3AED]/20 dark:text-white dark:hover:bg-[#7C3AED]/30 transition-colors shrink-0"
+            className="inline-flex min-h-[40px] items-center gap-1.5 px-4 py-2 rounded-xl border border-violet-600/45 bg-violet-50 text-xs font-semibold text-violet-950 hover:bg-violet-100 dark:border-[#8B5CF6]/55 dark:bg-[#7C3AED]/20 dark:text-white dark:hover:bg-[#7C3AED]/30 transition-colors shrink-0"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Mudar modelo</span>
