@@ -32,11 +32,11 @@ export function MediaCardSkeletonGrid({
       className={`grid ${columnsClassName} gap-3.5 sm:gap-4`}
     >
       {slots.map((slot) => {
-        const delayMs = slot * 110;
+        const delayMs = slot * 90;
         return (
           <div
             key={slot}
-            className="rounded-2xl border border-slate-300/80 dark:border-white/10 pf-card-surface overflow-hidden flex flex-col"
+            className="rounded-2xl border border-slate-200/90 dark:border-white/10 pf-card-surface overflow-hidden flex flex-col"
           >
             <div
               className={`relative ${aspectClassName} w-full skeleton-violet`}
@@ -44,8 +44,8 @@ export function MediaCardSkeletonGrid({
             >
               <span
                 aria-hidden="true"
-                className="absolute top-2.5 left-2.5 h-5 w-14 rounded-lg bg-white/45 dark:bg-white/10 skeleton-text"
-                style={{ animationDelay: `${delayMs + 80}ms` }}
+                className="absolute top-3 left-3 h-5 w-16 rounded-md bg-white/50 dark:bg-white/10 skeleton-text"
+                style={{ animationDelay: `${delayMs + 60}ms` }}
               />
               {!showFooterLines && (
                 <div
@@ -54,37 +54,37 @@ export function MediaCardSkeletonGrid({
                 >
                   <div
                     className="h-3.5 w-3/4 skeleton-text"
-                    style={{ animationDelay: `${delayMs + 120}ms` }}
+                    style={{ animationDelay: `${delayMs + 100}ms` }}
                   />
                   <div
                     className="h-2.5 w-1/2 skeleton-text"
-                    style={{ animationDelay: `${delayMs + 180}ms` }}
+                    style={{ animationDelay: `${delayMs + 160}ms` }}
                   />
                 </div>
               )}
             </div>
 
             {showFooterLines && (
-              <div className="p-4 space-y-2.5">
-                <div
-                  className="h-4 w-3/4 skeleton-text"
-                  style={{ animationDelay: `${delayMs + 80}ms` }}
-                />
-                <div
-                  className="h-3 w-1/2 skeleton-text"
-                  style={{ animationDelay: `${delayMs + 140}ms` }}
-                />
+              <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                <div className="space-y-2">
+                  <div
+                    className="h-4 w-4/5 skeleton-text"
+                    style={{ animationDelay: `${delayMs + 80}ms` }}
+                  />
+                  <div
+                    className="h-3 w-full skeleton-text"
+                    style={{ animationDelay: `${delayMs + 120}ms` }}
+                  />
+                  <div
+                    className="h-3 w-2/3 skeleton-text"
+                    style={{ animationDelay: `${delayMs + 160}ms` }}
+                  />
+                </div>
                 {showActionBar && (
-                  <div className="pt-1.5 flex items-center gap-2">
-                    <div
-                      className="h-8 w-16 rounded-xl skeleton-violet"
-                      style={{ animationDelay: `${delayMs + 180}ms` }}
-                    />
-                    <div
-                      className="h-8 w-24 rounded-xl skeleton-violet"
-                      style={{ animationDelay: `${delayMs + 220}ms` }}
-                    />
-                  </div>
+                  <div
+                    className="h-10 w-full rounded-xl skeleton-violet"
+                    style={{ animationDelay: `${delayMs + 200}ms` }}
+                  />
                 )}
               </div>
             )}

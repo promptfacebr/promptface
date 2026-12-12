@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ImageOff } from 'lucide-react';
+import { Image as ImageIcon, ImageOff } from 'lucide-react';
 import { resolveImageRenderMode } from '../shared/imageLoaderState';
 
 interface ImageWithFallbackProps extends React.ImgHTMLAttributes<HTMLImageElement> {
@@ -49,9 +49,9 @@ export function ImageWithFallback({
       <div
         role="img"
         aria-label={alt}
-        className={`flex flex-col items-center justify-center bg-slate-100 text-slate-700 border border-slate-300 dark:bg-[#17171F] dark:text-[#A1A1AA] dark:border-white/10 ${className}`}
+        className={`flex flex-col items-center justify-center bg-slate-100 text-slate-600 border border-slate-200 dark:bg-[#14141D] dark:text-[#A1A1AA] dark:border-white/10 ${className}`}
       >
-        <ImageOff className="w-6 h-6 mb-2 text-violet-700 dark:text-[#8B5CF6]" aria-hidden="true" />
+        <ImageOff className="w-6 h-6 mb-2 text-violet-600/80 dark:text-[#A855F7]/80" aria-hidden="true" />
         <span className="text-xs text-center px-4 line-clamp-2">{alt}</span>
       </div>
     );
@@ -86,10 +86,14 @@ export function ImageWithFallback({
         <div
           aria-hidden="true"
           data-testid="image-skeleton-loader"
-          className="absolute inset-0 bg-slate-100 dark:bg-[#12111C]"
+          className="absolute inset-0 bg-slate-100 dark:bg-[#14141D]"
         >
           <div className="w-full h-full skeleton-violet flex items-center justify-center">
-            <span className="h-7 w-7 rounded-full border border-violet-500/35 bg-white/40 dark:border-[#A855F7]/35 dark:bg-[#8B5CF6]/15 animate-ping [animation-duration:2.2s]" />
+            <ImageIcon
+              className="h-6 w-6 text-slate-400/70 dark:text-white/15"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
           </div>
         </div>
       )}
