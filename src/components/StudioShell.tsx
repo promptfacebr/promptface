@@ -44,31 +44,7 @@ const CREATION_NAV_ITEMS = [
     end: false,
     icon: LayoutGrid,
     tour: 'prompts' as string | undefined,
-    badge: 'count' as const,
-  },
-  {
-    to: '/criar?modo=copiar',
-    label: 'Criar prompt',
-    end: false,
-    icon: Copy,
-    tour: 'criar-prompt' as string | undefined,
-    badge: undefined as string | undefined,
-  },
-  {
-    to: '/criar',
-    label: 'Criar foto',
-    end: false,
-    icon: Camera,
-    tour: 'geracao' as string | undefined,
-    badge: 'EM_BREVE' as const,
-  },
-  {
-    to: '/studio',
-    label: 'Studio',
-    end: false,
-    icon: SlidersHorizontal,
-    tour: 'estudio' as string | undefined,
-    badge: 'EM_BREVE' as const,
+    badge: 'count' as 'count' | 'EM_BREVE' | undefined,
   },
 ] as const;
 
@@ -79,20 +55,6 @@ const SPACE_NAV_ITEMS = [
     end: false,
     icon: FolderOpen,
     tour: 'perfil' as string | undefined,
-  },
-  {
-    to: '/perfil-visual',
-    label: 'Perfil Visual',
-    end: false,
-    icon: UserCheck,
-    tour: undefined,
-  },
-  {
-    to: '/convites',
-    label: 'Convites',
-    end: false,
-    icon: Gift,
-    tour: undefined,
   },
   {
     to: '/planos',
@@ -107,7 +69,7 @@ const SPACE_NAV_ITEMS = [
 const COMMUNITY_NAV_ITEMS = [
   {
     to: '/galeria',
-    label: 'Galeria',
+    label: 'Comunidade',
     end: false,
     icon: Images,
     tour: undefined,
@@ -327,11 +289,6 @@ function DesktopFloatingSidebar({
                               {item.badge === 'count' && !catalogLoading && (
                                 <span className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono-num text-[10px] font-medium text-[#A1A1AA]">
                                   {activeScenarioCount}
-                                </span>
-                              )}
-                              {item.badge === 'EM_BREVE' && (
-                                <span className="shrink-0 rounded-md border border-[#8B5CF6]/35 bg-[#8B5CF6]/15 px-1.5 py-0.5 text-[9px] font-semibold text-[#C4B5FD]">
-                                  Em breve
                                 </span>
                               )}
                             </>
@@ -987,11 +944,6 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
                         {item.badge === 'count' && !catalogLoading && (
                           <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono-num text-[11px] font-medium text-slate-600 dark:bg-white/[0.06] dark:text-[#A1A1AA]">
                             {activeScenarioCount}
-                          </span>
-                        )}
-                        {item.badge === 'EM_BREVE' && (
-                          <span className="shrink-0 rounded-md border border-violet-500/35 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:border-[#8B5CF6]/35 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
-                            Em breve
                           </span>
                         )}
                       </>

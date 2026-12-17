@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Menu, Moon, Sun, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -12,11 +12,6 @@ export function Navbar() {
   const { theme, isDark, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
-  const location = useLocation();
-
-  const isCopyMode =
-    location.pathname === '/criar' &&
-    new URLSearchParams(location.search).get('modo') === 'copiar';
 
   const navLinkClass = (isActive: boolean) =>
     `inline-flex items-center gap-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 py-1 border-b-2 ${
@@ -64,37 +59,6 @@ export function Navbar() {
             >
               Prompts
             </NavLink>
-            {user && (
-              <>
-                <Link
-                  to="/criar?modo=copiar"
-                  data-welcome-tour="criar-prompt"
-                  className={navLinkClass(isCopyMode)}
-                >
-                  <span>Criar prompt</span>
-                </Link>
-                <Link
-                  to="/criar"
-                  data-welcome-tour="geracao"
-                  className={navLinkClass(location.pathname === '/criar' && !isCopyMode)}
-                >
-                  <span>Criar</span>
-                  <span className="rounded border border-violet-500/35 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-violet-700 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
-                    Em breve
-                  </span>
-                </Link>
-                <NavLink
-                  to="/studio"
-                  data-welcome-tour="estudio"
-                  className={({ isActive }) => navLinkClass(isActive)}
-                >
-                  <span>Studio</span>
-                  <span className="rounded border border-violet-500/35 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-violet-700 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
-                    Em breve
-                  </span>
-                </NavLink>
-              </>
-            )}
             <NavLink to="/planos" className={({ isActive }) => navLinkClass(isActive)}>
               Planos
             </NavLink>
@@ -175,37 +139,6 @@ export function Navbar() {
               >
                 Prompts
               </Link>
-              {user && (
-                <>
-                  <Link
-                    to="/criar?modo=copiar"
-                    onClick={() => setMobileOpen(false)}
-                    className="flex min-h-[44px] items-center px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
-                  >
-                    Criar prompt
-                  </Link>
-                  <Link
-                    to="/criar"
-                    onClick={() => setMobileOpen(false)}
-                    className="flex min-h-[44px] items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
-                  >
-                    <span>Criar foto</span>
-                    <span className="rounded border border-violet-500/35 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
-                      Em breve
-                    </span>
-                  </Link>
-                  <Link
-                    to="/studio"
-                    onClick={() => setMobileOpen(false)}
-                    className="flex min-h-[44px] items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
-                  >
-                    <span>PromptFace Studio</span>
-                    <span className="rounded border border-violet-500/35 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:border-[#8B5CF6]/40 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
-                      Em breve
-                    </span>
-                  </Link>
-                </>
-              )}
               <Link
                 to="/planos"
                 onClick={() => setMobileOpen(false)}
@@ -219,7 +152,7 @@ export function Navbar() {
                   onClick={() => setMobileOpen(false)}
                   className="flex min-h-[44px] items-center px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
                 >
-                  Galeria da Comunidade
+                  Comunidade
                 </Link>
               )}
               <button
@@ -238,13 +171,6 @@ export function Navbar() {
               </button>
               {user ? (
                 <>
-                  <Link
-                    to="/perfil-visual"
-                    onClick={() => setMobileOpen(false)}
-                    className="flex min-h-[44px] items-center px-3 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/5"
-                  >
-                    Meu Perfil Visual
-                  </Link>
                   <Link
                     to="/meu-espaco"
                     onClick={() => setMobileOpen(false)}

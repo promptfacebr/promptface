@@ -1,27 +1,34 @@
-// Links de checkout da Cakto por plano e ciclo (produtos criados em
-// 11/12/2026, Cartão + Pix Automático + PIX). O botão Assinar manda o
-// usuário para o checkout com e-mail/nome pré-preenchidos e o sck com o
-// id da conta — é pelo sck (fallback: e-mail) que o webhook
-// cakto-webhook sabe de quem é o pagamento e ativa o plano.
-// O mapa completo produto+preço → plano vive em public.cakto_offers
-// (migração 31); aqui ficam só os links que o navegador usa.
+// Checkout da Cakto do plano único Básico (R$ 9,90/mês).
+// O botão Assinar manda o usuário para o checkout com e-mail/nome
+// pré-preenchidos e o sck com o id da conta — é pelo sck (fallback:
+// e-mail) que o webhook cakto-webhook sabe de quem é o pagamento e
+// ativa o plano (id interno 'essencial').
+// O mapa produto+preço → plano vive em public.cakto_offers; ao criar o
+// produto novo, cadastrar a oferta lá também (produto + R$ 9,90 →
+// essencial), senão o webhook não casa o pagamento.
 import type { BillingInterval, PaidPlanId } from './catalog';
 
+// Produto "PromptFace Básico" criado na Cakto em 17/12/2026.
+export const CAKTO_BASICO_CHECKOUT_URL =
+  'https://pay.cakto.com.br/425nrzz_1489757';
+
+// Mantido por compatibilidade de tipos: só 'essencial'/'monthly' é
+// vendido; os demais apontam para o mesmo checkout do Básico.
 export const CAKTO_CHECKOUT_URLS: Record<PaidPlanId, Record<BillingInterval, string>> = {
   essencial: {
-    monthly: 'https://pay.cakto.com.br/neruuae_1448922',
-    quarterly: 'https://pay.cakto.com.br/jngaoic',
-    yearly: 'https://pay.cakto.com.br/3knke7i',
+    monthly: CAKTO_BASICO_CHECKOUT_URL,
+    quarterly: CAKTO_BASICO_CHECKOUT_URL,
+    yearly: CAKTO_BASICO_CHECKOUT_URL,
   },
   pro: {
-    monthly: 'https://pay.cakto.com.br/37nxbrv_1448948',
-    quarterly: 'https://pay.cakto.com.br/3uppgww',
-    yearly: 'https://pay.cakto.com.br/s8syx2y',
+    monthly: CAKTO_BASICO_CHECKOUT_URL,
+    quarterly: CAKTO_BASICO_CHECKOUT_URL,
+    yearly: CAKTO_BASICO_CHECKOUT_URL,
   },
   premium: {
-    monthly: 'https://pay.cakto.com.br/3638uht_1448967',
-    quarterly: 'https://pay.cakto.com.br/355rr6d',
-    yearly: 'https://pay.cakto.com.br/j67umgq',
+    monthly: CAKTO_BASICO_CHECKOUT_URL,
+    quarterly: CAKTO_BASICO_CHECKOUT_URL,
+    yearly: CAKTO_BASICO_CHECKOUT_URL,
   },
 };
 

@@ -1327,82 +1327,39 @@ export const FREE_PLAN_DEFINITION: FreePlanDefinition = {
   ],
 };
 
+// Plano único desde 17/12/2026: "Básico" R$ 9,90/mês. O id interno
+// continua 'essencial' para não exigir migração de banco — assinantes
+// antigos pro/premium seguem reconhecidos pelas travas, mas não são
+// mais vendidos nem exibidos.
 export const INITIAL_PLANS: PlanDefinition[] = [
   {
     id: 'essencial',
-    name: 'Essencial',
-    audience: 'Para quem quer todos os prompts',
-    priceBrl: 19.9,
-    priceFormatted: 'R$ 19,90',
-    quarterlyPriceBrl: 53.7,
-    quarterlyMonthlyPriceBrl: 17.9,
-    yearlyPriceBrl: 191.0,
-    yearlyMonthlyPriceBrl: 15.9,
+    name: 'Básico',
+    audience: 'Todos os prompts + Comunidade',
+    badge: 'Plano único',
+    priceBrl: 9.9,
+    priceFormatted: 'R$ 9,90',
+    quarterlyPriceBrl: 29.7,
+    quarterlyMonthlyPriceBrl: 9.9,
+    yearlyPriceBrl: 118.8,
+    yearlyMonthlyPriceBrl: 9.9,
     quarterlyBonusCredits: 0,
     yearlyBonusCredits: 0,
     creditsMonthly: 0,
     maxPhotosMonthly: 0,
     description:
-      'Desbloqueie toda a biblioteca de prompts prontos, organize pastas e edite com o chatbot.',
+      'Acesso a todos os prompts da biblioteca e à Comunidade, por um preço só.',
     features: [
       'Acesso a todos os prompts prontos da biblioteca',
+      'Acesso à Comunidade',
       'Copiar prompts ilimitado em qualquer IA',
       'Favoritos ilimitados com pastas e coleções',
-      'Compartilhar com seu código de convite',
-      '5 edições por mês com o chatbot de prompts',
-    ],
-  },
-  {
-    id: 'pro',
-    name: 'PRO',
-    audience: 'Para criadores e redes sociais',
-    badge: 'Mais popular',
-    priceBrl: 39.9,
-    priceFormatted: 'R$ 39,90',
-    quarterlyPriceBrl: 107.7,
-    quarterlyMonthlyPriceBrl: 35.9,
-    yearlyPriceBrl: 383.0,
-    yearlyMonthlyPriceBrl: 31.9,
-    quarterlyBonusCredits: 0,
-    yearlyBonusCredits: 0,
-    creditsMonthly: 0,
-    maxPhotosMonthly: 0,
-    description:
-      'Chatbot ilimitado com histórico de versões, variações automáticas e criação de prompts por foto.',
-    features: [
-      'Tudo do plano Essencial incluído',
-      'Chatbot de prompts com histórico ilimitado (v1, v2, v3)',
+      'Chatbot de edição de prompts sem limite mensal',
       '3 variações automáticas em 1 clique (ousado, elegante, casual)',
-      'Criar prompt a partir de foto (10 por mês)',
-      'Coleção exclusiva de prompts PRO',
       'Exportar seus prompts em PDF',
+      'Compartilhar com seu código de convite',
     ],
     highlighted: true,
-  },
-  {
-    id: 'premium',
-    name: 'PREMIUM',
-    audience: 'Para uso intenso e sob medida',
-    priceBrl: 79.9,
-    priceFormatted: 'R$ 79,90',
-    quarterlyPriceBrl: 215.7,
-    quarterlyMonthlyPriceBrl: 71.9,
-    yearlyPriceBrl: 767.0,
-    yearlyMonthlyPriceBrl: 63.9,
-    quarterlyBonusCredits: 0,
-    yearlyBonusCredits: 0,
-    creditsMonthly: 0,
-    maxPhotosMonthly: 0,
-    description:
-      'Extração de prompts por foto ilimitada, 1 prompt sob medida por mês, votação e 10% nos pacotes de créditos.',
-    features: [
-      'Tudo do plano PRO incluído',
-      'Criar prompt a partir de foto ilimitado',
-      '1 prompt personalizado por mês feito sob medida',
-      'Votar nos próximos cenários da biblioteca',
-      '10% de desconto nos pacotes avulsos de créditos',
-      'Acesso antecipado a novidades, suporte prioritário e selo PREMIUM',
-    ],
   },
 ];
 
@@ -1439,23 +1396,23 @@ export const FAQ_ITEMS = [
   },
   {
     q: 'Onde posso usar os prompts do PromptFace?',
-    a: 'Os prompts funcionam em qualquer gerador de imagens com inteligência artificial que aceite foto de referência e instrução em texto, como Gemini, ChatGPT, Midjourney e Flux. Você também poderá gerar direto aqui no site assim que a geração abrir.',
+    a: 'Os prompts funcionam em qualquer gerador de imagens com inteligência artificial que aceite foto de referência e instrução em texto, como Gemini, ChatGPT, Midjourney e Flux. ',
   },
   {
     q: 'O que vem no plano Gratuito?',
     a: 'No plano Gratuito você já acessa 10 prompts completos da biblioteca toda semana (trocam segunda-feira) e o Prompt do dia (liberado 1 vez por dia para todos), podendo copiar e favoritar sem cadastrar cartão.',
   },
   {
-    q: 'Como funciona o chatbot de edição e o Criar prompt por foto?',
-    a: 'Dentro de cada prompt há um chatbot que adapta roupa, horário, clima ou estilo mantendo o prompt original salvo no histórico (v1, v2, v3). No modo Criar prompt, você envia uma foto de referência e a IA descreve apenas a cena — sem copiar o rosto — com 10 análises/mês no PRO e uso ilimitado no PREMIUM.',
+    q: 'Como funciona o chatbot de edição?',
+    a: 'Dentro de cada prompt há um chatbot que adapta roupa, horário, clima ou estilo mantendo o prompt original salvo no histórico (v1, v2, v3). No plano Básico o uso é sem limite mensal.',
   },
   {
-    q: 'Os planos incluem créditos para gerar fotos no site?',
-    a: 'Não. A geração de fotos dentro do site está em breve e os planos assinados dão acesso à biblioteca de prompts, chatbot e criação por foto. Quando a geração abrir, você poderá usar pacotes avulsos de créditos (com 10% de desconto no plano PREMIUM).',
+    q: 'O que vem no plano Básico?',
+    a: 'Por R$ 9,90/mês você libera todos os prompts da biblioteca (inclusive os antes exclusivos), o acesso à Comunidade, pastas e coleções, variações automáticas, exportação em PDF e o chatbot de edição sem limite mensal.',
   },
   {
-    q: 'Como funcionam os ciclos Trimestral (-10%) e Anual (-20%)?',
-    a: 'No ciclo Trimestral você economiza 10% no valor mensal pagando a cada 3 meses; no Anual o desconto é de 20% na cobrança anual. Você pode cancelar ou mudar de plano em Meu Espaço quando quiser.',
+    q: 'Como funciona a cobrança?',
+    a: 'O plano Básico custa R$ 9,90 por mês, sem fidelidade. Você pode cancelar quando quiser e o acesso continua até o fim do período já pago.',
   },
 ];
 

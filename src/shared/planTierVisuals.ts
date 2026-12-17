@@ -48,8 +48,8 @@ const PLAN_TIER_VISUALS: Record<PlanVisualTierId, PlanTierVisualConfig> = {
   },
   essencial: {
     tierId: 'essencial',
-    label: 'Plano Essencial',
-    shortLabel: 'Essencial',
+    label: 'Plano Básico',
+    shortLabel: 'Básico',
     subtitle: 'Biblioteca completa liberada',
     ctaLabel: 'Planos →',
     wrapperTierClass: 'pf-plan-tier pf-plan-tier--essencial',
@@ -66,8 +66,8 @@ const PLAN_TIER_VISUALS: Record<PlanVisualTierId, PlanTierVisualConfig> = {
   },
   pro: {
     tierId: 'pro',
-    label: 'Plano PRO',
-    shortLabel: 'PRO',
+    label: 'Plano Básico',
+    shortLabel: 'Básico',
     subtitle: 'Chatbot + prompt por foto',
     ctaLabel: 'Planos →',
     wrapperTierClass: 'pf-plan-tier pf-plan-tier--pro',
@@ -85,8 +85,8 @@ const PLAN_TIER_VISUALS: Record<PlanVisualTierId, PlanTierVisualConfig> = {
   },
   premium: {
     tierId: 'premium',
-    label: 'Plano PREMIUM',
-    shortLabel: 'PREMIUM',
+    label: 'Plano Básico',
+    shortLabel: 'Básico',
     subtitle: 'Acesso VIP total e pedidos',
     ctaLabel: 'Planos →',
     wrapperTierClass: 'pf-plan-tier pf-plan-tier--premium',

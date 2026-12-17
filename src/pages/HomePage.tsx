@@ -83,7 +83,7 @@ export function HomePage() {
   const { categories, scenarios, catalogLoading } = useCatalog();
   const [libraryState, setLibraryState] = useState(() => loadPromptLibraryState(user?.id ?? null));
   const [plans] = useState<PlanDefinition[]>(INITIAL_PLANS);
-  const [billingInterval, setBillingInterval] = useState<BillingInterval>('quarterly');
+  const billingInterval: BillingInterval = 'monthly';
   const [faqTab, setFaqTab] = useState<'geral' | 'convites'>('geral');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -247,10 +247,10 @@ export function HomePage() {
                 </Link>
 
                 <Link
-                  to={user ? '/criar?modo=copiar' : '/login?modo=cadastro'}
+                  to={user ? '/prompts' : '/login?modo=cadastro'}
                   className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl border border-slate-300 bg-white text-slate-950 hover:border-violet-700 hover:bg-violet-50 dark:border-white/15 dark:bg-[#17171F] dark:text-white dark:hover:border-[#8B5CF6] dark:hover:bg-white/10 text-xs sm:text-sm font-semibold uppercase tracking-wider transition-all min-h-[48px]"
                 >
-                  {user ? 'Criar prompt por foto' : 'Criar conta grátis'}
+                  {user ? 'Ver os prompts' : 'Criar conta grátis'}
                 </Link>
               </div>
 
@@ -344,7 +344,7 @@ export function HomePage() {
                 num: '03',
                 icon: Send,
                 step: 'Use onde quiser',
-                desc: 'Cole o prompt no Gemini, ChatGPT, Midjourney ou Flux junto com sua selfie — e em breve gere também direto aqui no site.',
+                desc: 'Cole o prompt no Gemini, ChatGPT, Midjourney ou Flux junto com sua selfie.',
               },
             ].map((item) => (
               <div
@@ -560,13 +560,13 @@ export function HomePage() {
               },
               {
                 icon: Camera,
-                title: 'Criar prompt por foto',
-                desc: 'Envie qualquer referência e extraia roupa, pose, luz e lente sem copiar o rosto da imagem original.',
+                title: 'Comunidade',
+                desc: 'Publique suas fotos, curta e comente as criações de outros assinantes.',
               },
               {
                 icon: FolderHeart,
                 title: 'Pastas e coleções',
-                desc: 'Organize favoritos por objetivo (LinkedIn, Instagram, viagens) e exporte em PDF no plano PRO.',
+                desc: 'Organize favoritos por objetivo (LinkedIn, Instagram, viagens) e exporte em PDF no plano Básico.',
               },
               {
                 icon: FileDown,
@@ -660,59 +660,12 @@ export function HomePage() {
               to="/planos"
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-violet-700 hover:text-slate-950 dark:text-[#C4B5FD] dark:hover:text-white whitespace-nowrap"
             >
-              Comparar planos da biblioteca
+              Ver o plano Básico
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
           </div>
 
-          <div className="mt-8 flex flex-col items-center gap-3">
-            <div
-              role="group"
-              aria-label="Ciclo de cobrança"
-              className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1.5 rounded-2xl border border-slate-300 bg-white dark:border-white/10 dark:bg-[#17171F] w-full sm:w-fit"
-            >
-              {[
-                { id: 'monthly' as const, label: 'Mensal' },
-                { id: 'quarterly' as const, label: 'Trimestral', badge: '-10%' },
-                { id: 'yearly' as const, label: 'Anual', badge: '-20%' },
-              ].map((opt) => {
-                const active = billingInterval === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setBillingInterval(opt.id)}
-                    className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${
-                      active
-                        ? 'bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-white shadow-sm'
-                        : 'text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
-                    }`}
-                  >
-                    <span>{opt.label}</span>
-                    {opt.badge && (
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono-num font-bold ${
-                          active
-                            ? 'bg-white/20 text-white'
-                            : 'bg-violet-100 text-violet-800 dark:bg-[#7C3AED]/25 dark:text-[#C4B5FD]'
-                        }`}
-                      >
-                        {opt.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            {cycleSummary.discountPercent > 0 && (
-              <p className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                Economia de {cycleSummary.discountPercent}% no ciclo {billingInterval === 'yearly' ? 'anual' : 'trimestral'}
-              </p>
-            )}
-          </div>
-
-          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch">
+          <div className="mt-8 grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch max-w-3xl mx-auto">
             {/* Gratuito card */}
             <div className="rounded-2xl p-5 sm:p-6 flex flex-col justify-between border border-slate-300 dark:border-white/10 pf-card-surface">
               <div>
@@ -819,7 +772,7 @@ export function HomePage() {
 
                   <div className="mt-6">
                     <Link
-                      to={`/planos?selecionar=${plan.id}&ciclo=${billingInterval === 'quarterly' ? 'trimestral' : billingInterval === 'yearly' ? 'anual' : 'mensal'}`}
+                      to="/planos"
                       className={`block w-full text-center px-4 py-3 rounded-xl text-xs font-semibold uppercase tracking-wider transition-all ${
                         isPro
                           ? 'text-white bg-gradient-to-r from-[#A855F7] to-[#EC4899] shadow-lg shadow-[#7C3AED]/25 hover:brightness-110'

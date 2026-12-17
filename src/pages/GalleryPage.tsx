@@ -224,9 +224,7 @@ export function GalleryPage() {
 
   const getAuthorPlanBadge = (): CommunityPost['authorPlanBadge'] => {
     if (!user) return undefined;
-    if (effectivePlanId === 'premium') return 'PREMIUM';
-    if (effectivePlanId === 'pro') return 'PRO';
-    if (effectivePlanId === 'essencial') return 'Essencial';
+    if (effectivePlanId !== 'free_trial') return 'Básico';
     return undefined;
   };
 
@@ -732,9 +730,9 @@ export function GalleryPage() {
     if (!canExtractPrompt) {
       addToast({
         variant: 'info',
-        title: 'Disponível nos planos PRO e PREMIUM',
+        title: 'Disponível no plano Básico',
         description:
-          'Faça upgrade para PRO (10/mês) ou PREMIUM (ilimitado) e transforme qualquer foto do feed em prompt.',
+          'Assine o Básico e transforme qualquer foto do feed em prompt.',
       });
       navigate('/planos?destaque=foto-prompt');
       return;
@@ -789,7 +787,7 @@ export function GalleryPage() {
           </h1>
           <p className="text-sm text-slate-700 dark:text-[#A1A1AA] leading-relaxed max-w-2xl">
             Publique suas melhores criações, troque dicas nos comentários, curta e
-            compartilhe. Assinantes PRO e PREMIUM podem extrair o prompt pronto de
+            compartilhe. Assinantes do Básico podem extrair o prompt pronto de
             qualquer foto em 1 clique.
           </p>
         </div>
@@ -1038,7 +1036,7 @@ export function GalleryPage() {
                 <p className="text-[11px] font-medium text-violet-700 dark:text-[#C4B5FD]">
                   {canExtractPrompt
                     ? 'Liberado no seu plano'
-                    : 'Recurso dos planos PRO e PREMIUM'}
+                    : 'Recurso do plano Básico'}
                 </p>
               </div>
             </div>
@@ -1062,7 +1060,7 @@ export function GalleryPage() {
                 to={user ? '/planos?destaque=foto-prompt' : '/login?modo=cadastro'}
                 className="w-full min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] to-[#EC4899] px-4 py-2 text-xs font-semibold text-white hover:brightness-110 transition-all"
               >
-                <span>{user ? 'Conhecer planos PRO' : 'Criar conta gratuita'}</span>
+                <span>{user ? 'Conhecer o plano Básico' : 'Criar conta gratuita'}</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             )}

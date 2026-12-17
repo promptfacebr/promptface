@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Check, ChevronDown, Crown, Lock, RotateCcw, ShieldCheck } from 'lucide-react';
 import {
   FAQ_ITEMS,
@@ -11,14 +11,12 @@ import {
 import { useCatalog } from '../shared/useCatalog';
 import { formatPromptCounterText } from '../shared/promptCounter';
 import {
-  formatBrlCurrency,
   formatPlanFeature,
   getPlanCyclePricing,
 } from '../shared/plansCalculator';
 import {
   applyScenarioOverrides,
   getEffectivePlanDefinition,
-  getMonthlySavingsHeadlineForInterval,
   loadPromptLibraryState,
   loadPromptLibraryStateFromSupabase,
   mergeServerLibrarySnapshot,
@@ -28,21 +26,10 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { buildCaktoCheckoutUrl } from '../shared/caktoCheckout';
 import { ButtonSpinner } from '../components/ButtonSpinner';
-import { PlanSavingsBadge } from '../components/PlanSavingsBadge';
-import { PlansComparisonTable } from '../components/PlansComparisonTable';
-import { PlansUsageSimulator } from '../components/PlansUsageSimulator';
-
-function parseInitialInterval(param: string | null): BillingInterval {
-  if (param === 'mensal') return 'monthly';
-  if (param === 'anual') return 'yearly';
-  if (param === 'trimestral') return 'quarterly';
-  return 'quarterly';
-}
 
 export function PlansPage() {
   const { user, config } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
   const { scenarios, catalogLoading } = useCatalog();
   const [libraryState, setLibraryState] = useState(() =>
     loadPromptLibraryState(user?.id ?? null)
@@ -75,32 +62,14 @@ export function PlansPage() {
     [libraryState.planOverrides]
   );
 
-  const [billingInterval, setBillingInterval] = useState<BillingInterval>(() =>
-    parseInitialInterval(searchParams.get('ciclo'))
-  );
+  // Plano único mensal: sem seletor de ciclo.
+  const billingInterval: BillingInterval = 'monthly';
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
-  const essencialPlan = effectivePlans.find((p) => p.id === 'essencial') ?? effectivePlans[0];
-  const proPlan = effectivePlans.find((p) => p.id === 'pro') ?? effectivePlans[1];
-  const premiumPlan = effectivePlans.find((p) => p.id === 'premium') ?? effectivePlans[2];
-
-  const proCycle = getPlanCyclePricing(proPlan, billingInterval);
-  const quarterlyHeadline = getMonthlySavingsHeadlineForInterval(effectivePlans, 'quarterly');
-  const yearlyHeadline = getMonthlySavingsHeadlineForInterval(effectivePlans, 'yearly');
-  const minMonthlyBrl = getPlanCyclePricing(essencialPlan, 'yearly').monthlyEquivalentBrl;
   const userTier = normalizePromptPlanTier(user?.planId);
 
-  const billingCycleOptions: Array<{
-    id: BillingInterval;
-    label: string;
-    badge?: string;
-  }> = [
-    { id: 'monthly', label: 'Mensal' },
-    { id: 'quarterly', label: 'Trimestral', badge: `-${quarterlyHeadline.discountPercent || 10}%` },
-    { id: 'yearly', label: 'Anual', badge: `-${yearlyHeadline.discountPercent || 20}%` },
-  ];
 
   // Assinatura via Cakto (Cartão, Pix Automático e PIX): o botão leva ao
   // checkout do plano/ciclo escolhido com e-mail e nome pré-preenchidos
@@ -118,14 +87,7 @@ export function PlansPage() {
     window.location.href = checkoutUrl;
   };
 
-  const currentPlanLabel =
-    userTier === 'premium'
-      ? 'PREMIUM'
-      : userTier === 'pro'
-      ? 'PRO'
-      : userTier === 'essencial'
-      ? 'Essencial'
-      : 'Gratuito';
+  const currentPlanLabel = userTier === 'free' ? 'Gratuito' : 'Básico';
 
   return (
     <div className="relative overflow-x-clip">
@@ -166,80 +128,26 @@ export function PlansPage() {
             </div>
           ) : (
             <p className="text-xs font-medium tracking-wide text-violet-700 dark:text-[#C084FC]">
-              Biblioteca de prompts em reais (BRL) · A partir de {formatBrlCurrency(minMonthlyBrl)}/mês no Anual
+              Biblioteca de prompts em reais (BRL) · Plano único de R$ 9,90/mês
             </p>
           )}
 
           <div className="space-y-3">
             <h1 className="font-display text-3xl sm:text-4xl lg:text-[2.75rem] font-bold tracking-tight leading-[1.09] text-slate-950 dark:text-white text-balance">
-              Planos para liberar toda a biblioteca de prompts
+              Um plano só: todos os prompts + Comunidade
             </h1>
             <p className="text-sm sm:text-base text-slate-600 dark:text-[#A1A1AA] leading-relaxed max-w-2xl mx-auto text-balance">
               {catalogLoading
                 ? 'Catálogo atualizado de prompts profissionais.'
                 : `${formatPromptCounterText(activeScenarioCount)}.`}{' '}
-              Comece no plano Gratuito com 10 prompts novos toda semana e o Prompt do dia — ou assine no Trimestral (-10%) e Anual (-20%) para desbloquear tudo, editar no chatbot e criar prompts a partir de fotos.
+              Comece no plano Gratuito com 10 prompts novos toda semana e o Prompt do dia — ou assine o Básico por R$ 9,90/mês e desbloqueie todos os prompts e a Comunidade.
             </p>
           </div>
 
-          {/* Seletor de ciclo centralizado */}
-          <div className="pt-1 flex flex-col items-center gap-3.5">
-            <div
-              role="group"
-              aria-label="Selecione o ciclo de pagamento"
-              className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 rounded-xl border border-slate-200 bg-white dark:border-white/[0.1] dark:bg-[#0D0D14] shadow-sm dark:shadow-none w-full max-w-md sm:w-auto"
-            >
-              {billingCycleOptions.map((opt) => {
-                const active = billingInterval === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setBillingInterval(opt.id)}
-                    className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap ${
-                      active
-                        ? 'bg-slate-950 text-white dark:bg-white dark:text-[#09090F] shadow-sm'
-                        : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100/80 dark:text-[#A1A1AA] dark:hover:text-white dark:hover:bg-white/[0.05]'
-                    }`}
-                  >
-                    <span>{opt.label}</span>
-                    {opt.badge && (
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[10px] sm:text-[11px] font-mono-num font-bold ${
-                          active
-                            ? 'bg-violet-500/25 text-violet-200 dark:bg-violet-600/15 dark:text-violet-700'
-                            : 'bg-violet-100 text-violet-800 dark:bg-[#7C3AED]/20 dark:text-[#C4B5FD]'
-                        }`}
-                      >
-                        {opt.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
-              <PlanSavingsBadge
-                cyclePricing={proCycle}
-                variant="cycle"
-                testId="plans-cycle-savings-badge"
-              />
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-[#A1A1AA]">
-                {billingInterval === 'yearly'
-                  ? `Ciclo anual com ${yearlyHeadline.discountPercent || 20}% de desconto em todos os planos.`
-                  : billingInterval === 'quarterly'
-                  ? `Ciclo trimestral com ${quarterlyHeadline.discountPercent || 10}% de desconto em todos os planos.`
-                  : 'Ciclo mensal sem fidelidade — mude ou cancele quando quiser.'}
-              </p>
-            </div>
-
-            <p className="inline-flex items-start sm:items-center justify-center gap-1.5 text-xs text-slate-500 dark:text-[#71717A] text-left sm:text-center">
-              <ShieldCheck className="w-3.5 h-3.5 mt-0.5 sm:mt-0 shrink-0 text-violet-600 dark:text-[#A855F7]" aria-hidden="true" />
-              <span>Prompts compatíveis com Gemini, ChatGPT, Midjourney e Flux · Uso privado</span>
-            </p>
-          </div>
+          <p className="inline-flex items-start sm:items-center justify-center gap-1.5 text-xs text-slate-500 dark:text-[#71717A] text-left sm:text-center">
+            <ShieldCheck className="w-3.5 h-3.5 mt-0.5 sm:mt-0 shrink-0 text-violet-600 dark:text-[#A855F7]" aria-hidden="true" />
+            <span>Mensal, sem fidelidade — cancele quando quiser · Prompts compatíveis com Gemini, ChatGPT, Midjourney e Flux</span>
+          </p>
         </header>
 
         {statusMsg && (
@@ -258,10 +166,10 @@ export function PlansPage() {
           </div>
         )}
 
-        {/* Grade de 4 planos: Gratuito + Essencial + PRO (Mais popular) + PREMIUM */}
+        {/* Grade: Gratuito + Básico (plano único) */}
         <section
           aria-label="Planos disponíveis"
-          className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 items-stretch"
+          className="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch max-w-3xl mx-auto"
         >
           {/* Card 1: Gratuito */}
           <article
@@ -336,7 +244,7 @@ export function PlansPage() {
             </div>
           </article>
 
-          {/* Cards 2, 3, 4: Essencial + PRO (highlighted) + PREMIUM */}
+          {/* Card do plano único Básico */}
           {effectivePlans.map((plan) => {
             const cyclePricing = getPlanCyclePricing(plan, billingInterval);
             const isCurrentPlan =
@@ -447,12 +355,6 @@ export function PlansPage() {
                       {cyclePricing.billingCycleDescription}
                     </p>
 
-                    <div className="mt-3">
-                      <PlanSavingsBadge
-                        cyclePricing={cyclePricing}
-                        testId={`plan-savings-badge-${plan.id}`}
-                      />
-                    </div>
 
                     <p className="mt-auto pt-4 text-sm text-slate-600 dark:text-[#A1A1AA] leading-relaxed">
                       {plan.description}
@@ -552,23 +454,6 @@ export function PlansPage() {
             </div>
           </div>
         </section>
-
-        {/* Recomendador de plano da biblioteca */}
-        <PlansUsageSimulator
-          plans={effectivePlans}
-          billingInterval={billingInterval}
-          isLoggedIn={Boolean(user)}
-          onSelectPlan={(plan) => void handleSubscribe(plan)}
-        />
-
-        {/* Tabela comparativa completa (4 planos) */}
-        <PlansComparisonTable
-          billingInterval={billingInterval}
-          activeScenarioCount={activeScenarioCount}
-          essencialPlan={essencialPlan}
-          proPlan={proPlan}
-          premiumPlan={premiumPlan}
-        />
 
         {/* Perguntas frequentes sobre planos e biblioteca */}
         <section aria-labelledby="faq-planos-titulo" className="max-w-4xl mx-auto space-y-5">

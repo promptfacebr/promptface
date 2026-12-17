@@ -393,7 +393,7 @@ export function ScenariosPage() {
     if (!canExportPromptsPdf(effectivePlanId)) {
       addToast({
         variant: 'info',
-        title: 'A exportação em PDF está disponível nos planos PRO e PREMIUM.',
+        title: 'A exportação em PDF está disponível no plano Básico.',
       });
       return;
     }
@@ -874,7 +874,7 @@ export function ScenariosPage() {
             </h2>
             <p className="text-sm text-slate-600 dark:text-[#A1A1AA] max-w-md mx-auto">
               {myScenarios.length === 0
-                ? 'No modo Criar prompt você pode analisar qualquer foto de referência e salvar o prompt aqui para reutilizar quando quiser.'
+                ? 'Os prompts que você salvar aparecem aqui para reutilizar quando quiser.'
                 : 'Limpe a busca para visualizar todos os seus prompts criados por foto.'}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3">
@@ -887,13 +887,6 @@ export function ScenariosPage() {
                   Limpar busca
                 </button>
               )}
-              <Link
-                to="/criar?modo=copiar"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] text-xs font-semibold text-white hover:brightness-110 transition-all"
-              >
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Criar prompt por foto</span>
-              </Link>
             </div>
           </div>
         ) : (
@@ -976,7 +969,7 @@ export function ScenariosPage() {
                 Nenhum prompt encontrado
               </h2>
               <p className="text-sm text-slate-600 dark:text-[#A1A1AA] max-w-md mx-auto">
-                Nenhum cenário corresponde aos filtros atuais. Limpe os filtros ou crie um prompt a partir de qualquer foto.
+                Nenhum cenário corresponde aos filtros atuais. Limpe os filtros para ver toda a biblioteca.
               </p>
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <button
@@ -986,12 +979,6 @@ export function ScenariosPage() {
                 >
                   Limpar filtros
                 </button>
-                <Link
-                  to="/criar?modo=copiar"
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold text-white hover:brightness-110 transition-all"
-                >
-                  Criar prompt por foto
-                </Link>
               </div>
             </div>
           ) : (
@@ -1034,7 +1021,7 @@ export function ScenariosPage() {
                         ) : !unlocked ? (
                           <span className="inline-flex items-center gap-1 rounded-md border border-white/20 bg-black/75 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-xs">
                             <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
-                            {scenario.isProExclusive ? 'PRO' : 'Assinante'}
+                            {'Assinante'}
                           </span>
                         ) : null}
                       </div>

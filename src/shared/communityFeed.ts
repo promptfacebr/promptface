@@ -8,7 +8,7 @@ export interface CommunityComment {
   postId: string;
   authorId: string | null;
   authorName: string;
-  authorPlanBadge?: 'PRO' | 'PREMIUM' | 'Essencial';
+  authorPlanBadge?: 'Básico' | 'PRO' | 'PREMIUM' | 'Essencial';
   text: string;
   createdAt: string;
   likesCount: number;
@@ -19,7 +19,7 @@ export interface CommunityPost {
   id: string;
   authorId: string | null;
   authorName: string;
-  authorPlanBadge?: 'PRO' | 'PREMIUM' | 'Essencial';
+  authorPlanBadge?: 'Básico' | 'PRO' | 'PREMIUM' | 'Essencial';
   title: string;
   caption: string;
   categoryId: string;
@@ -73,7 +73,7 @@ export const SEED_COMMUNITY_POSTS: CommunityPost[] = [
     id: 'seed-dubai-sunset',
     authorId: 'seed-lucas',
     authorName: 'Lucas Mendes',
-    authorPlanBadge: 'PRO',
+    authorPlanBadge: 'Básico',
     title: 'Pôr do sol em Dubai com Lamborghini',
     caption:
       'Usei o cenário da biblioteca e pedi no chatbot para puxar um dourado mais quente de fim de tarde. Fiz a geração usando minha selfie frontal no Gemini e preservou super bem o formato do rosto.',
@@ -92,7 +92,7 @@ export const SEED_COMMUNITY_POSTS: CommunityPost[] = [
         postId: 'seed-dubai-sunset',
         authorId: 'seed-camila',
         authorName: 'Camila Rocha',
-        authorPlanBadge: 'PREMIUM',
+        authorPlanBadge: 'Básico',
         text: 'Ficou muito natural a iluminação no terno e no vidro atrás!',
         createdAt: '2026-12-10T19:15:00.000Z',
         likesCount: 5,
@@ -112,7 +112,7 @@ export const SEED_COMMUNITY_POSTS: CommunityPost[] = [
     id: 'seed-paris-editorial',
     authorId: 'seed-camila',
     authorName: 'Camila Rocha',
-    authorPlanBadge: 'PREMIUM',
+    authorPlanBadge: 'Básico',
     title: 'Editorial na hora azul em Paris',
     caption:
       'Testei o estilo Leica 35mm em rua parisiense. O segredo para não ficar com cara de plástico foi manter o prompt negativo completo na hora de colar no Flux.',
@@ -131,7 +131,7 @@ export const SEED_COMMUNITY_POSTS: CommunityPost[] = [
         postId: 'seed-paris-editorial',
         authorId: 'seed-beatriz',
         authorName: 'Beatriz Lima',
-        authorPlanBadge: 'PRO',
+        authorPlanBadge: 'Básico',
         text: 'Essa textura de pele e luz de poste ficou igual ensaio de revista.',
         createdAt: '2026-12-09T22:05:00.000Z',
         likesCount: 9,
@@ -142,7 +142,7 @@ export const SEED_COMMUNITY_POSTS: CommunityPost[] = [
     id: 'seed-ceo-office',
     authorId: 'seed-felipe',
     authorName: 'Felipe Nogueira',
-    authorPlanBadge: 'Essencial',
+    authorPlanBadge: 'Básico',
     title: 'Retrato executivo para o LinkedIn',
     caption:
       'Precisava atualizar minha foto profissional sem pagar estúdio. Adaptei a cor do blazer para azul-marinho e gerei no ChatGPT com minha foto de referência.',
@@ -161,7 +161,7 @@ export const SEED_COMMUNITY_POSTS: CommunityPost[] = [
     id: 'seed-tropical-beach',
     authorId: 'seed-beatriz',
     authorName: 'Beatriz Lima',
-    authorPlanBadge: 'PRO',
+    authorPlanBadge: 'Básico',
     title: 'Golden hour em praia tropical',
     caption:
       'Resultado super limpo sem filtro exagerado. Mantive a câmera natural de celular e troquei só a camisa para linho branco.',
@@ -180,7 +180,7 @@ export const SEED_COMMUNITY_POSTS: CommunityPost[] = [
         postId: 'seed-tropical-beach',
         authorId: 'seed-lucas',
         authorName: 'Lucas Mendes',
-        authorPlanBadge: 'PRO',
+        authorPlanBadge: 'Básico',
         text: 'As sombras naturais no rosto deram muito realismo.',
         createdAt: '2026-12-07T16:00:00.000Z',
         likesCount: 3,
@@ -268,7 +268,7 @@ export function canExtractPromptFromGalleryPhoto(
 ): boolean {
   if (!user) return false;
   if (user.role === 'admin' && !isPlanOverrideActive) return true;
-  return effectivePlanId === 'pro' || effectivePlanId === 'premium';
+  return effectivePlanId === 'essencial' || effectivePlanId === 'pro' || effectivePlanId === 'premium';
 }
 
 export function resolveCategoryByIdOrName(categoryId?: string, categoryName?: string): {

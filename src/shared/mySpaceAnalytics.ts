@@ -71,13 +71,9 @@ export function getPlanDisplayInfo(planId: string | undefined): {
   monthlyQuotaCredits: number;
 } {
   if (planId === 'essencial' || planId === 'pro' || planId === 'premium') {
-    const plan = INITIAL_PLANS.find((p) => p.id === planId);
-    if (plan) {
-      return {
-        label: `Plano ${plan.name}`,
-        monthlyQuotaCredits: plan.creditsMonthly,
-      };
-    }
+    // Plano único Básico (id interno 'essencial'); pro/premium antigos
+    // também exibem como Básico.
+    return { label: 'Plano Básico', monthlyQuotaCredits: 0 };
   }
   return {
     label: 'Plano Gratuito',

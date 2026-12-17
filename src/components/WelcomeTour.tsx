@@ -46,24 +46,14 @@ const WELCOME_STEPS: WelcomeStep[] = [
       'Escolha um cenário pronto, copie o prompt completo com 1 clique ou personalize roupa, fundo e luz pelo chatbot.',
   },
   {
-    id: 'criar-prompt',
-    route: '/criar?modo=copiar',
-    routeLabel: 'Ir para Criar prompt',
-    selector: '[data-welcome-tour="criar-prompt"]',
-    icon: Wand2,
-    title: '2. Crie prompts a partir de fotos',
-    description:
-      'Envie ou cole (Ctrl+V) uma referência no modo Criar prompt — a IA extrai cenário, iluminação e estilo sem copiar o rosto.',
-  },
-  {
     id: 'perfil',
     route: '/meu-espaco',
     routeLabel: 'Abrir Meu Espaço',
     selector: '[data-welcome-tour="perfil"]',
     icon: FolderOpen,
-    title: '3. Salve favoritos e coleções',
+    title: '2. Salve favoritos e coleções',
     description:
-      'Organize seus prompts favoritos em pastas, consulte edições anteriores do chatbot e exporte coleções no plano PRO.',
+      'Organize seus prompts favoritos em pastas, consulte edições anteriores do chatbot e exporte coleções no plano Básico.',
   },
 ];
 

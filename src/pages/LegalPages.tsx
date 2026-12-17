@@ -52,9 +52,9 @@ export function TermsPage() {
 
       <h2 className={h2Class}>3. Planos, assinatura e pagamento</h2>
       <p>
-        O plano Gratuito dá acesso a uma seleção de prompts. Os planos pagos
-        (Essencial, PRO e PREMIUM) liberam a biblioteca completa e os recursos
-        descritos na página de planos, nos ciclos mensal, trimestral ou anual.
+        O plano Gratuito dá acesso a uma seleção de prompts. O plano pago
+        Básico (R$ 9,90/mês) libera a biblioteca completa, a Comunidade e os
+        recursos descritos na página de planos, em ciclo mensal.
         O pagamento é processado pela Cakto, nossa parceira de pagamentos, por
         Pix ou cartão de crédito, e a assinatura renova automaticamente ao fim
         de cada ciclo até ser cancelada. Os preços vigentes são os exibidos na
@@ -68,15 +68,6 @@ export function TermsPage() {
         49 do Código de Defesa do Consumidor, você pode desistir da compra em
         até 7 dias corridos contados da contratação, com reembolso integral do
         valor pago, solicitando pelo suporte.
-      </p>
-
-      <h2 className={h2Class}>4. Créditos</h2>
-      <p>
-        Créditos são pacotes avulsos usados em recursos de geração e edição
-        dentro da plataforma, quando disponíveis. Eles não fazem parte dos
-        planos de assinatura, não são convertíveis em dinheiro e seguem as
-        regras exibidas no momento da compra. Em caso de falha técnica em uma
-        geração, os créditos reservados são estornados automaticamente.
       </p>
 
       <h2 className={h2Class}>5. Prompts e conteúdo gerado</h2>

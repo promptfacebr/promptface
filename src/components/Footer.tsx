@@ -37,8 +37,8 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/criar?modo=copiar" className="hover:text-slate-950 dark:hover:text-white transition-colors">
-                  Criar prompt por foto
+                <Link to="/meu-espaco" className="hover:text-slate-950 dark:hover:text-white transition-colors">
+                  Meu Espaço
                 </Link>
               </li>
               <li>
@@ -48,7 +48,7 @@ export function Footer() {
               </li>
               <li>
                 <Link to="/galeria" className="hover:text-slate-950 dark:hover:text-white transition-colors">
-                  Galeria da Comunidade
+                  Comunidade
                 </Link>
               </li>
             </ul>

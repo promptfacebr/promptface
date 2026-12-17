@@ -661,13 +661,8 @@ export function LoginPage() {
               <div className="space-y-2.5">
                 {INITIAL_PLANS.map((plan) => {
                   const isHighlighted = Boolean(plan.highlighted);
-                  const yearly = getPlanCyclePricing(plan, 'yearly');
-                  const shortHighlight =
-                    plan.id === 'essencial'
-                      ? 'Todos os prompts · 5 edições chatbot/mês'
-                      : plan.id === 'pro'
-                        ? 'Chatbot ilimitado + 10 fotos/mês + PDF'
-                        : 'Foto p/ prompt ilimitado + sob medida';
+                  const yearly = getPlanCyclePricing(plan, 'monthly');
+                  const shortHighlight = 'Todos os prompts + Comunidade';
                   return (
                     <div
                       key={plan.id}
@@ -694,9 +689,6 @@ export function LoginPage() {
                             {yearly.monthlyEquivalentFormatted}
                           </span>
                           <span className="text-[11px] text-slate-700 dark:text-[#A1A1AA]">/mês</span>
-                          <span className="text-[10px] text-slate-600 dark:text-[#A1A1AA] hidden sm:inline">
-                            no anual
-                          </span>
                         </div>
                       </div>
 

@@ -329,8 +329,8 @@ export function PromptDetailModal({
       addToast({
         variant: 'info',
         title: user
-          ? 'Você atingiu o limite de 5 edições mensais do plano Essencial. Faça upgrade para PRO para editar sem limites.'
-          : 'Entre com um plano Essencial, PRO ou PREMIUM para usar o chatbot de edição.',
+          ? 'Assine o plano Básico para editar sem limites.'
+          : 'Assine o plano Básico para usar o chatbot de edição.',
       });
       return;
     }
@@ -372,7 +372,7 @@ export function PromptDetailModal({
           addToast({
             variant: 'info',
             title:
-              'Você atingiu o limite de 5 edições mensais do plano Essencial. Faça upgrade para PRO para editar sem limites.',
+              'Assine o plano Básico para editar sem limites.',
           });
           return;
         }
@@ -637,13 +637,13 @@ export function PromptDetailModal({
                 <div className="space-y-1 sm:space-y-1.5">
                   <h3 className="font-display text-lg sm:text-xl font-bold text-slate-950 dark:text-white">
                     {scenario.isProExclusive
-                      ? 'Prompt exclusivo dos planos PRO e PREMIUM'
+                      ? 'Prompt exclusivo para assinantes'
                       : 'Prompt completo exclusivo para assinantes'}
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-[#A1A1AA] max-w-md mx-auto leading-relaxed">
                     {scenario.isProExclusive
                       ? 'Este cenário faz parte da coleção exclusiva PRO. Faça upgrade para copiar o prompt estruturado e editar no chatbot.'
-                      : 'Assine o plano Essencial, PRO ou PREMIUM para desbloquear todos os prompts prontos da biblioteca, copiar ilimitado e editar no chatbot.'}
+                      : 'Assine o plano Básico (R$ 9,90/mês) para desbloquear todos os prompts prontos da biblioteca, a Comunidade, copiar ilimitado e editar no chatbot.'}
                   </p>
                 </div>
                 <div className="pt-0.5">
@@ -786,7 +786,7 @@ export function PromptDetailModal({
                             ? 'Edições ilimitadas · Prompt original sempre preservado'
                             : chatQuota === 5
                               ? `${chatRemaining} de 5 edições restantes este mês`
-                              : 'Disponível nos planos Essencial (5/mês), PRO e PREMIUM'}
+                              : 'Disponível no plano Básico'}
                         </p>
                       </div>
                     </div>
@@ -1050,7 +1050,7 @@ export function PromptDetailModal({
               )}
             </div>
 
-            {/* Folders / Collections (Essencial+) */}
+            {/* Folders / Collections (Básico) */}
             <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#14141F] p-3.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-800 dark:text-white">
@@ -1069,7 +1069,7 @@ export function PromptDetailModal({
                       to="/planos"
                       className="text-xs font-semibold text-violet-700 dark:text-[#C4B5FD] hover:underline"
                     >
-                      Disponível no Essencial+
+                      Disponível no Básico
                     </Link>
                   )
                 )}
@@ -1124,7 +1124,7 @@ export function PromptDetailModal({
                 <p className="text-xs text-slate-600 dark:text-[#A1A1AA] leading-relaxed">
                   {!user
                     ? 'Crie sua conta grátis para organizar seus prompts em pastas personalizadas.'
-                    : 'Organize seus prompts em pastas personalizadas assinando a partir do plano Essencial.'}
+                    : 'Organize seus prompts em pastas personalizadas com o plano Básico.'}
                 </p>
               )}
             </div>

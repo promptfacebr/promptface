@@ -116,30 +116,27 @@ export function canUseFoldersAndCollections(planId: string | null | undefined): 
 }
 
 export function canExportPromptsPdf(planId: string | null | undefined): boolean {
-  const tier = normalizePromptPlanTier(planId);
-  return tier === 'pro' || tier === 'premium';
+  // Plano único Básico (id interno 'essencial') libera tudo.
+  return isPaidPromptTier(planId);
 }
 
 export function canUseProVariations(planId: string | null | undefined): boolean {
-  const tier = normalizePromptPlanTier(planId);
-  return tier === 'pro' || tier === 'premium';
+  return isPaidPromptTier(planId);
 }
 
 export function canRequestCustomPrompt(planId: string | null | undefined): boolean {
-  return normalizePromptPlanTier(planId) === 'premium';
+  return isPaidPromptTier(planId);
 }
 
 export function getChatbotMonthlyQuota(planId: string | null | undefined): number | 'unlimited' {
   const tier = normalizePromptPlanTier(planId);
-  if (tier === 'pro' || tier === 'premium') return 'unlimited';
-  if (tier === 'essencial') return 5;
+  if (tier !== 'free') return 'unlimited';
   return 0;
 }
 
 export function getPhotoToPromptMonthlyQuota(planId: string | null | undefined): number | 'unlimited' {
   const tier = normalizePromptPlanTier(planId);
-  if (tier === 'premium') return 'unlimited';
-  if (tier === 'pro') return 10;
+  if (tier !== 'free') return 'unlimited';
   return 0;
 }
 
@@ -151,11 +148,9 @@ export function canAccessScenarioPrompt(
     return true;
   }
   const tier = normalizePromptPlanTier(planId);
-  if (tier === 'free') return false;
-  if (scenario.isProExclusive && tier === 'essencial') {
-    return false;
-  }
-  return true;
+  // Plano único: assinante acessa todos os prompts, inclusive os
+  // antes exclusivos PRO (isProExclusive vira só selo histórico).
+  return tier !== 'free';
 }
 
 export function buildScenarioSummaryPrompt(scenario: ScenarioItem): string {
