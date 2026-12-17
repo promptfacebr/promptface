@@ -122,6 +122,23 @@ export function ScenariosPage() {
     Boolean(freeWeek) &&
     (!user || effectivePlanId === 'free_trial');
 
+
+  // Banner do plano Básico para usuário gratuito: "Ver depois" fecha só
+  // nesta sessão; "Não quero mais que apareça" fecha para sempre aqui.
+  const [upgradeBannerDismissed, setUpgradeBannerDismissed] = useState(() => {
+    try {
+      return (
+        window.localStorage.getItem('pf-upgrade-banner-hidden') === '1' ||
+        window.sessionStorage.getItem('pf-upgrade-banner-later') === '1'
+      );
+    } catch {
+      return false;
+    }
+  });
+  const [upgradeBannerOptionsOpen, setUpgradeBannerOptionsOpen] = useState(false);
+  const showUpgradeBanner =
+    Boolean(user) && effectivePlanId === 'free_trial' && !upgradeBannerDismissed;
+
   const promptOfTheDay = useMemo(
     () => getPromptOfTheDay(mergedScenarios),
     [mergedScenarios]
@@ -482,6 +499,69 @@ export function ScenariosPage() {
           )}
         </div>
       </div>
+
+
+      {/* Banner do plano Básico — só para usuário logado no gratuito */}
+      {activeTab === 'catalog' && showUpgradeBanner && (
+        <section
+          aria-label="Plano Básico"
+          className="relative rounded-2xl border border-violet-300 bg-violet-50 dark:border-[#8B5CF6]/40 dark:bg-[#17122B] px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="min-w-0 pr-8 sm:pr-0">
+            <p className="text-sm font-bold text-slate-950 dark:text-white">
+              Libere todos os prompts por apenas R$ 9,90/mês
+            </p>
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-[#A1A1AA] leading-snug">
+              Com o plano Básico você acessa a biblioteca completa e a Comunidade.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              to="/planos"
+              className="inline-flex min-h-[38px] items-center justify-center rounded-xl bg-[#7C3AED] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#6D28D9] transition-colors whitespace-nowrap"
+            >
+              Assinar o Básico
+            </Link>
+          </div>
+          <button
+            type="button"
+            aria-label="Fechar aviso do plano Básico"
+            aria-expanded={upgradeBannerOptionsOpen}
+            onClick={() => setUpgradeBannerOptionsOpen((v) => !v)}
+            className="absolute right-2.5 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-violet-100 hover:text-slate-900 dark:text-[#A1A1AA] dark:hover:bg-white/10 dark:hover:text-white transition-colors"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+          {upgradeBannerOptionsOpen && (
+            <div className="absolute right-2.5 top-11 z-20 w-60 max-w-[calc(100vw-3rem)] rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-white/10 dark:bg-[#1A1A25]">
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    window.sessionStorage.setItem('pf-upgrade-banner-later', '1');
+                  } catch { /* ignora */ }
+                  setUpgradeBannerDismissed(true);
+                }}
+                className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:text-white dark:hover:bg-white/10 transition-colors"
+              >
+                Ver depois
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    window.localStorage.setItem('pf-upgrade-banner-hidden', '1');
+                  } catch { /* ignora */ }
+                  setUpgradeBannerDismissed(true);
+                }}
+                className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-semibold text-slate-800 hover:bg-slate-100 dark:text-white dark:hover:bg-white/10 transition-colors"
+              >
+                Não quero mais que apareça
+              </button>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* GRÁTIS ESTA SEMANA: faixa compacta para liberar a primeira dobra */}
       {activeTab === 'catalog' && !catalogLoading && showFreeWeekBanner && (

@@ -256,7 +256,7 @@ export function PlansPage() {
             const isPremium = plan.id === 'premium';
 
             const cardBorderSurface = isHighlighted
-              ? 'border-violet-500/90 bg-gradient-to-b from-white via-violet-50/50 to-violet-100/80 dark:bg-none dark:border-[#8B5CF6]/75 dark:bg-[#0B0914] shadow-[0_22px_55px_-16px_rgba(124,58,237,0.24)] dark:shadow-[0_28px_80px_-18px_rgba(139,92,246,0.45)]'
+              ? 'border-violet-400 bg-violet-50/60 dark:border-[#8B5CF6]/50 dark:bg-[#17122B] shadow-sm'
               : isPremium
               ? 'border-amber-500/60 bg-gradient-to-b from-white via-amber-50/25 to-violet-50/45 dark:bg-none dark:border-amber-400/45 dark:bg-[#0D0A14] shadow-[0_18px_46px_-18px_rgba(245,158,11,0.18)] dark:shadow-[0_24px_65px_-20px_rgba(245,158,11,0.22)] hover:border-amber-500/85 dark:hover:border-amber-300/70'
               : isEssencial
@@ -264,7 +264,7 @@ export function PlansPage() {
               : 'border-slate-200 bg-white dark:border-white/[0.1] dark:bg-[#0A0A10] hover:border-slate-300 dark:hover:border-white/[0.2] shadow-sm dark:shadow-none';
 
             const ambientRadial = isHighlighted
-              ? 'bg-[radial-gradient(135%_85%_at_50%_106%,rgba(124,58,237,0.18)_0%,rgba(236,72,153,0.08)_46%,transparent_78%)] dark:bg-[radial-gradient(135%_90%_at_50%_104%,rgba(168,85,247,0.42)_0%,rgba(236,72,153,0.18)_38%,rgba(124,58,237,0.14)_60%,transparent_82%)]'
+              ? ''
               : isPremium
               ? 'bg-[radial-gradient(130%_85%_at_50%_106%,rgba(245,158,11,0.12)_0%,rgba(139,92,246,0.08)_46%,transparent_78%)] dark:bg-[radial-gradient(130%_85%_at_50%_104%,rgba(251,191,36,0.2)_0%,rgba(168,85,247,0.16)_46%,transparent_80%)]'
               : 'bg-[radial-gradient(120%_70%_at_50%_110%,rgba(124,58,237,0.07),transparent_68%)] dark:bg-[radial-gradient(120%_70%_at_50%_108%,rgba(124,58,237,0.2),transparent_68%)]';
@@ -465,7 +465,7 @@ export function PlansPage() {
               Dúvidas sobre planos e biblioteca
             </h2>
             <p className="text-sm text-slate-600 dark:text-[#A1A1AA]">
-              Respostas diretas sobre cobrança em reais, chatbot de edição e uso dos prompts.
+              Respostas diretas sobre cobrança em reais e uso dos prompts.
             </p>
           </div>
 

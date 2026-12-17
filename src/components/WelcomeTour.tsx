@@ -53,7 +53,7 @@ const WELCOME_STEPS: WelcomeStep[] = [
     icon: FolderOpen,
     title: '2. Salve favoritos e coleções',
     description:
-      'Organize seus prompts favoritos em pastas, consulte edições anteriores do chatbot e exporte coleções no plano Básico.',
+      'Organize seus prompts favoritos em pastas e coleções no plano Básico.',
   },
 ];
 

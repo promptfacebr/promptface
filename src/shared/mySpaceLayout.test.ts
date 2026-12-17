@@ -7,9 +7,9 @@ import {
   resolveDefaultPromptSubTab,
 } from './mySpaceLayout';
 
-test('MY_SPACE_PRIMARY_TABS omits creditos and exposes 4 focused tabs', () => {
+test('MY_SPACE_PRIMARY_TABS omits creditos and exposes 3 focused tabs', () => {
   const ids = MY_SPACE_PRIMARY_TABS.map((t) => t.id);
-  assert.deepEqual(ids, ['prompts', 'assinatura', 'perfil', 'referencias']);
+  assert.deepEqual(ids, ['prompts', 'assinatura', 'perfil']);
   assert.equal(ids.includes('creditos' as never), false);
 });
 
@@ -21,7 +21,7 @@ test('normalizeMySpaceTab maps creditos to assinatura and favoritos to prompts',
   assert.equal(normalizeMySpaceTab('creditos'), 'assinatura');
   assert.equal(normalizeMySpaceTab('assinatura'), 'assinatura');
   assert.equal(normalizeMySpaceTab('perfil'), 'perfil');
-  assert.equal(normalizeMySpaceTab('referencias'), 'referencias');
+  assert.equal(normalizeMySpaceTab('referencias'), 'prompts');
   assert.equal(normalizeMySpaceTab('fotos'), 'fotos');
 });
 
@@ -34,7 +34,7 @@ test('resolveDefaultPromptSubTab focuses created prompts when saved is empty and
 
 test('formatPlanDisplayName returns consistent display labels', () => {
   assert.equal(formatPlanDisplayName('free'), 'Gratuito');
-  assert.equal(formatPlanDisplayName('essencial'), 'Essencial');
-  assert.equal(formatPlanDisplayName('pro'), 'PRO');
-  assert.equal(formatPlanDisplayName('premium'), 'PREMIUM');
+  assert.equal(formatPlanDisplayName('essencial'), 'Básico');
+  assert.equal(formatPlanDisplayName('pro'), 'Básico');
+  assert.equal(formatPlanDisplayName('premium'), 'Básico');
 });

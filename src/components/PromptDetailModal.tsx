@@ -643,7 +643,7 @@ export function PromptDetailModal({
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-[#A1A1AA] max-w-md mx-auto leading-relaxed">
                     {scenario.isProExclusive
                       ? 'Este cenário faz parte da coleção exclusiva PRO. Faça upgrade para copiar o prompt estruturado e editar no chatbot.'
-                      : 'Assine o plano Básico (R$ 9,90/mês) para desbloquear todos os prompts prontos da biblioteca, a Comunidade, copiar ilimitado e editar no chatbot.'}
+                      : 'Assine o plano Básico (R$ 9,90/mês) para desbloquear todos os prompts prontos da biblioteca, a Comunidade e copiar ilimitado.'}
                   </p>
                 </div>
                 <div className="pt-0.5">

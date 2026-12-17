@@ -1354,10 +1354,6 @@ export const INITIAL_PLANS: PlanDefinition[] = [
       'Acesso à Comunidade',
       'Copiar prompts ilimitado em qualquer IA',
       'Favoritos ilimitados com pastas e coleções',
-      'Chatbot de edição de prompts sem limite mensal',
-      '3 variações automáticas em 1 clique (ousado, elegante, casual)',
-      'Exportar seus prompts em PDF',
-      'Compartilhar com seu código de convite',
     ],
     highlighted: true,
   },
@@ -1404,11 +1400,11 @@ export const FAQ_ITEMS = [
   },
   {
     q: 'Como funciona o chatbot de edição?',
-    a: 'Dentro de cada prompt há um chatbot que adapta roupa, horário, clima ou estilo mantendo o prompt original salvo no histórico (v1, v2, v3). No plano Básico o uso é sem limite mensal.',
+    a: 'Dentro de cada prompt há um chatbot que adapta roupa, horário, clima ou estilo mantendo o prompt original salvo no histórico (v1, v2, v3).',
   },
   {
     q: 'O que vem no plano Básico?',
-    a: 'Por R$ 9,90/mês você libera todos os prompts da biblioteca (inclusive os antes exclusivos), o acesso à Comunidade, pastas e coleções, variações automáticas, exportação em PDF e o chatbot de edição sem limite mensal.',
+    a: 'Por R$ 9,90/mês você libera todos os prompts da biblioteca (inclusive os antes exclusivos), o acesso à Comunidade, copiar prompts ilimitado em qualquer IA e favoritos ilimitados com pastas e coleções.',
   },
   {
     q: 'Como funciona a cobrança?',

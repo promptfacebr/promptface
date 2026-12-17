@@ -4,7 +4,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import JSZip from 'jszip';
 import {
   Archive,
-  Camera,
   Check,
   CheckSquare,
   Columns2,
@@ -1153,13 +1152,6 @@ export function MySpacePage() {
             </a>
           )}
           <Link
-            to="/criar?modo=copiar"
-            className="inline-flex min-h-[38px] items-center gap-1.5 px-3.5 py-2 rounded-xl border border-violet-700/60 bg-violet-50 text-xs font-semibold text-violet-900 hover:bg-violet-100 dark:border-[#8B5CF6]/50 dark:bg-[#7C3AED]/15 dark:text-white dark:hover:bg-[#7C3AED]/25 transition whitespace-nowrap"
-          >
-            <Camera className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Criar prompt</span>
-          </Link>
-          <Link
             to="/prompts"
             className="inline-flex min-h-[38px] items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold text-white shadow-md shadow-[#7C3AED]/25 hover:brightness-110 transition whitespace-nowrap"
           >
@@ -1177,11 +1169,11 @@ export function MySpacePage() {
         onClose={closeOnboardingTour}
       />
 
-      {/* Tabs (4 abas principais enxutas — cabe limpo em 390px e desktop) */}
+      {/* Tabs (3 abas principais enxutas — cabe limpo em 390px e desktop) */}
       <div
         role="tablist"
         aria-label="Abas do Meu Espaço"
-        className="grid grid-cols-2 sm:inline-flex gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 dark:border-white/10 dark:bg-[#121219] w-full sm:w-auto"
+        className="grid grid-cols-3 sm:inline-flex gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 dark:border-white/10 dark:bg-[#121219] w-full sm:w-auto"
       >
         {MY_SPACE_PRIMARY_TABS.map((tab) => (
           <button
@@ -2511,70 +2503,6 @@ export function MySpacePage() {
                     ))}
                   </tbody>
                 </table>
-              )}
-            </div>
-          )}
-
-          {/* TAB 4: FACE REFERENCES */}
-          {activeTab === 'referencias' && (
-            <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#17171F] p-6 space-y-6 shadow-sm dark:shadow-none">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h2 className="font-display text-lg font-semibold text-slate-950 dark:text-white">
-                    Minhas referências faciais ({faces.length})
-                  </h2>
-                  <p className="text-xs text-slate-700 dark:text-[#A1A1AA]">
-                    Todas as fotos enviadas são privadas e protegidas por LGPD.
-                  </p>
-                </div>
-                <Link
-                  to="/perfil-visual"
-                  className="inline-flex min-h-[40px] items-center px-4 py-2 rounded-xl border border-violet-700 text-xs font-semibold text-violet-950 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 whitespace-nowrap"
-                >
-                  Gerenciar fotos
-                </Link>
-              </div>
-              {faces.length === 0 ? (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-[#08080C] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-4">
-                    <ProfileAvatar
-                      faces={faces}
-                      seed={user?.id || user?.email}
-                      getMediaUrl={getMediaUrl}
-                      size="lg"
-                    />
-                    <div>
-                      <p className="text-sm font-semibold text-slate-950 dark:text-white">
-                        {avatarDisplay.label}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA] max-w-md">
-                        Nenhuma foto de referência enviada ainda. Seu perfil exibe automaticamente um avatar abstrato padrão até o primeiro envio.
-                      </p>
-                    </div>
-                  </div>
-                  <Link
-                    to="/perfil-visual"
-                    className="inline-flex min-h-[42px] items-center justify-center px-4 py-2 rounded-xl bg-gradient-to-r from-[#8B5CF6] via-[#A855F7] to-[#EC4899] text-xs font-semibold text-white whitespace-nowrap shrink-0"
-                  >
-                    Enviar meu rosto
-                  </Link>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  {faces.map((f) => (
-                    <div
-                      key={f.id}
-                      className="aspect-[3/4] rounded-xl overflow-hidden border border-slate-200 bg-slate-100 dark:border-white/10 dark:bg-[#08080C]"
-                    >
-                      <ImageWithFallback
-                        src={getMediaUrl(f.url)}
-                        alt="Referência facial"
-                        showSkeleton
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  ))}
-                </div>
               )}
             </div>
           )}

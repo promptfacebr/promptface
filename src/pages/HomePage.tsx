@@ -566,7 +566,7 @@ export function HomePage() {
               {
                 icon: FolderHeart,
                 title: 'Pastas e coleções',
-                desc: 'Organize favoritos por objetivo (LinkedIn, Instagram, viagens) e exporte em PDF no plano Básico.',
+                desc: 'Organize favoritos por objetivo (LinkedIn, Instagram, viagens) com pastas e coleções.',
               },
               {
                 icon: FileDown,
