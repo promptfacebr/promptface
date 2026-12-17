@@ -2,8 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowUpDown,
-  BookOpen,
-  Bookmark,
   Check,
   ChevronDown,
   Copy,
@@ -12,19 +10,12 @@ import {
   Lock,
   Search,
   SlidersHorizontal,
-  Trash2,
   X,
 } from 'lucide-react';
 import { useCatalog } from '../shared/useCatalog';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import {
-  deleteUserScenario,
-  fetchFreeWeekPrompts,
-  listUserScenarios,
-  type FreeWeekPrompts,
-  type UserScenarioItem,
-} from '../lib/db';
+import { fetchFreeWeekPrompts, type FreeWeekPrompts } from '../lib/db';
 import type { ScenarioItem } from '../shared/catalog';
 import { formatPromptCounterText } from '../shared/promptCounter';
 import {
@@ -52,7 +43,6 @@ import { PromptDetailModal } from '../components/PromptDetailModal';
 export function ScenariosPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCat = searchParams.get('categoria') || 'all';
-  const initialTab = searchParams.get('aba') === 'meus' ? 'saved' : 'catalog';
 
   const { user, effectivePlanId } = useAuth();
   const navigate = useNavigate();
@@ -63,7 +53,6 @@ export function ScenariosPage() {
   // quando a RPC responder sem sobrescrever mudanças feitas no meio-tempo.
   const libraryStateRef = useRef(libraryState);
   libraryStateRef.current = libraryState;
-  const [activeTab, setActiveTab] = useState<'catalog' | 'saved'>(initialTab);
   const [selectedCategory, setSelectedCategory] = useState(initialCat);
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState<PromptSortBy>('random');
@@ -85,10 +74,6 @@ export function ScenariosPage() {
   }, [selectedCategory, query, freeOnly, favoritesOnly, sortBy]);
   const [selectedScenario, setSelectedScenario] = useState<ScenarioItem | null>(null);
   const [copiedPotd, setCopiedPotd] = useState(false);
-
-  const [myScenarios, setMyScenarios] = useState<UserScenarioItem[]>([]);
-  const [loadingSaved, setLoadingSaved] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // 10 prompts grátis da semana (rotação no servidor, migração 33).
   const [freeWeek, setFreeWeek] = useState<FreeWeekPrompts | null>(null);
@@ -144,15 +129,10 @@ export function ScenariosPage() {
     [mergedScenarios]
   );
 
-  // Sync URL params (?categoria=, ?aba=, ?prompt=)
+  // Sync URL params (?categoria=, ?prompt=)
   useEffect(() => {
     const paramCat = searchParams.get('categoria') || 'all';
     setSelectedCategory(paramCat);
-    if (searchParams.get('aba') === 'meus' && user) {
-      setActiveTab('saved');
-    } else if (searchParams.get('aba') !== 'meus') {
-      setActiveTab('catalog');
-    }
     const promptIdParam = searchParams.get('prompt');
     if (promptIdParam) {
       const match = mergedScenarios.find((s) => s.id === promptIdParam);
@@ -173,28 +153,6 @@ export function ScenariosPage() {
       alive = false;
     };
   }, [user?.id]);
-
-  useEffect(() => {
-    if (!user) {
-      setMyScenarios([]);
-      return;
-    }
-    let cancelled = false;
-    setLoadingSaved(true);
-    listUserScenarios()
-      .then((items) => {
-        if (!cancelled) setMyScenarios(items);
-      })
-      .catch(() => {
-        if (!cancelled) setMyScenarios([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingSaved(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
 
   useEffect(() => {
     if (!mobileFilterOpen) return;
@@ -287,47 +245,6 @@ export function ScenariosPage() {
     }
     setSearchParams(next, { replace: true });
     setMobileFilterOpen(false);
-  };
-
-  const filteredSavedScenarios = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return myScenarios;
-    return myScenarios.filter((item) => {
-      const hay = `${item.title} ${item.description} ${item.environment} ${item.outfit}`.toLowerCase();
-      return hay.includes(q);
-    });
-  }, [myScenarios, query]);
-
-  const handleTabSwitch = (nextTab: 'catalog' | 'saved') => {
-    setActiveTab(nextTab);
-    const nextParams = new URLSearchParams(searchParams);
-    if (nextTab === 'saved') {
-      nextParams.set('aba', 'meus');
-    } else {
-      nextParams.delete('aba');
-    }
-    setSearchParams(nextParams, { replace: true });
-  };
-
-  const handleDeleteSaved = async (id: string) => {
-    setDeletingId(id);
-    try {
-      await deleteUserScenario(id);
-      setMyScenarios((prev) => prev.filter((item) => item.id !== id));
-      addToast({
-        variant: 'info',
-        title: 'Cenário removido',
-        description: 'O cenário saiu da sua lista salva.',
-      });
-    } catch (err) {
-      addToast({
-        variant: 'error',
-        title: 'Não foi possível excluir',
-        description: err instanceof Error ? err.message : 'Tente novamente em instantes.',
-      });
-    } finally {
-      setDeletingId(null);
-    }
   };
 
   const handleCopyPromptOfTheDay = async () => {
@@ -441,8 +358,10 @@ export function ScenariosPage() {
   };
 
   const hasActiveFilters =
-    (activeTab === 'catalog' &&
-      (selectedCategory !== 'all' || freeOnly || favoritesOnly || sortBy !== 'random')) ||
+    selectedCategory !== 'all' ||
+    freeOnly ||
+    favoritesOnly ||
+    sortBy !== 'random' ||
     Boolean(query.trim());
 
   const canPdf = canExportPromptsPdf(effectivePlanId);
@@ -502,7 +421,7 @@ export function ScenariosPage() {
 
 
       {/* Banner do plano Básico — só para usuário logado no gratuito */}
-      {activeTab === 'catalog' && showUpgradeBanner && (
+      {showUpgradeBanner && (
         <section
           aria-label="Plano Básico"
           className="relative rounded-2xl border border-violet-300 bg-violet-50 dark:border-[#8B5CF6]/40 dark:bg-[#17122B] px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -564,7 +483,7 @@ export function ScenariosPage() {
       )}
 
       {/* GRÁTIS ESTA SEMANA: faixa compacta para liberar a primeira dobra */}
-      {activeTab === 'catalog' && !catalogLoading && showFreeWeekBanner && (
+      {!catalogLoading && showFreeWeekBanner && (
         <section
           aria-label="Prompts grátis desta semana"
           className="rounded-2xl border border-emerald-600/30 bg-gradient-to-r from-emerald-50 via-white to-teal-50/70 dark:border-emerald-500/25 dark:from-[#0C1F18] dark:via-[#12141C] dark:to-[#0E1B22] px-4 py-3 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 shadow-xs"
@@ -592,7 +511,7 @@ export function ScenariosPage() {
       )}
 
       {/* PROMPT DO DIA SPOTLIGHT — compacto no mobile para o catálogo aparecer na 1a dobra */}
-      {activeTab === 'catalog' && !catalogLoading && promptOfTheDay && (
+      {!catalogLoading && promptOfTheDay && (
         <section
           aria-label="Prompt do dia liberado"
           className="rounded-2xl border border-violet-500/25 bg-gradient-to-br from-violet-50/90 via-white to-fuchsia-50/60 dark:border-[#8B5CF6]/35 dark:from-[#19132B] dark:via-[#14141E] dark:to-[#1D1126] p-3.5 sm:p-4 grid grid-cols-[76px_1fr] md:grid-cols-[118px_1fr] gap-x-3.5 gap-y-3 sm:gap-5 items-center shadow-xs"
@@ -671,65 +590,24 @@ export function ScenariosPage() {
         </section>
       )}
 
-      {/* Abas (quando logado) + Barra unificada de Busca e Filtros */}
+      {/* Contagem do catálogo + Barra unificada de Busca e Filtros */}
       <div className="space-y-3">
         {user && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div
-              role="tablist"
-              aria-label="Tipo de biblioteca"
-              className="grid grid-cols-2 sm:inline-flex rounded-xl border border-slate-200 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-white/[0.04] w-full sm:w-auto"
-            >
+          <div className="hidden sm:flex items-center justify-end gap-3 text-xs text-slate-600 dark:text-[#A1A1AA] font-mono-num">
+            <span>
+              {catalogLoading
+                ? 'Carregando prompts...'
+                : `Exibindo ${filtered.length} prompts`}
+            </span>
+            {hasActiveFilters && (
               <button
                 type="button"
-                role="tab"
-                aria-selected={activeTab === 'catalog'}
-                onClick={() => handleTabSwitch('catalog')}
-                className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                  activeTab === 'catalog'
-                    ? 'bg-white text-slate-950 shadow-xs dark:bg-[#7C3AED] dark:text-white'
-                    : 'text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
-                }`}
+                onClick={clearFilters}
+                className="font-sans font-medium text-violet-700 dark:text-[#C4B5FD] hover:underline whitespace-nowrap"
               >
-                <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>{catalogLoading ? 'Catálogo' : `Catálogo (${mergedScenarios.length})`}</span>
+                Limpar filtros
               </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activeTab === 'saved'}
-                onClick={() => handleTabSwitch('saved')}
-                className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                  activeTab === 'saved'
-                    ? 'bg-white text-slate-950 shadow-xs dark:bg-[#7C3AED] dark:text-white'
-                    : 'text-slate-700 hover:text-slate-950 dark:text-[#A1A1AA] dark:hover:text-white'
-                }`}
-              >
-                <Bookmark className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Criados por foto ({myScenarios.length})</span>
-              </button>
-            </div>
-
-            <div className="hidden sm:flex items-center gap-3 text-xs text-slate-600 dark:text-[#A1A1AA] font-mono-num">
-              <span>
-                {activeTab === 'saved'
-                  ? `Exibindo ${filteredSavedScenarios.length} ${
-                      filteredSavedScenarios.length === 1 ? 'prompt criado' : 'prompts criados'
-                    }`
-                  : catalogLoading
-                  ? 'Carregando prompts...'
-                  : `Exibindo ${filtered.length} prompts`}
-              </span>
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="font-sans font-medium text-violet-700 dark:text-[#C4B5FD] hover:underline whitespace-nowrap"
-                >
-                  Limpar filtros
-                </button>
-              )}
-            </div>
+            )}
           </div>
         )}
 
@@ -750,11 +628,7 @@ export function ScenariosPage() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={
-                  activeTab === 'saved'
-                    ? 'Buscar nos prompts criados por foto...'
-                    : 'Buscar prompt (ex.: Dubai, CEO)'
-                }
+                placeholder="Buscar prompt (ex.: Dubai, CEO)"
                 className="w-full min-h-[42px] pl-10 pr-9 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-950 placeholder:text-slate-500 dark:bg-[#191924] dark:border-white/10 dark:text-white dark:placeholder:text-[#A1A1AA]/70 focus:outline-none focus:border-[#8B5CF6] focus:ring-2 focus:ring-[#8B5CF6]/25 transition-[border-color,box-shadow]"
               />
               {query && (
@@ -769,8 +643,7 @@ export function ScenariosPage() {
               )}
             </div>
 
-            {activeTab === 'catalog' && (
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
                 {/* Mobile category trigger + Sort em 1 linha */}
                 <div className="flex sm:hidden items-center gap-2 w-full">
                   <button
@@ -893,32 +766,17 @@ export function ScenariosPage() {
                   </span>
                 </div>
               </div>
-            )}
           </div>
         </div>
 
         {/* Contador de resultados + Limpar filtros (desktop deslogado ou reset no mobile) */}
         <div
           className={`flex items-center justify-between gap-3 px-0.5 text-xs text-slate-600 dark:text-[#A1A1AA] ${
-            activeTab === 'catalog'
-              ? hasActiveFilters
-                ? user
-                  ? 'sm:hidden'
-                  : ''
-                : user
-                ? 'hidden'
-                : 'hidden sm:flex'
-              : user
-              ? 'sm:hidden'
-              : ''
+            hasActiveFilters ? (user ? 'sm:hidden' : '') : user ? 'hidden' : 'hidden sm:flex'
           }`}
         >
           <span className="font-mono-num">
-            {activeTab === 'saved'
-              ? `Exibindo ${filteredSavedScenarios.length} ${
-                  filteredSavedScenarios.length === 1 ? 'prompt criado' : 'prompts criados'
-                }`
-              : catalogLoading
+            {catalogLoading
               ? 'Carregando prompts...'
               : `Exibindo ${filtered.length} prompts`}
           </span>
@@ -934,105 +792,7 @@ export function ScenariosPage() {
         </div>
       </div>
 
-      {activeTab === 'saved' && user ? (
-        loadingSaved ? (
-          <MediaCardSkeletonGrid
-            count={4}
-            aspectClassName="aspect-[4/5]"
-            columnsClassName="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
-            showFooterLines
-            showActionBar
-            testId="saved-prompts-skeleton"
-          />
-        ) : filteredSavedScenarios.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-white dark:border-white/10 dark:bg-[#17171F] p-10 sm:p-12 text-center space-y-4">
-            <Bookmark className="h-8 w-8 mx-auto text-violet-700 dark:text-[#A855F7]" aria-hidden="true" />
-            <h2 className="font-display text-lg font-semibold text-slate-950 dark:text-white">
-              {myScenarios.length === 0
-                ? 'Você ainda não criou prompts a partir de fotos'
-                : 'Nenhum prompt criado por foto encontrado'}
-            </h2>
-            <p className="text-sm text-slate-600 dark:text-[#A1A1AA] max-w-md mx-auto">
-              {myScenarios.length === 0
-                ? 'Os prompts que você salvar aparecem aqui para reutilizar quando quiser.'
-                : 'Limpe a busca para visualizar todos os seus prompts criados por foto.'}
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery('')}
-                  className="px-5 py-2.5 rounded-xl border border-violet-600/40 text-xs font-semibold text-violet-900 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 transition-colors"
-                >
-                  Limpar busca
-                </button>
-              )}
-            </div>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-            {filteredSavedScenarios.map((item) => (
-              <article
-                key={item.id}
-                className="group rounded-2xl border border-slate-200/90 pf-card-surface dark:border-white/10 overflow-hidden flex flex-col transition-all duration-200 hover:border-violet-500/40 dark:hover:border-[#8B5CF6]/45"
-              >
-                <div className="relative aspect-[4/5] overflow-hidden bg-slate-100 dark:bg-[#12121B]">
-                  {item.coverUrl ? (
-                    <BlurredContainImage
-                      src={item.coverUrl}
-                      alt={item.title}
-                      fill
-                      showSkeleton
-                      loading="lazy"
-                      decoding="async"
-                      imageClassName="transition-transform duration-300 group-hover:scale-[1.02]"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-slate-100 dark:bg-[#151420] text-violet-700 dark:text-[#C4B5FD]">
-                      <Copy className="h-10 w-10 opacity-70" aria-hidden="true" />
-                    </div>
-                  )}
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
-                  <span className="absolute top-3 left-3 rounded-md bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-xs">
-                    {item.hasPerson ? 'Com estilo e pose' : 'Só ambiente e luz'}
-                  </span>
-                </div>
-
-                <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                  <div>
-                    <p className="text-xs text-slate-500 dark:text-[#A1A1AA]">Cenário salvo</p>
-                    <h2 className="mt-1 font-display text-[15px] font-semibold text-slate-950 dark:text-white leading-snug">
-                      {item.title}
-                    </h2>
-                    <p className="mt-1.5 text-xs sm:text-[13px] text-slate-600 dark:text-[#A1A1AA] line-clamp-2 leading-relaxed">
-                      {item.description || item.environment}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <Link
-                      to={`/criar?modo=copiar&cenarioSalvo=${item.id}`}
-                      className="flex-1 inline-flex min-h-[40px] items-center justify-center px-4 py-2 rounded-xl border border-violet-600/40 text-xs font-semibold text-violet-900 hover:bg-violet-50 dark:border-[#7C3AED] dark:text-white dark:hover:bg-[#7C3AED]/15 transition-colors whitespace-nowrap"
-                    >
-                      Abrir prompt
-                    </Link>
-                    <button
-                      type="button"
-                      disabled={deletingId === item.id}
-                      onClick={() => void handleDeleteSaved(item.id)}
-                      aria-label={`Excluir cenário ${item.title}`}
-                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:border-red-500 hover:bg-red-50 hover:text-red-700 dark:border-white/15 dark:text-[#A1A1AA] dark:hover:border-red-500/60 dark:hover:bg-red-500/15 dark:hover:text-red-300 disabled:opacity-50 transition-colors"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        )
-      ) : (
-        <>
+      <>
           {/* Grid */}
           {catalogLoading ? (
             <MediaCardSkeletonGrid
@@ -1194,8 +954,7 @@ export function ScenariosPage() {
               </span>
             </div>
           )}
-        </>
-      )}
+      </>
 
       {/* Mobile category picker bottom sheet */}
       {mobileFilterOpen && (
