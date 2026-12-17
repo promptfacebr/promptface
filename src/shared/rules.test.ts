@@ -25,19 +25,13 @@ test('catalog has 14 categories, 84 active scenarios (6 per category), 5 free sc
 
 test('Prompt Library plans and standalone credit packs match specified values without bundling credits in plans', () => {
   assert.equal(FREE_PLAN_DEFINITION.priceBrl, 0);
-  const essencial = INITIAL_PLANS.find((p) => p.id === 'essencial');
-  const pro = INITIAL_PLANS.find((p) => p.id === 'pro');
-  const premium = INITIAL_PLANS.find((p) => p.id === 'premium');
-  assert.ok(essencial && pro && premium);
-
-  assert.equal(essencial.priceBrl, 19.9);
-  assert.equal(pro.priceBrl, 39.9);
-  assert.equal(pro.highlighted, true);
-  assert.equal(premium.priceBrl, 79.9);
-
-  assert.equal(essencial.creditsMonthly, 0);
-  assert.equal(pro.creditsMonthly, 0);
-  assert.equal(premium.creditsMonthly, 0);
+  assert.equal(INITIAL_PLANS.length, 1);
+  const basico = INITIAL_PLANS.find((p) => p.id === 'essencial');
+  assert.ok(basico);
+  assert.equal(basico.name, 'Básico');
+  assert.equal(basico.priceBrl, 9.9);
+  assert.equal(basico.highlighted, true);
+  assert.equal(basico.creditsMonthly, 0);
   assert.equal(INITIAL_SIGNUP_CREDITS, 10);
 
   assert.deepEqual(

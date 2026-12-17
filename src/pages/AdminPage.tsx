@@ -27,7 +27,6 @@ import {
   CREDIT_PACKS,
   INITIAL_PLANS,
   type CategoryItem,
-  type PaidPlanId,
   type PromptDifficulty,
   type PromptStatus,
   type ScenarioItem,
@@ -195,9 +194,10 @@ export function AdminPage() {
   >({});
 
   // Preços editáveis (localStorage até Muse conectar Stripe/DB)
+  // Plano único desde 17/12/2026: só o Básico (id interno 'essencial').
   const [planDrafts, setPlanDrafts] = useState<
     Record<
-      PaidPlanId,
+      'essencial',
       {
         monthlyPriceBrl: string;
         quarterlyDiscountPercent: string;
@@ -206,19 +206,14 @@ export function AdminPage() {
     >
   >(() => {
     const initial = loadPromptLibraryState();
-    const buildDraft = (id: PaidPlanId) => {
-      const base = INITIAL_PLANS.find((p) => p.id === id)!;
-      const ov = initial.planOverrides[id];
-      return {
+    const base = INITIAL_PLANS.find((p) => p.id === 'essencial')!;
+    const ov = initial.planOverrides.essencial;
+    return {
+      essencial: {
         monthlyPriceBrl: String(ov?.monthlyPriceBrl ?? base.priceBrl),
         quarterlyDiscountPercent: String(ov?.quarterlyDiscountPercent ?? 10),
         yearlyDiscountPercent: String(ov?.yearlyDiscountPercent ?? 20),
-      };
-    };
-    return {
-      essencial: buildDraft('essencial'),
-      pro: buildDraft('pro'),
-      premium: buildDraft('premium'),
+      },
     };
   });
 
@@ -1203,7 +1198,7 @@ export function AdminPage() {
   };
 
   // BACKEND_INTEGRATION (Muse): Sincronizar valores de planos e pacotes com tabela plans e Price IDs do Stripe
-  const handleSavePlanPricing = (planId: PaidPlanId) => {
+  const handleSavePlanPricing = (planId: 'essencial') => {
     const draft = planDrafts[planId];
     const monthlyPriceBrl = Number(draft.monthlyPriceBrl.replace(',', '.'));
     const quarterlyDiscountPercent = Number(draft.quarterlyDiscountPercent.replace(',', '.'));
@@ -1227,7 +1222,7 @@ export function AdminPage() {
         },
       },
     });
-    setFeedback(`Preços do plano ${planId.toUpperCase()} salvos para exibição no site.`);
+    setFeedback('Preços do plano Básico salvos para exibição no site.');
   };
 
   const handleSavePackPrice = (packId: string) => {
@@ -1255,17 +1250,9 @@ export function AdminPage() {
     });
     setPlanDrafts({
       essencial: {
-        monthlyPriceBrl: String(INITIAL_PLANS[0].priceBrl),
-        quarterlyDiscountPercent: '10',
-        yearlyDiscountPercent: '20',
-      },
-      pro: {
-        monthlyPriceBrl: String(INITIAL_PLANS[1].priceBrl),
-        quarterlyDiscountPercent: '10',
-        yearlyDiscountPercent: '20',
-      },
-      premium: {
-        monthlyPriceBrl: String(INITIAL_PLANS[2].priceBrl),
+        monthlyPriceBrl: String(
+          INITIAL_PLANS.find((p) => p.id === 'essencial')!.priceBrl
+        ),
         quarterlyDiscountPercent: '10',
         yearlyDiscountPercent: '20',
       },
@@ -2947,7 +2934,7 @@ export function AdminPage() {
                 Preços e descontos da biblioteca de prompts
               </h2>
               <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                Ajuste os valores mensais e descontos trimestral/anual dos planos e pacotes avulsos (modo demonstração local até integração Stripe no back-end).
+                Ajuste o valor mensal do plano único Básico e dos pacotes avulsos (exibição local; a cobrança real é o produto PromptFace Básico na Cakto).
               </p>
             </div>
             <button
@@ -2960,13 +2947,15 @@ export function AdminPage() {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:max-w-md gap-6">
             {INITIAL_PLANS.map((basePlan) => {
+              // Plano único: o único id vendido é 'essencial' (Básico).
+              const planId = basePlan.id as 'essencial';
               const effective = getEffectivePlanDefinition(
                 basePlan,
                 libraryState.planOverrides[basePlan.id]
               );
-              const draft = planDrafts[basePlan.id];
+              const draft = planDrafts[planId];
               return (
                 <div
                   key={basePlan.id}
@@ -3017,8 +3006,8 @@ export function AdminPage() {
                         onChange={(e) =>
                           setPlanDrafts((prev) => ({
                             ...prev,
-                            [basePlan.id]: {
-                              ...prev[basePlan.id],
+                            [planId]: {
+                              ...prev[planId],
                               monthlyPriceBrl: e.target.value,
                             },
                           }))
@@ -3037,8 +3026,8 @@ export function AdminPage() {
                           onChange={(e) =>
                             setPlanDrafts((prev) => ({
                               ...prev,
-                              [basePlan.id]: {
-                                ...prev[basePlan.id],
+                              [planId]: {
+                                ...prev[planId],
                                 quarterlyDiscountPercent: e.target.value,
                               },
                             }))
@@ -3056,8 +3045,8 @@ export function AdminPage() {
                           onChange={(e) =>
                             setPlanDrafts((prev) => ({
                               ...prev,
-                              [basePlan.id]: {
-                                ...prev[basePlan.id],
+                              [planId]: {
+                                ...prev[planId],
                                 yearlyDiscountPercent: e.target.value,
                               },
                             }))
@@ -3070,7 +3059,7 @@ export function AdminPage() {
 
                   <button
                     type="button"
-                    onClick={() => handleSavePlanPricing(basePlan.id)}
+                    onClick={() => handleSavePlanPricing(planId)}
                     className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#A855F7] to-[#EC4899] text-xs font-semibold uppercase tracking-wider text-white"
                   >
                     <Check className="w-3.5 h-3.5" />
@@ -3087,7 +3076,7 @@ export function AdminPage() {
                 Pacotes avulsos de créditos (Criar prompt)
               </h3>
               <p className="mt-1 text-xs text-slate-700 dark:text-[#A1A1AA]">
-                Planos da biblioteca não incluem créditos mensais. Assinantes PREMIUM recebem 10% de desconto automático na exibição desses pacotes.
+                O plano Básico não inclui créditos mensais.
               </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
