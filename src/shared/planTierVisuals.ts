@@ -87,7 +87,7 @@ const PLAN_TIER_VISUALS: Record<PlanVisualTierId, PlanTierVisualConfig> = {
     tierId: 'premium',
     label: 'Plano Básico',
     shortLabel: 'Básico',
-    subtitle: 'Acesso VIP total e pedidos',
+    subtitle: 'Todos os prompts + Comunidade',
     ctaLabel: 'Planos →',
     wrapperTierClass: 'pf-plan-tier pf-plan-tier--premium',
     innerSurfaceClass:

@@ -3,7 +3,6 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Camera,
   ChevronDown,
-  Clapperboard,
   Copy,
   Crown,
   Folder,
@@ -296,20 +295,6 @@ function DesktopFloatingSidebar({
                         </NavLink>
                       ))}
 
-                      {/* Vídeo — em breve */}
-                      <span
-                        aria-disabled="true"
-                        className="group flex w-full cursor-default items-center gap-2.5 rounded-xl border border-transparent px-2.5 py-1.5 text-[13px] font-medium text-[#71717A]"
-                      >
-                        <Clapperboard
-                          className="h-[16px] w-[16px] shrink-0 text-[#A1A1AA]/70"
-                          aria-hidden="true"
-                        />
-                        <span className="min-w-0 flex-1 truncate whitespace-nowrap">Vídeo</span>
-                        <span className="shrink-0 rounded-md border border-[#8B5CF6]/35 bg-[#8B5CF6]/15 px-1.5 py-0.5 text-[9px] font-semibold text-[#C4B5FD]">
-                          Em breve
-                        </span>
-                      </span>
                     </div>
                   </div>
                 </div>
@@ -519,21 +504,6 @@ function DesktopFloatingSidebar({
                 </NavLink>
               ))}
 
-              <span
-                aria-disabled="true"
-                tabIndex={0}
-                aria-label="Vídeo — em breve"
-                onMouseEnter={(e) => showTooltip(e.currentTarget, 'Vídeo · Em breve')}
-                onMouseLeave={hideTooltip}
-                onFocus={(e) => showTooltip(e.currentTarget, 'Vídeo · Em breve')}
-                onBlur={hideTooltip}
-                className="group mx-auto flex h-9 w-9 cursor-default items-center justify-center rounded-xl border border-transparent text-[#71717A] transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7C3AED]"
-              >
-                <Clapperboard
-                  className="h-[18px] w-[18px] shrink-0 text-[#A1A1AA]/70 transition-colors group-hover:text-[#7C3AED]"
-                  aria-hidden="true"
-                />
-              </span>
 
               <div aria-hidden="true" className="mx-auto my-1 h-px w-7 bg-white/10" />
 
@@ -951,18 +921,6 @@ function MobileDrawerContent({ onNavigate }: { onNavigate?: () => void }) {
                   </NavLink>
                 ))}
 
-                {/* Vídeo — em breve */}
-                <span
-                  aria-disabled="true"
-                  title="Criação de vídeos com o seu rosto — em breve"
-                  className="flex cursor-default items-center gap-2.5 rounded-xl border border-transparent px-3 py-2 text-[13px] font-medium text-slate-400 dark:text-[#71717A]"
-                >
-                  <Clapperboard className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate">Vídeo</span>
-                  <span className="shrink-0 rounded-md border border-violet-500/30 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700 dark:border-[#8B5CF6]/35 dark:bg-[#8B5CF6]/15 dark:text-[#C4B5FD]">
-                    Em breve
-                  </span>
-                </span>
               </div>
             </div>
           </div>
